@@ -513,11 +513,11 @@ def pass_choice_pickups(data, sids):
 CHOICE_GATES = {
     # Discipline-name choices left ungated by the draft.
     (65, 165): "has_magic(Prophecy)",
-    (67, 79): "has_magic(Prophecy)",
+    (67, 79): "has_magic(Prophecy) and gs_willpower >= 4",
     (143, 122): "has_magic(Sorcery)",
     (170, 279): "has_magic(Sorcery) and gs_willpower >= 3",
-    (183, 68): "has_magic(Sorcery)",
-    (199, 68): "has_magic(Sorcery)",
+    (183, 68): "has_magic(Sorcery) and gs_willpower >= 1",
+    (199, 68): "has_magic(Sorcery) and gs_willpower >= 1",
     (223, 152): "has_magic(Sorcery)",
     (258, 263): "has_magic(Sorcery)",
     # Printed WILLPOWER floor on the Sorcery door route.
@@ -651,7 +651,7 @@ BODY_EFFECTS = {
     42: [("will_spend_prepaid", 2)], 43: [("will_spend", 1)], 47: [("will_spend", 2)],
     51: [("will_spend", 2)], 55: [("will_spend", 1)], 58: [("will_spend", 2)],
     62: [("end_lose", 2)], 63: [("will_spend", 2)], 64: [("will_spend", 1)],
-    66: [("will_spend", 1)], 67: [("will_spend", 4)], 68: [("will_spend", 1)],
+    66: [("will_spend", 1)], 68: [("will_spend", 1)],
     69: [("will_spend", 2)], 71: [("end_lose", 1)], 86: [("will_spend", 2)],
     96: [("will_spend", 1)], 105: [("will_spend", 2)], 112: [("will_spend", 1)],
     117: [("will_spend", 2)], 119: [("will_spend", 1)], 120: [("will_spend", 3)],
@@ -1204,6 +1204,201 @@ def pass_enter119(data, sids):
     return done
 
 
+# --- Review round (o) passes -------------------------------------
+# Sect 51 wish choice, sect 67 trance paid on use, sect 163
+# evade-before-combat, Black Rod loss at sects 172/218. Each pass
+# keys on its own inserted marker; a second run changes nothing.
+
+WISH51_MARKER = "// P2 review (o): sect 51 wish choice (enrich_p2)"
+
+
+def pass_wish51(data, sids):
+    # Sect 51: the printed leg to sect 226 needs three conjuncts
+    # (decide the Elemental will fail, have Sorcery, wish to create
+    # the Shield); the draft auto-routed on Sorcery alone. Replace
+    # the conditional block with an explicit choice pair so a
+    # Sorcery holder may decline into the sect-56 leg. The Shield
+    # choice is WILLPOWER-floored at the sect-226 entry cost (the
+    # printed never-choose-without-sufficient-WILLPOWER rule; the
+    # ungated decline leg guarantees a visible choice).
+    sid = 51
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(WISH51_MARKER in ln for ln in lines):
+        return 0
+    start = None
+    for i, ln in enumerate(lines):
+        if ln.strip() == "{has_magic(Sorcery):":
+            start = i
+            break
+    if start is None:
+        warn(sid, "wish51: Sorcery block not found, restructure skipped")
+        return 0
+    end = None
+    has226 = has56 = False
+    for j in range(start, min(len(lines), start + 8)):
+        if "-> sect226" in lines[j]:
+            has226 = True
+        if "-> sect56" in lines[j]:
+            has56 = True
+        if lines[j].strip() == "}" and j > start:
+            end = j
+            break
+    if end is None or not (has226 and has56):
+        warn(sid, "wish51: block shape mismatch, restructure skipped")
+        return 0
+    block = [
+        WISH51_MARKER,
+        "+ {has_magic(Sorcery) and gs_willpower >= 4} [Create a Shield of Sorcery about yourself.] **Create a Shield of Sorcery about yourself.** -> sect226",
+        "+ [Do not create it.] **Do not create it.** -> sect56",
+    ]
+    put_lines(data, sid, lines[:start] + block + lines[end + 1:], suffix)
+    return 1
+
+
+TRANCE67_MARKER = "// P2 review (o): sect 67 trance paid on use (enrich_p2)"
+
+
+def pass_trance67(data, sids):
+    # Sect 67: the 4-WILLPOWER trance cost is charged only when the
+    # player wishes to use Prophecy (sect-79 leg). The former entry
+    # spend (removed from BODY_EFFECTS) charged players taking the
+    # Do-not leg to sect 89 for a trance never entered. Move the
+    # spend into the sect-79 choice body, floored at 4 (the ungated
+    # Do-not leg guarantees a visible choice).
+    sid = 67
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(TRANCE67_MARKER in ln for ln in lines):
+        return 0
+    new_lines = []
+    applied = 0
+    for ln in lines:
+        p = parse_choice(ln)
+        if p and p["target"] == 79:
+            new_lines.append(
+                "+ {has_magic(Prophecy) and gs_willpower >= 4} [%s] **%s**"
+                % (p["label"], p["label"])
+            )
+            new_lines.append("    " + TRANCE67_MARKER)
+            new_lines += _effect_lines([("will_spend", 4)], i="    ")
+            new_lines.append("    -> sect79")
+            applied += 1
+        else:
+            new_lines.append(ln)
+    if not applied:
+        warn(sid, "trance67: choice to sect 79 not found")
+        return 0
+    put_lines(data, sid, new_lines, suffix)
+    return 1
+
+
+EVADE163_MARKER = "// P2 review (o): sect 163 evade before combat (enrich_p2)"
+COMBAT163_RE = re.compile(
+    r'-> combat\("Shadakine Warrior", 18, 25, \d+, \d+, 0\) ->'
+)
+
+
+def pass_evoke163(data, sids):
+    # Sect 163: print allows evading the combat altogether before
+    # it begins (the enemy has not yet attacked). The draft coded
+    # evasion inside round 1 of the tunnel, charging a combat
+    # round the text does not impose. Restructure like sect 254:
+    # pre-combat Evade/Fight choices (Fight diverts to the
+    # fight_163 gather so the fight stays reachable), the tunnel
+    # evasion argument rewritten to 0, and the post-combat evaded
+    # branch removed (a win falls through to sect 88).
+    sid = 163
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(EVADE163_MARKER in ln for ln in lines):
+        return 0
+    new_lines = []
+    removed = False
+    i = 0
+    while i < len(lines):
+        if lines[i].strip() == '- combat_result == "evaded":':
+            removed = True
+            i += 1
+            if i < len(lines) and "-> sect30" in lines[i]:
+                i += 1
+            continue
+        new_lines.append(lines[i])
+        i += 1
+    if not removed:
+        warn(sid, "evade163: evaded branch not found, restructure skipped")
+        return 0
+    rewritten = False
+    for idx, ln in enumerate(new_lines):
+        if "-> combat(" in ln and not ln.strip().startswith("//"):
+            new_lines[idx] = COMBAT163_RE.sub(
+                '-> combat("Shadakine Warrior", 18, 25, 0, 0, 0) ->', ln
+            )
+            rewritten = new_lines[idx] != ln
+    if not rewritten:
+        warn(sid, "evade163: combat call not rewritten, restructure skipped")
+        return 0
+    pre_idx = None
+    for i, ln in enumerate(new_lines):
+        if KARMO_TAKE_MARKER in ln or (
+            "-> combat(" in ln and not ln.strip().startswith("//")
+        ):
+            pre_idx = i
+            break
+    if pre_idx is None:
+        warn(sid, "evade163: combat anchor not found, restructure skipped")
+        return 0
+    block = [
+        EVADE163_MARKER,
+        "+ [Evade the combat altogether.] **Evade the combat altogether.** -> sect30",
+        "+ [Fight the Shadakine Warrior.] **Fight the Shadakine Warrior.** -> fight_163",
+        "- (fight_163)",
+    ]
+    new_lines = new_lines[:pre_idx] + block + new_lines[pre_idx:]
+    put_lines(data, sid, new_lines, suffix)
+    return 1
+
+
+ROD_LOSS_MARKER = "// P2 review (o): Black Rod lost (enrich_p2)"
+
+
+def pass_rod_loss(data, sids):
+    # Sects 172/218: the Kleasa takes the Black Rod (hurled and
+    # picked up at sect 172; drawn from the player's grasp at
+    # sect 218). Both sects divert to the terminal sect 310, so no
+    # routing depended on the removal; code it so the carried
+    # state stays truthful at the ending.
+    done = 0
+    for sid in (172, 218):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None or any(ROD_LOSS_MARKER in ln for ln in lines):
+            continue
+        idxs = [
+            i for i, ln in enumerate(lines) if ln.strip() == "-> sect310"
+        ]
+        if len(idxs) != 1:
+            warn(
+                sid,
+                "rod-loss: want exactly 1 divert to sect 310, got %d"
+                % len(idxs),
+            )
+            continue
+        block = [
+            ROD_LOSS_MARKER,
+            "~ special_items -= BlackRod",
+            "**Black Rod lost:** taken by the Kleasa.",
+        ]
+        i = idxs[0]
+        put_lines(data, sid, lines[:i] + block + lines[i:], suffix)
+        done += 1
+    return done
+
+
 # --- Long-knot pagination (draft-warning sects): split top-level
 # prose into <=1200-char pages separated by [Continue.] choices
 # to separate page knots, mirroring the Book 1 sect 350 pattern.
@@ -1310,14 +1505,19 @@ def main():
     ignfirst = pass_ignore_first(data, sids)
     avoid254 = pass_avoid254(data, sids)
     enter119 = pass_enter119(data, sids)
+    wish51 = pass_wish51(data, sids)
+    trance67 = pass_trance67(data, sids)
+    evade163 = pass_evoke163(data, sids)
+    rodloss = pass_rod_loss(data, sids)
     pages = pass_pagination(data, sids)
     save_chunks(FULL, data)
     print(
-        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d karmo45=%d pickups=%d gates=%d disc227=%d branches=%d body_effects=%d entry=%d spends=%d hub_shortfall=%d entry_shortfall=%d limits=%d karmo_hook=%d ignore_first=%d avoid254=%d enter119=%d pages=%d"
+        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d karmo45=%d pickups=%d gates=%d disc227=%d branches=%d body_effects=%d entry=%d spends=%d hub_shortfall=%d entry_shortfall=%d limits=%d karmo_hook=%d ignore_first=%d avoid254=%d enter119=%d wish51=%d trance67=%d evade163=%d rodloss=%d pages=%d"
         % (
             counts["meal"], counts["nobles"], counts["item"], counts["verdict"],
             karmo45, pickups, gates, disc227, branches, body5, entry, spends,
-            hub_sf, entry_sf, limits, karmo, ignfirst, avoid254, enter119, pages,
+            hub_sf, entry_sf, limits, karmo, ignfirst, avoid254, enter119,
+            wish51, trance67, evade163, rodloss, pages,
         )
     )
     return 0

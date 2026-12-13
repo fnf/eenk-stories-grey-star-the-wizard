@@ -109,8 +109,11 @@ TEMP_MOD_MARKER = "// P1: temporary Combat Skill modifier"
 
 # Evasion arguments per combat section: section -> (allow_evasion,
 # after_rounds), asserted against every draft combat call. Sect 163
-# is the only allow_evasion=1 case (after_rounds 0: offered from
-# round 1, no printed round opening). Sect 83 (combat call present,
+# is the only allow_evasion=1 case at the draft stage (after_rounds
+# 0: offered from round 1); review round (o) in enrich_p2 then
+# moves sect 163's evasion to a pre-combat choice and rewrites the
+# tunnel to allow_evasion=0 (final shape pinned in qa_config.py).
+# Sect 83 (combat call present,
 # evasion noun in prose only, no evade exit) and the cannot-evade
 # combat sects 20/61/123 correctly assert 0.
 EVADE_ASSERT = {

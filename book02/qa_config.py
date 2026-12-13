@@ -54,10 +54,11 @@ QA = {
     # from the orphan/unreachable gates; 27 sects, Phase 2/4).
     "expected_terminals": [3, 33, 56, 70, 90, 98, 102, 110, 127, 128, 152, 167, 179, 193, 202, 213, 220, 236, 239, 242, 244, 260, 261, 263, 277, 280, 310],
     # Combat params fingerprint (enemy CS, enemy END, allow_evasion,
-    # after_rounds, immune) per call; sect 163 is the only evasion
-    # call. CRT hash pins engine/crt.ink bytes (byte-identical pair
+    # after_rounds, immune) per call; no tunnel offers evasion -
+    # sects 163/254 evade via pre-combat choices (rounds (n)/(o)).
+    # CRT hash pins engine/crt.ink bytes (byte-identical pair
     # for Books 1/2 per decisions.log (d)).
-    "expected_combat_params": {"4": [[16, 30, 0, 0, 0]], "10": [[16, 30, 0, 0, 0]], "11": [[18, 24, 0, 0, 0]], "20": [[20, 30, 0, 0, 0]], "39": [[14, 20, 0, 0, 0]], "61": [[20, 30, 0, 0, 0]], "82": [[20, 30, 0, 0, 0]], "83": [[15, 25, 0, 0, 0]], "99": [[17, 20, 0, 0, 0]], "116": [[15, 25, 0, 0, 0]], "123": [[25, 35, 0, 0, 0]], "134": [[18, 23, 0, 0, 0]], "163": [[18, 25, 1, 0, 0]], "176": [[18, 25, 0, 0, 0]], "251": [[20, 25, 0, 0, 0]], "254": [[10, 28, 0, 0, 0]], "273": [[18, 22, 0, 0, 0]], "301": [[14, 20, 0, 0, 0]]},
+    "expected_combat_params": {"4": [[16, 30, 0, 0, 0]], "10": [[16, 30, 0, 0, 0]], "11": [[18, 24, 0, 0, 0]], "20": [[20, 30, 0, 0, 0]], "39": [[14, 20, 0, 0, 0]], "61": [[20, 30, 0, 0, 0]], "82": [[20, 30, 0, 0, 0]], "83": [[15, 25, 0, 0, 0]], "99": [[17, 20, 0, 0, 0]], "116": [[15, 25, 0, 0, 0]], "123": [[25, 35, 0, 0, 0]], "134": [[18, 23, 0, 0, 0]], "163": [[18, 25, 0, 0, 0]], "176": [[18, 25, 0, 0, 0]], "251": [[20, 25, 0, 0, 0]], "254": [[10, 28, 0, 0, 0]], "273": [[18, 22, 0, 0, 0]], "301": [[14, 20, 0, 0, 0]]},
     "expected_crt_sha256": "016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1",
     # Directed assertions (Phase 4): [sect, substring that must
     # appear in the knot] and [sect, target, substring that must
@@ -105,7 +106,6 @@ QA = {
         [146, "roll <= 5"],
         [153, "gs_end >= 10"],
         [153, "roll <= 5"],
-        [163, 'combat_result == "evaded"'],
         [266, "special_items += MindGem"],
         [266, "spend_willpower(1)"],
         # Review round (n) pins.
@@ -124,6 +124,14 @@ QA = {
         [39, "~ temp_cs_mod = 0"],
         [254, '{combat_result == "win"} [Win the combat.]'],
         [254, "[Fight the Gatekeeper.]"],
+        # Review round (o) pins.
+        [51, "[Create a Shield of Sorcery about yourself.]"],
+        [51, "[Do not create it.]"],
+        [67, "spend_willpower(4)"],
+        [163, "[Fight the Shadakine Warrior.]"],
+        [163, "-> sect30"],
+        [172, "special_items -= BlackRod"],
+        [218, "special_items -= BlackRod"],
     ],
     # Ordered pins (qa_full knot_asserts_ordered): first substring
     # must occur before the second in the knot. Sect 254: the avoid
@@ -133,6 +141,8 @@ QA = {
     "knot_asserts_ordered": [
         [254, "Avoid the combat completely.", '-> combat("Gatekeeper"'],
         [169, "~ gs_end = gs_end - 8", "gs_end >= 10"],
+        [163, "Evade the combat altogether.", '-> combat("Shadakine Warrior"'],
+        [67, "[Use the Power of Prophecy.]", "spend_willpower(4)"],
     ],
     "choice_asserts": [
         [91, 139, "gs_willpower >= 4"],
@@ -149,7 +159,7 @@ QA = {
         [61, 271, "combat_rounds <= 5"],
         [273, 85, "combat_rounds <= 3"],
         [273, 182, 'combat_result == "survived"'],
-        [163, 30, 'combat_result == "evaded"'],
+        [163, 30, "Evade the combat altogether."],
         [254, 92, "Avoid the combat completely."],
         [254, 158, 'combat_result == "win"'],
         [207, 146, "pay_shortfall_with_end(2)"],
@@ -157,6 +167,12 @@ QA = {
         [119, 39, "temp_cs_mod = 2"],
         [41, 307, "spend_willpower(1)"],
         [166, 307, "spend_willpower(1)"],
+        [51, 226, "gs_willpower >= 4"],
+        [51, 56, "Do not create it."],
+        [67, 79, "gs_willpower >= 4"],
+        [67, 79, "spend_willpower(4)"],
+        [183, 68, "gs_willpower >= 1"],
+        [199, 68, "gs_willpower >= 1"],
     ],
     # RNT shapes the generic partition parser cannot express
     # (measured Phase 4: the 6 rnt_partition violations). All are
@@ -167,7 +183,8 @@ QA = {
     # - 20/61/273: the roll_rnt() is the non-routing Karmo take
     #   roll; routing is by combat_result/combat_rounds (survived
     #   leg vs win-in-limit leg).
-    # - 163: Karmo take roll; routing by combat_result evaded leg.
+    # - 163: Karmo take roll (fight leg); routing by the pre-combat
+    #   evade choice and the post-combat win fallthrough (round (o)).
     # - 254: Karmo take roll (fight leg only); routing by the
     #   pre-combat avoid choice and the win-gated post-combat
     #   choice (review round (n) restructure).
@@ -190,7 +207,10 @@ QA = {
     # in the 18 combat knots plus sect 254's win-gated post-combat
     # choice add 15 knots (the Black Rod gates landed in knots that
     # were already gated). INFO-only warn in qa_full, kept accurate.
-    "expected_gated_count": 79,
+    # Review round (o): 80 - sect 51's new floored Shield choice
+    # makes sect 51 the 80th gated knot (sects 67/163/183/199 were
+    # already gated knots).
+    "expected_gated_count": 80,
     "readability_fail": True,
     # --- qa_state_bfs (Phase 4) ---
     # Strict mode wired, mirroring Book 1: the pipeline run exits

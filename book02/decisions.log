@@ -762,3 +762,99 @@ Plain-text rulings for the Book 2 port. Short rule facts only; no book prose.
     montecarlo win=90% unchanged. Book 1 regression full build
     exit 0, all gates PASS, BFS expansions 2388747 and
     montecarlo win=85% unchanged (new engine flags default 0).
+(o) Review round 2: source audit of all 310 sects + fixes
+    [2026-12-13, after (n)]
+    Three-slice re-audit against the source (routing partitions,
+    items/body effects/shops, combat/RNT/mandated spends/creation).
+    Clean as found: source routing instruction set = Ink divert
+    set for 310/310 sects (486 distinct pairs, no wrong target);
+    combat CS/END, evasion flags and partitions 18/18; hand-RNT
+    modifiers complete (sects 5/89/146 only, all coded); every
+    printed WILLPOWER amount coded at the right amount; no shops
+    exist in this book (buy/sell/shop = 0 source hits; Nobles
+    never change hands - sects 1/220 flavour, 233 pocketed by
+    the NPC, (n)); inert carried items (Saltpetre, Sulphur, Map,
+    Shianti Tome, Gold Tooth, Sheath, Laumspur doses in this
+    book) are source-faithful: no sect instructs their use.
+    Fixes below; each pinned by directed asserts in qa_config.py.
+    No divert target changed except the internal fight_163
+    gather; sects 51 (226/56), 163 (30/88) and 67 (79/89) keep
+    their printed target sets.
+    Sect 51 wish choice: the leg to sect 226 needs three
+    conjuncts (decide the Elemental will fail, have Sorcery,
+    wish to create the Shield); the draft auto-routed on Sorcery
+    alone, forcing every Sorcery holder into sect 226 (and its
+    4-WILLPOWER entry spend) with no decline leg. The conditional
+    block is now an explicit choice pair (Create a Shield /
+    Do not create it -> sect 56). Disagrees with the (n)
+    reviewed-no-change verdict on sect 51.
+    Sect 163 evade before combat: print allows evading the
+    combat altogether before it begins. The draft coded evasion
+    as a round-1 tunnel option, charging a combat round (with
+    possible ENDURANCE loss and death precedence) the text does
+    not impose. Restructured like sect 254 (round (n)): pre-
+    combat Evade/Fight choices, Fight diverts to the fight_163
+    gather (a lone diverting Evade choice would orphan the
+    fight), tunnel allow_evasion rewritten 1 -> 0 by the (o)
+    pass (enrich_p1 still asserts the draft-stage shape; its
+    comment records the two-stage form), post-combat evaded
+    branch removed (win falls through to sect 88). The sect-163
+    entry WILLPOWER spend (the pre-combat bolt) is paid on both
+    legs, as printed.
+    Sect 67 trance paid on use: the 4-WILLPOWER prolonged-trance
+    cost was charged unconditionally at knot entry, before the
+    Use/Do-not choice, so declining players paid for a trance
+    never entered. ENTRY removed from BODY_EFFECTS; the spend
+    now sits in the sect-79 choice body.
+    WILLPOWER floors on choice-based Power uses (printed rule:
+    never choose a Power without sufficient WILLPOWER; ungated
+    fallback legs at every site below guarantee a visible
+    choice): sect 51 Shield choice floored at the sect-226 cost
+    (>= 4), sect 67 Use choice floored >= 4, sects 183/199
+    strengthen-Shield choices floored >= 1 (their cost lands at
+    sect 68). Sect 227 stays unfloored (documented NOFLOOR
+    convention): its MindGem fallback is not guaranteed, so
+    floors could leave a reachable zero-choice state; the
+    SPEND_CHOICES_NOFLOOR sites (29/136/174 legs) stand for the
+    same reason.
+    Black Rod loss coded at sects 172/218: the Kleasa takes the
+    Rod in both (hurled and picked up; drawn from the grasp).
+    It was never removed from special_items. Both sects divert
+    to the terminal sect 310, so no routing depended on it; the
+    removal (with loud line) keeps ending state truthful.
+    Reviewed, no change (reaffirmed with fresh evidence):
+    indeterminate hub routes 91->290 (downstream element-result
+    amounts exist but are post-choice costs at shared result
+    sects, not a hub determinant; no split invented), 91->208,
+    207->6, 287->21; sect 103->242 ungated fallback; sect 214
+    subjective-sufficiency legs; sect 227 gates (sole inbound
+    sect 111 is Sorcery-gated in print); sect 223 recreate-
+    Shield Sorcery gate; sect 249 unconditional mend (eaten
+    already in prose); sect 173 fill-to-capacity; FN19 bundle
+    counter model (no sect grants a bundle); sect 297
+    backpack_lost flag still not set ((j) verdict: discard
+    clears contents, pickup helpers key on capacity only, and
+    print is equally loose on loop re-entry through sect 297);
+    FN6 fixed potion storage (no move-item UI in the series;
+    pouch_laumspur_doses stays incremented nowhere in Book 2);
+    veteran final-WILLPOWER stepper range (no printed bound
+    contradicted).
+    QA: combat fingerprint updates sect 163 to allow_evasion 0;
+    evaded-leg pins replaced by pre-combat-choice pins (knot,
+    choice and ordered asserts: sect 163 evade before tunnel,
+    sect 67 charge after the Use header); sect 51/67/183/199
+    floor asserts; Rod-loss knot asserts. Gated census
+    re-measured 80 (sect 51 becomes the 80th gated knot).
+    Validation: enrich chain double-run idempotent (chunk
+    sha256 identical, (o) counters all 0 on re-run). Two full
+    Book 2 builds exit 0, all 10 gates PASS, deterministic
+    (SOURCE_DATE_EPOCH pinned): .bin 408528 bytes, sha256
+    edba4956..., chunk hashes e21a4e67... / 64eae962... /
+    07425338... (third chunk unchanged from (n)); TODO 0; BFS
+    strict expansions 31694, graph_only 0, softlock_risk 0;
+    fuzz visited 277/310 (INFO); montecarlo win=95% (sect 163
+    now modelled as a fight, win 99%, instead of evade-only).
+    Book 1 regression full build exit 0, all gates PASS, BFS
+    expansions 2388747 and montecarlo win=85% unchanged (the
+    Book 1 build also exercises the shared QA tools; no engine
+    or shared-tool code changed this round).
