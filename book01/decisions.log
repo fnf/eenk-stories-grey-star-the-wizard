@@ -805,3 +805,23 @@ Deferred items
     every referenced PNG exists beside the chunks. Plain/media .bin
     header flags differ (2 vs 3), so the sha256 comparison above is
     between the two plain builds only.
+
+(o) Cover round: real front cover replaces the ill1-derived cover
+    Supersedes the ill1-derived cover sentence in (n). English
+    Wikipedia hosts a raster cover only for this book
+    (File:GreyStarCover.jpg, 245x404, verified usable but soft at
+    480x800); Books 2-4 have no Wikipedia/Commons cover. The
+    gamebooks.org gallery American front wolw1a.jpg is the identical
+    art (aHash match vs the Wikipedia file) at 613x1014; fetched by
+    tools/download_materials.py into Materials as cover.jpg
+    (89429 bytes), with the Wikipedia file as fallback source.
+    Shared draft.py change removes the ill1.png cover fallback for
+    all books: interior art is never substituted as a cover, a
+    missing cover warns and drops any stale build cover.
+    Census unchanged (36 markers / 30 files). Validation: two
+    plain builds exit 0, all 10 QA gates PASS, deterministic .bin
+    426224 bytes sha256 6f30d686... identical; shipping build
+    (--with-media --with-eenk) exit 0, package_media --check
+    passes (30 inline + cover), .media 714051 bytes (fixed-size
+    packed entries, so same size as the ill1 round), .eenk
+    531730 bytes, build cover.jpg 480x800, 140671 bytes.
