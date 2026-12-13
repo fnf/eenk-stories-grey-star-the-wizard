@@ -76,12 +76,21 @@ the source carries as body text remain ordinary prose.
 
 Cover: `@cover`/`@thumbnail` use the first source that exists —
 EPUB `cover.jpg`, then the loose `cover_src` file in the materials
-book dir, then (Grey Star series: PA EPUBs declare a dangling cover
-id with no manifest item, and PA hosts only a vector `cover.svgz`
-with no rasterizer in the toolchain/eenky converter) the book's
-`ill1.png` cover-fit to 480x800. A derived cover therefore repeats
-ill1's art at its own section; a real raster cover wins
-automatically if materials ever gain one.
+book dir. That loose file is the real front cover fetched by
+`tools/download_materials.py` (gamebooks.org gallery American
+Berkley/Pacer fronts `wolwNa.jpg`, ~613-630px wide; Book 1 fallback
+is English Wikipedia `File:GreyStarCover.jpg` — identical art at
+245px — and Books 2/4 have a low-resolution Internet Archive tile
+as last resort). Grey Star PA EPUBs declare a dangling cover id
+with no manifest item and PA hosts only a vector `cover.svgz`, so
+no Project Aon raster cover exists. Interior art is never
+substituted as a cover: `ill1.png` is not a fallback (a missing
+cover warns, drops any stale build cover, and shipping media
+builds need the fetched cover). British Beaver Books fronts are
+the same gallery's `wolwNb.jpg` scans if that ruling ever changes
+(one suffix in `COVER_SOURCES`). Refresh/repair covers alone with
+`tools/download_materials.py --covers-only` (or `./download_books.sh
+--covers-only`).
 
 Shipping: plain builds stay media-free (header flags=2);
 `--with-media` (or `--with-eenk`) packs cover + thumbnail + inline
@@ -104,7 +113,7 @@ other-repo references).
 
 | Tool | Purpose |
 |---|---|
-| `tools/download_materials.py` | Download Project Aon EPUB/XHTML raws locally (via `./download_books.sh`) |
+| `tools/download_materials.py` | Download Project Aon EPUB/XHTML raws + front covers locally (via `./download_books.sh`; `--covers-only` refreshes covers) |
 | `tools/build.py` | Per-book pipeline runner (ingest/draft/enrich/QA/build steps from `book.json`) |
 | `tools/ingest.py` | Structural parse of raw section files (link graph, signals) |
 | `tools/draft.py` | Auto-draft sections to Ink from ingest output + `book.json` signals |

@@ -3,7 +3,9 @@
 
 Fetches, per book, the EPUB and the XHTML zip published by Project Aon
 (``gs`` series) into a local Materials directory, extracts the XHTML zip,
-and writes a per-book README plus a ``book_index.tsv`` index there.
+fetches the front cover as ``cover.jpg`` in the book directory (see
+COVER_SOURCES; interior art is never used as a cover), and writes a
+per-book README plus a ``book_index.tsv`` index there.
 
 Materials are Project Aon copyrighted raws for personal use only: the
 Materials directory is gitignored and nothing downloaded here is ever
@@ -22,6 +24,7 @@ Usage:
     ./download_books.sh 1 4                            (same, via wrapper)
     python tools/download_materials.py --dest DIR      (custom Materials dir)
     python tools/download_materials.py --force         (re-download + re-extract)
+    python tools/download_materials.py --covers-only   (fetch/refresh cover.jpg only)
 """
 import argparse
 import os
@@ -45,8 +48,41 @@ BOOKS = (
 EPUB_URL = "https://www.projectaon.org/en/epub/gs/{code}.epub"
 XHTML_URL = "https://www.projectaon.org/en/xhtml/gs/{code}/{code}.zip"
 INFO_URL = "https://www.projectaon.org/en/Main/Books"
-USER_AGENT = "greystar-eenk-materials-download/1.0"
+USER_AGENT = ("GreyStar-eenk-materials-download/1.0 "
+              "(personal-use Grey Star book port; "
+              "https://github.com/fnf/eenk-stories-grey-star-the-wizard)")
 RETRIES = 3
+# Front-cover sources per book, in preference order: (label, url).
+# Saved locally as cover.jpg inside the per-book Materials directory
+# (book.json "cover_src"); never committed. American Berkley/Pacer
+# fronts from the gamebooks.org gallery first (Book 1: identical art
+# to the Wikipedia file, 613px wide instead of 245px), with the
+# Wikipedia file (Book 1) and Internet Archive item tiles (Books 2
+# and 4, low-resolution last resorts) as fallbacks. Book 3 has no
+# Internet Archive / Open Library cover, so the gallery scan is its
+# only source. British Beaver Books fronts exist at the same gallery
+# as wolwNb.jpg pattern if the series ruling ever changes.
+COVER_SOURCES = {
+    "01": (
+        ("gamebooks.org American front", "https://gamebooks.org/gallery/wolw1a.jpg"),
+        ("Wikipedia File:GreyStarCover.jpg",
+         "https://upload.wikimedia.org/wikipedia/en/0/0c/GreyStarCover.jpg"),
+    ),
+    "02": (
+        ("gamebooks.org American front", "https://gamebooks.org/gallery/wolw2a.jpg"),
+        ("Internet Archive American edition tile",
+         "https://archive.org/download/forbiddencitythe0000ianp/__ia_thumb.jpg"),
+    ),
+    "03": (
+        ("gamebooks.org American front", "https://gamebooks.org/gallery/wolw3a.jpg"),
+    ),
+    "04": (
+        ("gamebooks.org American front", "https://gamebooks.org/gallery/wolw4a.jpg"),
+        ("Internet Archive edition tile",
+         "https://archive.org/download/warofwizards0000page/__ia_thumb.jpg"),
+    ),
+}
+COVER_NAME = "cover.jpg"
 
 
 def normalize_book(value):
@@ -97,6 +133,53 @@ def fetch(url, dest, force):
     return True
 
 
+def is_jpeg(path):
+    """True if path exists, is plausibly a JPEG photo, and not a stub."""
+    try:
+        if path.stat().st_size < 1024:
+            return False
+        with open(path, "rb") as fh:
+            return fh.read(3) == b"\xff\xd8\xff"
+    except OSError:
+        return False
+
+
+def fetch_cover(sources, dest, force):
+    """Download the first working cover source to dest as JPEG.
+
+    Returns (ok, label); label is the winning source label, or "" on
+    failure. Existing valid cover.jpg is kept unless force is set.
+    """
+    if dest.is_file() and not force and is_jpeg(dest):
+        print("  cover exists, skip: %s size=%d" % (dest.name, dest.stat().st_size))
+        return True, "existing cover.jpg"
+    tmp = dest.with_suffix(dest.suffix + ".tmp")
+    for label, url in sources:
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        downloaded = False
+        for attempt in range(1, RETRIES + 1):
+            try:
+                with urllib.request.urlopen(req, timeout=120) as resp, open(tmp, "wb") as f:
+                    while True:
+                        chunk = resp.read(256 * 1024)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                downloaded = True
+                break
+            except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
+                print("  cover attempt %d/%d failed (%s) %s" % (attempt, RETRIES, label, e))
+                if attempt < RETRIES:
+                    time.sleep(2)
+        if downloaded and is_jpeg(tmp):
+            tmp.replace(dest)
+            print("  downloaded cover %s size=%d source=%s" % (dest.name, dest.stat().st_size, label))
+            return True, label
+        print("  cover source unusable (not a JPEG): %s" % label)
+        tmp.unlink(missing_ok=True)
+    return False, ""
+
+
 def extract_xhtml(zip_path, dest_dir, force):
     """Extract the XHTML zip into dest_dir/xhtml (zip-slip guarded)."""
     xhtml_dir = dest_dir / "xhtml"
@@ -124,7 +207,7 @@ def extract_xhtml(zip_path, dest_dir, force):
     return sects > 0
 
 
-def write_book_readme(dest_dir, num, code, title, epub_url, xhtml_url):
+def write_book_readme(dest_dir, num, code, title, epub_url, xhtml_url, cover_label=""):
     lines = [
         "# Book %s - %s (%s)" % (num, title, code),
         "",
@@ -135,6 +218,7 @@ def write_book_readme(dest_dir, num, code, title, epub_url, xhtml_url):
         "- `%s.epub` - EPUB (structured, preserves choice links)" % code,
         "- `%s.xhtml.zip` - Original XHTML zip from Project Aon" % code,
         "- `xhtml/` - Extracted XHTML (full with images) - ingest source",
+        "- `cover.jpg` - Front cover raster (see Cover sources below)",
         "- PDF: not published by Project Aon for this book (no PDF in the gs series)",
         "",
         "## License reminder",
@@ -146,16 +230,23 @@ def write_book_readme(dest_dir, num, code, title, epub_url, xhtml_url):
         "- EPUB: %s" % epub_url,
         "- XHTML: %s" % xhtml_url,
         "",
+        "## Cover sources (first success wins; fetched as cover.jpg)",
     ]
+    for label, url in COVER_SOURCES[num]:
+        lines.append("- %s: %s" % (label, url))
+    if cover_label:
+        lines.append("- Fetched: %s" % cover_label)
+    lines.append("")
     with open(dest_dir / "README.md", "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines))
 
 
 def write_book_index(base):
-    rows = ["num|slug|epub|pdf|xhtml_zip"]
+    rows = ["num|slug|epub|pdf|xhtml_zip|cover"]
     for num, code, _title, _folder, slug in BOOKS:
-        rows.append("%s|%s|%s||%s" % (num, slug, EPUB_URL.format(code=code),
-                                       XHTML_URL.format(code=code)))
+        cover_url = COVER_SOURCES[num][0][1] if COVER_SOURCES.get(num) else ""
+        rows.append("%s|%s|%s||%s|%s" % (num, slug, EPUB_URL.format(code=code),
+                                         XHTML_URL.format(code=code), cover_url))
     with open(base / "book_index.tsv", "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(rows) + "\n")
 
@@ -171,6 +262,9 @@ def main(argv=None):
                     help="Materials directory (default: $GREYSTAR_MATERIALS or ./Materials)")
     ap.add_argument("--force", action="store_true",
                     help="re-download and re-extract even if files exist")
+    ap.add_argument("--covers-only", action="store_true",
+                    help="fetch/refresh cover.jpg for the wanted books only "
+                         "(skip EPUB/XHTML); exit 1 if a cover cannot be fetched")
     args = ap.parse_args(argv)
 
     if args.start is not None:
@@ -197,16 +291,31 @@ def main(argv=None):
         epub_url = EPUB_URL.format(code=code)
         xhtml_url = XHTML_URL.format(code=code)
         print("=== [%s/04] %s (%s) -> %s ===" % (num, title, code, folder))
-        ok = fetch(epub_url, dest_dir / (code + ".epub"), args.force)
-        ok = fetch(xhtml_url, dest_dir / (code + ".xhtml.zip"), args.force) and ok
-        if ok:
-            ok = extract_xhtml(dest_dir / (code + ".xhtml.zip"), dest_dir, args.force)
-        if ok:
-            write_book_readme(dest_dir, num, code, title, epub_url, xhtml_url)
-            print("  README written")
+        if args.covers_only:
+            cover_ok, cover_label = fetch_cover(
+                COVER_SOURCES[num], dest_dir / COVER_NAME, args.force)
+            if cover_ok:
+                print("  cover ready (%s)" % cover_label)
+            else:
+                failures.append(num)
+                print("  FAILED cover book %s" % num)
         else:
-            failures.append(num)
-            print("  FAILED book %s" % num)
+            ok = fetch(epub_url, dest_dir / (code + ".epub"), args.force)
+            ok = fetch(xhtml_url, dest_dir / (code + ".xhtml.zip"), args.force) and ok
+            if ok:
+                ok = extract_xhtml(dest_dir / (code + ".xhtml.zip"), dest_dir, args.force)
+            # Cover is best-effort alongside the raws: warn, never fail the book.
+            cover_ok, cover_label = fetch_cover(
+                COVER_SOURCES[num], dest_dir / COVER_NAME, args.force)
+            if not cover_ok:
+                print("  WARNING: no cover fetched for book %s; "
+                      "re-run with --covers-only once reachable" % num)
+            if ok:
+                write_book_readme(dest_dir, num, code, title, epub_url, xhtml_url, cover_label)
+                print("  README written")
+            else:
+                failures.append(num)
+                print("  FAILED book %s" % num)
         time.sleep(1)
 
     write_book_index(base)

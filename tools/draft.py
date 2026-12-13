@@ -2200,9 +2200,9 @@ def run_book(book, force):
     # Why: eenky imagePacker only downscales (never upscales) + FW ImageWidget
     # never scales. 247x402 small JPG (EPUB cover.jpg preferred) -> small
     # centered. EPUB cover.jpg is 600x800 -> cover-fit to 480x800 fullscreen.
-    # Fallback chain: EPUB cover.jpg -> loose cover_src -> ill1.png derived
-    # (GS series: PA EPUBs declare a dangling cover id and PA's hosted
-    # cover.svgz is vector-only with no rasterizer in toolchain/converter).
+    # Fallback chain: EPUB cover.jpg -> loose cover_src (the real front
+    # cover fetched into Materials by tools/download_materials.py).
+    # Interior art is NEVER substituted as the cover.
     try:
         OUT.mkdir(parents=True, exist_ok=True)
         cover_bytes = None
@@ -2222,11 +2222,11 @@ def run_book(book, force):
         if cover_bytes is None and COVER_SRC.exists():
             cover_bytes = COVER_SRC.read_bytes()
             cover_label = str(COVER_SRC)
-        if cover_bytes is None and (SRC / "ill1.png").exists():
-            cover_bytes = (SRC / "ill1.png").read_bytes()
-            cover_label = f"{SRC / 'ill1.png'} (derived cover fallback)"
         if cover_bytes is None:
-            print(f"WARN: missing cover {COVER_EPUB}!cover.jpg + {COVER_SRC} + ill1.png", file=sys.stderr)
+            print(f"WARN: missing cover {COVER_EPUB}!cover.jpg + {COVER_SRC}; run tools/download_materials.py --covers-only", file=sys.stderr)
+            # Drop any stale cover from an earlier build so a rebuild
+            # without a cover source cannot silently reuse old art.
+            (OUT / COVER_NAME).unlink(missing_ok=True)
         else:
             out_p = OUT / COVER_NAME
             try:

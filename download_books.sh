@@ -7,6 +7,7 @@
 # Examples: ./download_books.sh        (all 4 books)
 #           ./download_books.sh 1 1    (book 1 only)
 #           ./download_books.sh --book 01 --force
+#           ./download_books.sh --book 01 --covers-only
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 exec "${PYTHON:-python}" "$SCRIPT_DIR/tools/download_materials.py" "$@"
