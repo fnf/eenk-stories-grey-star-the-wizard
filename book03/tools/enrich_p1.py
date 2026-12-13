@@ -652,6 +652,100 @@ def pass_guard_backpack(data, sids):
     return done
 
 
+# --- choice labels: draft-generic or truncated labels ---
+# Review round (l): the draft label builder strips the clause
+# naming the item/power/key, leaving duplicate "Show it to the
+# guard (2)." labels at the palace guard hubs (136/170/196/208;
+# the city hubs 95/254/333/348 already name the item), duplicate
+# "Use it." labels where two different Powers are gated, sect131
+# labels asserting only the Tanith branch of an either/or gate,
+# directionless sect311 one-sword labels, and truncated win
+# labels at sects 57/322. This pass rewrites them from the
+# source-verified (sect, target) map below and, for the generic
+# "Use it" shapes, from the choice gate itself (named Power or
+# MindGem). TODO-independent and idempotent: a rewritten label
+# no longer matches any rule, and table targets already carrying
+# the new label are left untouched.
+LABEL_FIXES = {
+    57: {107: "If you have killed the Elessi, or continue and win the combat."},
+    131: {82: "Use the Eagle Key.", 141: "Use the Wolf Key.", 35: "Use the Dragon Key."},
+    136: {151: "Show him the Copper Coin.", 166: "Show him the Parchment.", 196: "Show him the Glass Rod."},
+    170: {136: "Give him the Silver Coin.", 151: "Give him the Copper Coin.", 166: "Show him the Parchment.", 196: "Show him the Glass Rod."},
+    196: {151: "Show him the Copper Coin.", 136: "Show him the Silver Coin.", 170: "Show him the Gold Coin.", 166: "Show him the Parchment."},
+    208: {170: "Give him the Gold Coin.", 136: "Give him the Silver Coin.", 151: "Give him the Copper Coin.", 166: "Show him the Parchment.", 196: "Show him the Glass Rod."},
+    311: {89: "Move diagonally to the left onto a one-sword flagstone.", 11: "Move diagonally to the right onto a one-sword flagstone."},
+    322: {107: "If you have killed the Elessi, or continue and win the combat."},
+}
+GENERIC_USE_RE = re.compile(r"^Use it(?: \(\d+\))?\.$")
+GENERIC_PASS_RE = re.compile(r"^Use it to pass the guard undetected(?: \(\d+\))?\.$")
+# Multi-line (body) choice first lines carry no -> sectN on the
+# choice line itself, so parse_choice misses them; match those
+# too (the sect121 MindGem case is handled by the enrich_p2
+# sweep instead: its gate is authored after this pass).
+CHOICE_BODY_RE = re.compile(
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*$"
+)
+
+
+def generic_use_label(label, cond):
+    """New label for a draft-generic "Use it" shape, or None."""
+    lab = label.strip()
+    if GENERIC_USE_RE.match(lab):
+        m = re.search(r"has_magic\((\w+)\)", cond)
+        if m:
+            return "Use %s." % m.group(1)
+        if "MindGem" in cond:
+            return "Use the MindGem."
+        if "elessin_pipes" in cond:
+            return "Use the Elessi Pipe."
+        if "? Rope" in cond:
+            return "Use the Rope."
+    elif GENERIC_PASS_RE.match(lab):
+        m = re.search(r"has_magic\((\w+)\)", cond)
+        if m:
+            return "Use %s to pass the guard undetected." % m.group(1)
+        if "MindGem" in cond:
+            return "Use the MindGem to pass the guard undetected."
+    return None
+
+
+def pass_choice_labels(data, sids):
+    done = 0
+    for sid in sids:
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        new_lines = []
+        changed = False
+        for ln in lines:
+            p = parse_choice(ln)
+            new_label = None
+            if p:
+                cond = p["cond"] or ""
+                if sid in LABEL_FIXES and p["target"] in LABEL_FIXES[sid]:
+                    if p["label"] != LABEL_FIXES[sid][p["target"]]:
+                        new_label = LABEL_FIXES[sid][p["target"]]
+                elif GENERIC_USE_RE.match(p["label"].strip()) or GENERIC_PASS_RE.match(p["label"].strip()):
+                    new_label = generic_use_label(p["label"], cond)
+            if new_label:
+                prefix = "+ {%s} " % p["cond"] if p["cond"] else "+ "
+                new_lines.append("%s[%s] **%s** -> sect%d" % (prefix, new_label, new_label, p["target"]))
+                changed = True
+            else:
+                mb = CHOICE_BODY_RE.match(ln)
+                body_label = generic_use_label(mb.group(3), mb.group(2) or "") if mb else None
+                if body_label:
+                    prefix = "+ {%s} " % mb.group(2) if mb.group(2) else "+ "
+                    new_lines.append("%s[%s] **%s**" % (prefix, body_label, body_label))
+                    changed = True
+                else:
+                    new_lines.append(ln)
+        if changed:
+            put_lines(data, sid, new_lines, suffix)
+            done += 1
+    return done
+
+
 # --- temp-mods: temporary Combat Skill modifiers around combat() ---
 
 def temp_mod_from_lines(lines):
@@ -1190,6 +1284,7 @@ def main():
         ("nav-mech", pass_nav_mech(data, sids)),
         ("wish133", pass_wish133(data, sids)),
         ("guard-backpack", pass_guard_backpack(data, sids)),
+        ("choice-labels", pass_choice_labels(data, sids)),
         ("temp-mods", pass_temp_mods(data, sids)),
         ("1-link-other", pass_one_link_other(data, sids)),
         ("hand-rnt", pass_hand_rnt(data, sids)),

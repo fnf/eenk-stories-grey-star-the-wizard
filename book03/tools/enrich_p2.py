@@ -251,10 +251,14 @@ def keys240_block():
 
 def senara177_block():
     # Footnote ruling: pick the buds or mix potions, not both.
+    # Each branch diverts to sect293 after its body (review
+    # round (l): previously both + choices were takable in
+    # sequence, so the XOR footnote was unenforced).
     lines = ["// P2: Senara buds or potions (enrich_p2)"]
     lines.append("+ [Pick the Senara buds.] **Pick the Senara buds.**")
     for _ in range(5):
         lines += ind(senara_bud_pickup_block(), "    ")
+    lines.append("    -> sect293")
     lines.append("+ [Mix Senara potions.] **Mix Senara potions.**")
     mix = [
         "{(backpack_items ? PestleAndMortar) and empty_vials > 0:",
@@ -277,6 +281,7 @@ def senara177_block():
         "}",
     ]
     lines += ind(mix, "    ")
+    lines.append("    -> sect293")
     lines.append("-")
     return lines
 
@@ -522,26 +527,32 @@ def pass_acid319(data, sids):
 ENTRY_BLOCKS = {
     49: [
         "// P2: Staff recovered (enrich_p2)",
-        "{staff_lost != 0:",
-        "    ~ staff_lost = 0",
+        "{gs_staff_confiscated != 0:",
         "    ~ gs_staff_confiscated = 0",
-        "    **Staff recovered:** Wizard's Staff regained.",
+        "    {staff_lost != 0:",
+        "        ~ staff_lost = 0",
+        "        **Staff recovered:** Wizard's Staff regained.",
+        "    }",
         "}",
     ],
     99: [
         "// P2: Staff recovered (enrich_p2)",
-        "{staff_lost != 0:",
-        "    ~ staff_lost = 0",
+        "{gs_staff_confiscated != 0:",
         "    ~ gs_staff_confiscated = 0",
-        "    **Staff recovered:** Wizard's Staff regained.",
+        "    {staff_lost != 0:",
+        "        ~ staff_lost = 0",
+        "        **Staff recovered:** Wizard's Staff regained.",
+        "    }",
         "}",
     ],
     107: [
         "// P2: Staff recovered (enrich_p2)",
-        "{staff_lost != 0:",
-        "    ~ staff_lost = 0",
+        "{gs_staff_confiscated != 0:",
         "    ~ gs_staff_confiscated = 0",
-        "    **Staff recovered:** Wizard's Staff regained.",
+        "    {staff_lost != 0:",
+        "        ~ staff_lost = 0",
+        "        **Staff recovered:** Wizard's Staff regained.",
+        "    }",
         "}",
     ],
     182: [
@@ -620,7 +631,20 @@ def pass_entry_blocks(data, sids):
         if sid not in sids:
             continue
         lines, suffix = get_lines(data, sid)
-        if lines is None or any(block[0] in ln for ln in lines):
+        if lines is None:
+            continue
+        if any(block[0] in ln for ln in lines):
+            # Idempotence migration (review round (l)): chunks
+            # enriched before the confiscated-gate fix carry the
+            # old {staff_lost != 0: recovery shape under the same
+            # marker; rewrite it in place instead of skipping, so
+            # a re-run over pre-(l) built chunks converges.
+            if sid in (49, 99, 107):
+                mi = next(i for i, ln in enumerate(lines) if block[0] in ln)
+                if mi + 1 < len(lines) and lines[mi + 1].strip() == "{staff_lost != 0:":
+                    lines = lines[:mi + 1] + block[1:] + lines[mi + 6:]
+                    put_lines(data, sid, lines, suffix)
+                    done += 1
             continue
         idx = _insert_index(lines)
         if idx is None:
@@ -692,7 +716,12 @@ CHOICE_GATES = {
     (143, 193): "has_magic(Psychomancy) and gs_willpower >= 1",
     (161, 193): "has_magic(Psychomancy) and gs_willpower >= 1",
     (16, 25): "has_magic(Sorcery) and gs_willpower >= 2",
-    (16, 49): "has_magic(Sorcery) and gs_willpower >= 3",
+    # Summoning presupposes a Staff to summon: held (fresh /
+    # veteran-taken) or confiscated at sect191 (wrench it back,
+    # sect49). A veteran who left the Staff at creation
+    # (staff_lost = 1, never confiscated) must not be offered
+    # it; the rush leg (16->57) stays ungated (review (l)).
+    (16, 49): "has_magic(Sorcery) and gs_willpower >= 3 and (staff_lost == 0 or gs_staff_confiscated != 0)",
     (23, 347): "has_magic(Prophecy) and gs_willpower >= 1",
     (70, 347): "has_magic(Prophecy) and gs_willpower >= 1",
     (100, 347): "has_magic(Prophecy) and gs_willpower >= 1",
@@ -777,6 +806,74 @@ CHOICE_GATES = {
     (267, 313): "gs_willpower >= 1",
     (289, 313): "gs_willpower >= 1",
 }
+
+
+# --- choice labels: generic "Use it" sweep (review round (l)) ---
+# enrich_p1's label pass rewrites the (sect, target) table and
+# the generic shapes it can see, but some choice gates are
+# authored HERE (pass_choice_gates below runs after enrich_p1):
+# the sect121 MindGem choice is ungated in the draft, so at
+# enrich_p1 time its cond names neither Power nor item and the
+# generic rule cannot fire. This sweep re-applies the same
+# cond-based generic rules after pass_choice_gates has made
+# the conditions authoritative. Idempotent: rewritten labels
+# no longer match. (Table fixes live in enrich_p1 only.)
+GENERIC_LABEL_RE = re.compile(r"^Use it(?: \(\d+\))?\.$")
+GENERIC_PASS_LABEL_RE = re.compile(r"^Use it to pass the guard undetected(?: \(\d+\))?\.$")
+CHOICE_BODY_LABEL_RE = re.compile(
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*$"
+)
+
+
+def generic_label(label, cond):
+    lab = label.strip()
+    if GENERIC_LABEL_RE.match(lab):
+        m = re.search(r"has_magic\((\w+)\)", cond)
+        if m:
+            return "Use %s." % m.group(1)
+        if "MindGem" in cond:
+            return "Use the MindGem."
+        if "elessin_pipes" in cond:
+            return "Use the Elessi Pipe."
+        if "? Rope" in cond:
+            return "Use the Rope."
+    elif GENERIC_PASS_LABEL_RE.match(lab):
+        m = re.search(r"has_magic\((\w+)\)", cond)
+        if m:
+            return "Use %s to pass the guard undetected." % m.group(1)
+        if "MindGem" in cond:
+            return "Use the MindGem to pass the guard undetected."
+    return None
+
+
+def pass_choice_labels(data, sids):
+    done = 0
+    for sid in sids:
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        new_lines = []
+        changed = False
+        for ln in lines:
+            p = parse_choice(ln)
+            new_label = generic_label(p["label"], p["cond"] or "") if p else None
+            if new_label:
+                prefix = "+ {%s} " % p["cond"] if p["cond"] else "+ "
+                new_lines.append("%s[%s] **%s** -> sect%d" % (prefix, new_label, new_label, p["target"]))
+                changed = True
+            else:
+                mb = CHOICE_BODY_LABEL_RE.match(ln)
+                body_label = generic_label(mb.group(3), mb.group(2) or "") if mb else None
+                if body_label:
+                    prefix = "+ {%s} " % mb.group(2) if mb.group(2) else "+ "
+                    new_lines.append("%s[%s] **%s**" % (prefix, body_label, body_label))
+                    changed = True
+                else:
+                    new_lines.append(ln)
+        if changed:
+            put_lines(data, sid, new_lines, suffix)
+            done += 1
+    return done
 
 
 def pass_choice_gates(data, sids):
@@ -1279,6 +1376,7 @@ def main():
     counts += [
         ("entry-blocks", pass_entry_blocks(data, sids)),
         ("choice-gates", pass_choice_gates(data, sids)),
+        ("choice-labels", pass_choice_labels(data, sids)),
         # Body effects BEFORE spend-choices (Phase 3 fix): the body
         # insertion anchor keys on the first single-line choice;
         # spend-choices rewrites its choice to multi-line first, which

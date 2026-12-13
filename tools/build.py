@@ -26,7 +26,10 @@ Usage:
                        after every compile, with or without this flag.)
     --with-eenk        also write bookNN_full.eenk ZIP (.bin + .media);
                        implies --with-media
-Env: GREYSTAR_MATERIALS, INKLECATE, INKCPP_CL. See ../TOOLCHAIN.md.
+Env: GREYSTAR_MATERIALS, INKLECATE, INKCPP_CL, SOURCE_DATE_EPOCH
+(defaults to the HEAD commit time when unset/invalid, so plain
+rebuilds are deterministic; see ensure_source_date_epoch).
+See ../TOOLCHAIN.md.
 Subprocesses always use sys.executable (no python/python3 guessing).
 
 Compiler resolution:
@@ -132,6 +135,39 @@ def validate_materials(book, cfg, mat):
               file=sys.stderr)
         return False
     return True
+
+
+def ensure_source_date_epoch():
+    """Default-pin $SOURCE_DATE_EPOCH for deterministic packaging.
+
+    tools/package_media.py timestamps the .bin header and ZIP
+    entries from SOURCE_DATE_EPOCH; unset/invalid used to fall
+    back to the wall clock, so two plain builds of identical
+    sources produced different .bin bytes (Book 3 review
+    rounds (j)/(k) could only claim determinism under a
+    caller-pinned SDE). A caller-set valid value always wins;
+    unset/invalid defaults to the HEAD commit time (0 when git
+    is unavailable), exported into the environment so every
+    subprocess inherits it."""
+    raw = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if raw:
+        try:
+            int(raw)
+            return
+        except ValueError:
+            pass
+    epoch = 0
+    try:
+        r = subprocess.run(["git", "log", "-1", "--format=%ct"],
+                           cwd=str(GS_ROOT), capture_output=True,
+                           text=True, timeout=15)
+        if r.returncode == 0:
+            epoch = int(r.stdout.strip())
+    except Exception:
+        epoch = 0
+    os.environ["SOURCE_DATE_EPOCH"] = str(epoch)
+    print("SOURCE_DATE_EPOCH unset/invalid: defaulting to %d "
+          "(HEAD commit time) for deterministic packaging" % epoch)
 
 
 def run_step(label, cmd, cwd=None):
@@ -429,6 +465,7 @@ def main(argv=None):
             print("ERROR: unknown --book '" + str(b)
                   + "' (want 01|02|03|04)", file=sys.stderr)
             return 1
+    ensure_source_date_epoch()
     for b in books:
         rc = build_book(b, skip_qa=args.skip_qa,
                         skip_compile=args.skip_compile,

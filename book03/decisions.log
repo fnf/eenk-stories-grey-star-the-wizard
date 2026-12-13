@@ -510,3 +510,113 @@ Plain-text rulings for the Book 3 port. Short rule facts only; no book prose.
     sects 120/149/281, e.g. 281 survived 100%) and Book 2 PASS
     (BFS 31694 identical, gated 85, fuzz visited 277/310, MC
     95% unchanged).
+(l) Review round 3: veteran Staff arc, Senara XOR, choice
+    labels, QA models/pins, build determinism [review round (l)]
+    Four-slice re-audit beyond (k): veteran creation downstream
+    state, combat-tunnel/QA-model fidelity, footnotes and
+    choice labels, QA pins and build determinism. The footnote
+    census is now complete (21/21 mapped; fn17 at sect177 was
+    the only unenforced one) and prose artefacts re-verified
+    clean. Fixes coded idempotently unless noted (a second
+    enrich run on built chunks is a hash no-op):
+    Staff arc: the recovery blocks at sects 49/99/107 gated on
+    staff_lost only, so a veteran who left the Staff at
+    creation (staff_lost = 1, gs_staff_confiscated = 0; the
+    sect191 confiscation therefore never fires) regained it
+    free at sect99 (191 -> 202 -> 16 -> 57 survived) or via
+    the sect49 summon -- the exact leak (j) closed at sect182.
+    All three now gate on gs_staff_confiscated != 0 (inner
+    staff_lost clear kept), and the sect16 summon choice is
+    gated (staff_lost == 0 or gs_staff_confiscated != 0):
+    held or confiscated only, with the rush leg as the
+    ungated fallback. pass_entry_blocks migrates pre-(l)
+    enriched chunks in place under the same marker.
+    Senara XOR (sect177, fn17): both + choices were takable
+    in sequence (5 buds plus potions). Each branch now
+    diverts to sect293 after its body. State-only consequence
+    (Senara stock is never consumed elsewhere), but the
+    footnote is honoured; adjacent-line pins lock both diverts.
+    Choice labels: draft labels stripped the naming clause,
+    leaving indistinguishable duplicates. enrich_p1 gained
+    pass_choice_labels (52 knots): the palace hubs
+    136/170/196/208 now name item and action per source
+    (Copper -> 151, Silver -> 136, Gold -> 170, Parchment
+    show -> 166, Glass Rod show -> 196; give vs show per
+    knot), sect131 names the Key (either/or possess-or-Tanith
+    gate), sect311 one-sword choices gain left/right, the
+    truncated sect57/322 win labels ("...or if you.") become
+    "If you have killed the Elessi, or continue and win the
+    combat.", and generic "Use it." shapes name the
+    Power/MindGem/Pipe/Rope from the gate. enrich_p2 gained
+    the same generic sweep after pass_choice_gates made the
+    conditions authoritative: exactly 1 further knot (sect121
+    MindGem, ungated at enrich_p1 time). No generic "Use it."
+    label remains in the built book.
+    QA models: qa_montecarlo and qa_fuzz now parse
+    forced-staffless knots (top-level staff_lost = 1 before
+    the call; Book 3 sect57): no Staff spends are legal, CS-8
+    bare-hands baseline. Sect57 modelled a false win=100%
+    before (spends assumed); now win 4 / survived 92 / dead
+    5, and Book 3 overall MC moves 73% -> 66% (model-only).
+    Fuzz route parsing slices to the next result gate (cap
+    600 chars) and rejects diverts past a fresh choice line:
+    the sect57/322 win -> 107 routes (191/203 chars out) now
+    parse instead of falling through to legacy random
+    movement. The round-limit regex is anchored to line-end
+    literals (Book 1's expression limit 5 - najin_rounds is
+    no longer captured as a literal 5; its cells settle in
+    round 1, so Book 1 MC is unchanged at 81%) and
+    combat_ignore_first is modelled (Book 2 sect99; inert
+    in Book 3).
+    QA pins: directed asserts 280 -> 329 (knot 90 -> 103,
+    choice 161 -> 184, rules 19 -> 27, knot-ordered 7 -> 14,
+    rules-ordered 3 -> 4): confiscated linkage at
+    49/99/107/182, the 191 exempt-gate clear and 319
+    acid-gate linkage, the sect322 side-weapon gate, sect240
+    all four key flags in every branch, the pickup_special
+    mirror at sect116, the sect118 unopened fallback
+    [118,239], sect194 routing [194,51], the sect16 summon
+    condition, label pins for every rewritten family, and
+    adjacent veteran numerics (tier 20, reroll offsets,
+    gs_end_max on the fresh/reroll paths, meals lower
+    bound/transfer/grant, sixth-Alchemy pouch ordered pair).
+    Stale qa_config comments corrected (choice-assert count;
+    BFS expansions 58,444 -> the measured 36,430).
+    Creation UX + determinism: the veteran Backpack section
+    of rules.ink now prints a loud Backpack-full line when
+    Meals alone fill the capacity (the Take choices were
+    simply absent). tools/build.py default-pins
+    SOURCE_DATE_EPOCH to the HEAD commit time when
+    unset/invalid (a valid caller value still wins), so
+    plain builds of every book are deterministic without
+    caller env; TOOLCHAIN and book03 README rows updated.
+    No-change verdicts (reaffirmed with reasons): Nobles
+    carryover stays reset to 0 ((b) precedent; Book 3 has no
+    Nobles spend site -- the single signal sect163 is
+    flavour -- so the consequence is nil); the meals-first
+    veteran stepper order stands (capacity proof in (k); the
+    loud line addresses the UX trap instead of reordering);
+    the veteran tunnel is still not runtime-exercised by any
+    gate (BFS/fuzz/harness presets are fresh-only) -- the
+    expanded static rules pins are the coverage, veteran
+    presets remain a tooling TODO; sect322's staffless split
+    stays path-dependent and unmodelled in MC/fuzz (arrivals
+    via sects 25/241/245 are staffless, via sect49 are
+    staff-held; only the deterministic sect57 case is
+    modelled); the gated census stays INFO-only in shared
+    qa_full (anti-brittle policy; the count held at 105 and
+    the new gates are direct-assert pinned instead).
+    Verification: four full Book 3 builds exit 0, all 10 QA
+    gates PASS; the last two deterministic with
+    SOURCE_DATE_EPOCH UNSET (default-pinned to the HEAD
+    69fb808 commit time by build.py; .bin 412144 B, sha256
+    8d63045c0341bdc25c8b08357ee30cdc2c3914cef6a55f810cf0ccdc9d702858
+    identical across runs; BFS strict 36430 expansions,
+    graph_only = 0, unchanged; Monte Carlo overall win 66%
+    with sect57 modelled; fuzz visited 142/350). Enrich
+    idempotent on built chunks (hash no-op over both
+    passes). Shared-tool regressions with SDE likewise
+    unset: Book 1 PASS (BFS 2388747 identical, gated 56,
+    fuzz visited 233/350, MC 81% unchanged) and Book 2 PASS
+    (BFS 31694 identical, gated 85, fuzz visited 277/310,
+    MC 95% unchanged).

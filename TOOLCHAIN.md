@@ -12,7 +12,7 @@ Pipeline: Ink source → `inklecate` → story `.json` → `inkcpp_cl` → `.bin
 | `INKCPP_CL` | Path to the `inkcpp_cl` binary (or put it on `PATH`) |
 | `PYTHON` | Python interpreter for manual tool runs (`build.py` itself always uses its own interpreter for subprocesses) |
 | `GREYSTAR_MATERIALS` | Optional override for your local Project Aon materials directory. Unset defaults to `./Materials` in this repo (gitignored), filled by the download script below |
-| `SOURCE_DATE_EPOCH` | Unix timestamp pinned into the `.bin` header (and `.eenk` ZIP entries) for byte-identical rebuilds. Unset uses the wall clock, so back-to-back builds differ in the timestamp bytes; set it (e.g. to the commit time) when verifying determinism |
+| `SOURCE_DATE_EPOCH` | Unix timestamp pinned into the `.bin` header (and `.eenk` ZIP entries) for byte-identical rebuilds. `tools/build.py` defaults it to the HEAD commit time when unset/invalid, so plain builds are byte-identical per commit (review round (l), Book 3); set it explicitly to pin a different value |
 
 The Ink binaries ship with the eenky desktop app (Ink toolchain under its
 `resources/ink` directory). Point the variables above at your local copy;

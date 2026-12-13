@@ -346,17 +346,31 @@ def main():
         _cm = re.search(r"->\s*combat\w*\s*\(", _stxt)
         _pfx = _stxt[:_cm.start()] if _cm else ""
         _ig = re.findall(r"gs_ignore_end_loss\s*=\s*(\d+)", _pfx)
-        _lm = re.findall(r"combat_round_limit\s*=\s*(\d+)", _pfx)
+        _lm = re.findall(r"combat_round_limit\s*=\s*(\d+)(?=\s*(?:\r?\n|$))", _pfx)
         _wl = re.findall(r"combat_win_at_limit\s*=\s*(\d+)", _pfx)
+        _if = re.findall(r"combat_ignore_first\s*=\s*(\d+)", _pfx)
+        _sl = bool(re.search(r"(?m)^\s*~\s*staff_lost\s*=\s*1\s*$", _pfx))
         for _cb in combats:
             _cb["gs_ignore_end_loss"] = bool(_ig and _ig[-1] == "1")
             _cb["round_limit"] = int(_lm[-1]) if _lm else 0
             _cb["win_at_limit"] = bool(_wl and _wl[-1] == "1")
+            _cb["ignore_first"] = bool(_if and _if[-1] == "1")
+            _cb["staffless"] = _sl
         route = {}
-        for m in re.finditer(r'combat_result\s*==\s*"(win|evaded|dead|timeout|survived)"',
-                             _stxt):
-            dm = re.search(r"->\s*sect(\d+)", _stxt[m.end():m.end() + 160])
-            if dm:
+        _rms = list(re.finditer(r'combat_result\s*==\s*"(win|evaded|dead|timeout|survived)"',
+                                _stxt))
+        for _ri, m in enumerate(_rms):
+            # Slice to the next result gate (cap 600 chars): the
+            # old fixed 160-char window missed the win diverts
+            # at Book 3 sects 57/322 (191/203 chars past the
+            # gate) and borrowed the next choice's divert for
+            # the dead gate. A divert preceded by a fresh "+"
+            # choice line belongs to that other choice, not to
+            # this gate, so it is not taken as this route.
+            _rend = _rms[_ri + 1].start() if _ri + 1 < len(_rms) else len(_stxt)
+            _slice = _stxt[m.end():min(_rend, m.end() + 600)]
+            dm = re.search(r"->\s*sect(\d+)", _slice)
+            if dm and not re.search(r"(^|\n)\s*\+", _slice[:dm.start()]):
                 route.setdefault(m.group(1), int(dm.group(1)))
         return {"choices": choices, "divs": div_targets, "has_rnt": has_rnt,
                 "rnt_conds": rnt_conds, "mandatory": has_mandatory,
@@ -422,8 +436,10 @@ def main():
             # Grey Star Staff model (engine/toolkit.ink combat()):
             # spend min(5,WILLPOWER) while WILLPOWER>0 (CS unchanged,
             # enemy loss x spend, 999 sentinel unscaled; GS loss
-            # unscaled); WILLPOWER<=0 fights at CS-6 x1 (staff_lost and
-            # dagger/temp_cs_mod not modelled: census approximations).
+            # unscaled); WILLPOWER<=0 fights at CS-6 x1. Knots that
+            # force staff_lost = 1 before the call (Book 3 sect57)
+            # allow no spends: CS-8 bare-hands baseline. Dagger and
+            # temp_cs_mod possession splits stay unmodelled.
             # Evade rounds resolve at base CS (GS loss applies, enemy
             # loss ignored); after_rounds only unlocks evasion, in
             # rounds after that many have been fought (engine: menu
@@ -432,7 +448,9 @@ def main():
                 evading = bool(cb["allow_evade"]) and (cb.get("after_rounds", 0) <= 0 or rnd > cb["evade_rounds"]) and rng.random() < 0.5
                 spend = 0
                 eff = st["cs"]
-                if not evading and st.get("willpower", 0) > 0:
+                if cb.get("staffless"):
+                    eff = st["cs"] - 8
+                elif not evading and st.get("willpower", 0) > 0:
                     spend = min(5, st["willpower"])
                 elif not evading:
                     eff = st["cs"] - 6
@@ -441,6 +459,8 @@ def main():
                 el_base = crt_enemy[col][rnt]
                 ll = crt_gs[col][rnt]
                 if cb.get("gs_ignore_end_loss"):
+                    ll = 0
+                if cb.get("ignore_first") and rnd == 1:
                     ll = 0
                 if spend:
                     st["willpower"] -= spend

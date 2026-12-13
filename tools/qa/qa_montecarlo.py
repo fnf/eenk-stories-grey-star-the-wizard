@@ -192,18 +192,21 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
                 continue
             _pfx = stxt[:m.start()]
             _ig = re.findall(r"gs_ignore_end_loss\s*=\s*(\d+)", _pfx)
-            _lm = re.findall(r"combat_round_limit\s*=\s*(\d+)", _pfx)
+            _lm = re.findall(r"combat_round_limit\s*=\s*(\d+)(?=\s*(?:\r?\n|$))", _pfx)
             _wl = re.findall(r"combat_win_at_limit\s*=\s*(\d+)", _pfx)
+            _if = re.findall(r"combat_ignore_first\s*=\s*(\d+)", _pfx)
+            _sl = bool(re.search(r"(?m)^\s*~\s*staff_lost\s*=\s*1\s*$", _pfx))
             _ignore = bool(_ig and _ig[-1] == "1")
             _limit = int(_lm[-1]) if _lm else 0
             _winat = bool(_wl and _wl[-1] == "1")
-            cells.append((sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat))
+            _first = bool(_if and _if[-1] == "1")
+            cells.append((sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat, _first, _sl))
             idx += 1
     exp_blocks = cfg.get("expected_combat_blocks")
     exp_knots = cfg.get("expected_combat_knots")
     got_knots = len({c[0] for c in cells})
     print(f"BOOK {book} GS-MONTECARLO N={n} cells={len(cells)} knots={got_knots} parse_fail={parse_fail} cs_off={cs_off} end_off={end_off} will_off={will_off}")
-    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout,limit+ignore-modelled")
+    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout,limit+ignore+first+staffless-modelled")
     fails = []
     if parse_fail:
         fails.append(f"parse_fail={parse_fail}")
@@ -217,7 +220,7 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     tot_w = tot_t = 0
     zero_sects = []
     zero_evaded_sects = []
-    for sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat in cells:
+    for sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat, _first, _sl in cells:
         rng = random.Random(_common.stable_seed(f"sect{sid}#{idx}", salt="qa-montecarlo-gs-v1"))
         counts = {"win": 0, "dead": 0, "evaded": 0, "timeout": 0, "survived": 0}
         rounds_sum = 0
@@ -232,7 +235,14 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
                 spend = 0
                 eff = cs
                 mult = 1
-                if not evading:
+                if _sl:
+                    # Forced-staffless knot (Book 3 sect57 sets
+                    # staff_lost = 1 before the call): no Staff
+                    # spends are legal; model the bare-hands
+                    # CS-8 baseline (the dagger CS-6 total is
+                    # possession-dependent and unmodelled here).
+                    eff = cs - 8
+                elif not evading:
                     if will > 0:
                         spend = min(5, will)
                         mult = spend
@@ -244,6 +254,8 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
                 ll = crt_gs[col][rnt]
                 will -= spend
                 if _ignore:
+                    ll = 0
+                if _first and rnd == 1:
                     ll = 0
                 if ll >= 999:
                     end = 0

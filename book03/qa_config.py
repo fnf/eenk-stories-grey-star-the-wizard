@@ -96,7 +96,7 @@ QA = {
     # costs (78/148), pre-combat exits (97/243), confiscation
     # and recovery (57/107/191/182), the unconditional rest gain
     # (324), every voluntary/printed WILLPOWER floor choice
-    # (146 choice asserts at (j)), and the stat-total RNT shapes skipped
+    # (184 choice asserts at (l)), and the stat-total RNT shapes skipped
     # below. Sect 133's bird-combat bonus stays uncoded by
     # ruling (no engine hook; decisions.log (h)) and sect 97
     # disregard-losses flag is coded ((j) pins above).
@@ -192,6 +192,27 @@ QA = {
         [345, "~ spend_willpower(1)"],
         [56, "-> sect97"],
         [143, "-> sect97"],
+        # Review round (l): confiscated-gated Staff recovery
+        # (49/99/107 -- a veteran who left the Staff at creation
+        # must not regain it free), sect57/322 side-weapon gate
+        # linkage, sect240 key flags in every branch, the
+        # pickup_special side-weapon mirror, and the sect177
+        # branch diverts (adjacent-line pins: the buds divert
+        # must sit immediately before the Mix choice, the mix
+        # divert immediately before the gather dash).
+        [49, "{gs_staff_confiscated != 0:"],
+        [99, "{gs_staff_confiscated != 0:"],
+        [107, "{gs_staff_confiscated != 0:"],
+        [322, "{staff_lost != 0 and has_dagger == 0 and gs_side_weapon != 0:"],
+        [57, "{staff_lost != 0 and has_dagger == 0 and gs_side_weapon != 0:"],
+        [322, "~ temp_cs_mod = 0"],
+        [240, "~ gs_key_eagle = 1"],
+        [240, "~ gs_key_wolf = 1"],
+        [240, "~ gs_key_dragon = 1"],
+        [240, "~ gs_key_spider = 1"],
+        [116, "~ gs_side_weapon = 1"],
+        [177, "-> sect293\n+ [Mix Senara potions.]"],
+        [177, "-> sect293\n-"],
     ],
     "knot_asserts_ordered": [
         [97, "Cease attacking the door at any time.", "-> combat(\"Tower Door\""],
@@ -201,6 +222,15 @@ QA = {
         [78, "~ temp total = gs_willpower + roll", "~ spend_willpower(1)"],
         [278, "~ backpack_lost = 0", "+ {gs_gyronome_blessed != 0}"],
         [118, "(special_items ? EzeranAcid)", "(the door stays locked)"],
+        # Review round (l): assignment-inside-gate linkage the
+        # substring pins above cannot express.
+        [49, "{gs_staff_confiscated != 0:", "~ staff_lost = 0"],
+        [99, "{gs_staff_confiscated != 0:", "~ staff_lost = 0"],
+        [107, "{gs_staff_confiscated != 0:", "~ staff_lost = 0"],
+        [182, "{gs_staff_confiscated != 0:", "~ staff_lost = 0"],
+        [191, "not ((special_items ? SilverKnife) or (special_items ? JewelledDagger))", "~ gs_side_weapon = 0"],
+        [319, "not (special_items ? EzeranAcid)", "~ special_items += EzeranAcid"],
+        [322, "{staff_lost != 0 and has_dagger != 0:", "~ temp_cs_mod = -1"],
     ],
     # Creation/veteran tunnel pins in rules.ink (review round (j);
     # qa_full rules_asserts support, default-off for Books 1-2).
@@ -227,11 +257,26 @@ QA = {
         "+ {gs_vet_meals < 8}",
         "~ gs_cs = gs_vet_cs",
         "~ gs_end = gs_vet_end",
+        # Review round (l): veteran reroll offsets, the tier-20
+        # default, gs_end_max on the fresh/reroll paths, the
+        # meals stepper lower bound and its transfer assignment,
+        # the fresh meals grant, and the loud Backpack-full line.
+        "~ gs_vet_tier = 20",
+        "~ gs_cs = rnt_vcs + 10",
+        "~ gs_end = rnt_vend + 20",
+        "~ gs_end_max = gs_end",
+        "~ meals = gs_vet_meals",
+        "+ {gs_vet_meals > 0}",
+        "~ meals = 4",
+        "Backpack full",
     ],
     "rules_asserts_ordered": [
         ["+ [Leave the Wizard's Staff.]", "~ staff_lost = 1"],
         ["- (vet_pouch_toggles)", "~ has_herb_pouch = 1"],
         ["Item: Ezeran Acid (in a Vial).", "~ special_items += EzeranAcid"],
+        # Review round (l): Alchemy-as-sixth pouch grant follows
+        # the sixth-Alchemy assignment inside the veteran block.
+        ["~ gs_vet_sixth_alchemy = 1", "~ herb_pouch_items += Saltpetre"],
     ],
     "choice_asserts": [
         [8, 149, "has_magic(Prophecy) and gs_willpower >= 1"],
@@ -399,6 +444,34 @@ QA = {
         [208, 196, "backpack_lost == 0"],
         [133, 78, "has_magic(Elementalism)"],
         [133, 188, "Fight on through the birds"],
+        # Review round (l): sect16 summon presupposes a Staff
+        # (held or confiscated); sect118 unopened fallback
+        # routing; sect194 post-combat routing; label rewrites
+        # (palace hubs, sect131 keys, sect311 directions,
+        # sect57/322 win labels, generic Use-it shapes).
+        [16, 49, "gs_staff_confiscated != 0"],
+        [118, 239, "the door stays locked"],
+        [194, 51, "combat_round_limit = 0"],
+        [57, 107, "continue and win the combat"],
+        [322, 107, "continue and win the combat"],
+        [131, 82, "Use the Eagle Key."],
+        [131, 141, "Use the Wolf Key."],
+        [131, 35, "Use the Dragon Key."],
+        [136, 166, "Show him the Parchment."],
+        [136, 196, "Show him the Glass Rod."],
+        [170, 136, "Give him the Silver Coin."],
+        [196, 170, "Show him the Gold Coin."],
+        [208, 196, "Show him the Glass Rod."],
+        [311, 89, "left onto a one-sword"],
+        [311, 11, "right onto a one-sword"],
+        [315, 301, "Use the MindGem to pass"],
+        [315, 294, "Use Enchantment to pass"],
+        [10, 161, "Use Prophecy."],
+        [10, 193, "Use Psychomancy."],
+        [127, 219, "Use the MindGem."],
+        [121, 102, "Use the MindGem."],
+        [16, 69, "Use the Elessi Pipe."],
+        [30, 58, "Use the Rope."],
     ],
     # RNT shapes the generic partition parser cannot express
     # (measured Phase 3: all 8 rnt_partition violations; every
@@ -430,8 +503,10 @@ QA = {
     # --- qa_state_bfs ---
     # Strict mode wired, mirroring Books 1-2: the pipeline run
     # exits 1 on any unallowed graph-only section (and on capped
-    # runs / softlock risk). Measured Phase 3 search: 58,444
-    # expansions over the 21 presets, with no graph-only or
+    # runs / softlock risk). Measured search: 36,430 expansions
+    # (review round (k); unchanged in (l) -- the new gates sit
+    # in the BFS-untracked class) over the 21 presets, with no
+    # graph-only or
     # softlock sect (sect 231 zero-choice hardening in (i));
     # the cap mirrors the earlier books' 4,000,000 as headroom.
     "state_bfs_strict": True,

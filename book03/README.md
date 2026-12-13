@@ -34,9 +34,10 @@ Fetch the local source materials first (see the repo-level
 or equivalently `python tools/build.py --book 03` from the repo root.
 Toolchain binary locations are supplied through environment variables
 only; never write local paths into tracked files (see
-`CONTRIBUTING.md`). Pin `SOURCE_DATE_EPOCH` (e.g. to the HEAD commit
-time) for byte-identical rebuilds; unset, the `.bin` header embeds
-the wall clock and hashes differ run to run.
+`CONTRIBUTING.md`). `tools/build.py` defaults `SOURCE_DATE_EPOCH` to the HEAD
+commit time when unset/invalid, so plain rebuilds are
+byte-identical per commit; set it explicitly to pin a
+different value.
 
 Build outputs and generated section drafts stay in ignored directories
 and are never committed; neither is any book prose.

@@ -781,6 +781,9 @@ Item: Ezeran Acid (in a Vial).
 
 // Backpack keeps: the Take choice is offered only while the
 // Backpack load (maximum 8 including Meals) has room.
+{backpack_count() >= 8:
+    {""}**Backpack full:** the Backpack already holds 8 items including Meals, so the Backpack items below must be left behind.
+}
 Item: Pink Liquid.
 + {backpack_count() < 8} [Take the Pink Liquid.] **Take the Pink Liquid.**
     ~ backpack_items += PinkLiquid
