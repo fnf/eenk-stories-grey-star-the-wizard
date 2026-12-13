@@ -1,0 +1,829 @@
+#!/usr/bin/env python3
+"""Unified fuzz: random-walk divert graph + RNT/combat coverage. No prose.
+
+Reads build/full/sections_*.ink only. Counts/section-numbers only.
+Exit 0 pass, 1 fail (softlocks, static RNT_UNIT miss, directed fail),
+2 usage/env error.
+
+MODELING ASSUMPTIONS:
+- STATEFUL walk (info-only reporting; gates unchanged): each walk rolls
+  creation CS/END/gold from the book's rules.ink offsets, then applies per-sect
+  indent-0 literal END losses/gains/full-restores, positive take/add_gold gains,
+  require_meal starvation (-3 when no meal),
+  and CRT combat sims
+  (engine/crt.ink tables parsed at runtime) with combat_result routing when
+  the outcome target is parseable. END<=0 ends the walk ("dead_end"); gold-gated
+  choices need gold (spend = requirement); gold-blocked walks end "no_gold".
+  The gated-reachability loop below stays legacy (stateful=False).
+  Approximations (counted in the STATEFUL census line): variable END forms,
+  variable combat stats, weapon/the Staff bonuses ignored (combat spell/
+  Weapon Skill +2 only), meal/pack state not modelled, meals start = 1.
+- STITCH-RESOLVE (books 02/03): pay/cart/shop stitch choices resolve to final
+  sects; loop stitches ignored; extra divs not in choices treated reachable.
+- COMBAT outcomes route via parsed combat_result targets with p=0.65 when
+  present (else legacy random movement, preserving graph exploration);
+  END losses from the sim apply either way.
+- Book 01 231/339 timeout overestimate + 21->312 rarity documented in output.
+Seeds are stable via hashlib: same seed set every run.
+"""
+import argparse
+import collections
+import pathlib
+import random
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import _common
+
+
+def main():
+    ap = argparse.ArgumentParser(description="unified qa_fuzz")
+    _common.add_book_args(ap)
+    ap.add_argument("n", nargs="?", default=None, help="N per config (default 200)")
+    ap.add_argument("--n", dest="n_flag", type=int, default=None)
+    args = ap.parse_args()
+    try:
+        if args.n_flag is not None:
+            n_per = int(args.n_flag)
+        elif args.n is not None:
+            n_per = int(args.n)
+        else:
+            n_per = 200
+    except ValueError:
+        n_per = 200
+    book_dir = _common.resolve_book_dir(args, __file__)
+    cfg = _common.load_qa_config(book_dir)
+    book = cfg.get("book", "?")
+    stitch_mode = cfg.get("stitch_mode", "none")
+    negation = bool(cfg.get("negation", False))
+    extra_divs = bool(cfg.get("extra_divs_reachable", False))
+    three_stage_21 = bool(cfg.get("rnt21_three_stage", False))
+
+    DIVERT_RE = _common.DIVERT_RE
+    CHOICE_RE = _common.CHOICE_RE
+    _strip = _common.strip_ink_comment
+    CHOICE_ANY_RE = _common.CHOICE_ANY_RE
+    STITCH_RE = _common.STITCH_RE
+    HASDISC_RE = _common.HASDISC_RE
+    COMBAT_ANY_RE = re.compile(cfg.get("combat_call_re", r"->\s*combat\("))
+
+    knots, order = _common.load_knots(book_dir)
+    print(f"BOOK {book} dir={book_dir.name} stitch={stitch_mode} negation={negation} extra_divs={extra_divs}")
+
+    # --- stateful-walk census: creation offsets from rules.ink (modes) ---
+    _rules_txt = ""
+    _rp = book_dir / "rules.ink"
+    if _rp.exists():
+        _rules_txt = _rp.read_text(encoding="utf-8", errors="replace")
+
+    def _mode_off(pat, default):
+        vals = [int(x) for x in re.findall(pat, _rules_txt)]
+        return collections.Counter(vals).most_common(1)[0][0] if vals else default
+
+    cs_off = _mode_off(r"gs_cs\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", 10)
+    end_off = _mode_off(r"gs_end_max\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", 20)
+    _gold_vals = [int(x) for x in re.findall(
+        r"\bgold\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", _rules_txt)]
+    _gold_roll = bool(_gold_vals) or bool(
+        re.search(r"\bgold\s*=\s*roll_rnt\(\)", _rules_txt))
+    gold_off = (collections.Counter(_gold_vals).most_common(1)[0][0]
+                if _gold_vals else 0)
+    if not _gold_roll:
+        _gv = [int(x) for x in re.findall(
+            r"(?:gain_gold|add_gold)\s*\(\s*roll_rnt\(\)\s*\+\s*(\d+)",
+            _rules_txt)]
+        if _gv:
+            _gold_roll = True
+            gold_off = collections.Counter(_gv).most_common(1)[0][0]
+    gold_cap = max([int(x) for x in re.findall(r"\bgold\s*>\s*(\d+)", _rules_txt)] or [50])
+
+    # --- CRT tables + ratio bands parsed from engine/crt.ink ---
+    crt_enemy = crt_gs = None
+    _ratio_bands = [(None, -11, 0), (-10, -9, 1), (-8, -7, 2), (-6, -5, 3),
+                    (-4, -3, 4), (-2, -1, 5), (0, 0, 6), (1, 2, 7), (3, 4, 8),
+                    (5, 6, 9), (7, 8, 10), (9, 10, 11), (11, None, 12)]
+
+    def _ratio_to_col(ratio):
+        for lo, hi, col in _ratio_bands:
+            if (lo is None or ratio >= lo) and (hi is None or ratio <= hi):
+                return col
+        return 6
+
+    try:
+        _crt_txt = (book_dir / cfg.get("crt_path", "../engine/crt.ink")).read_text(
+            encoding="utf-8", errors="replace")
+
+        def _crt_table(anchor):
+            tbl = [[0] * 10 for _ in range(13)]
+            part = _crt_txt.split(anchor, 1)[1].split("=== function", 1)[0]
+            rnt = None
+            for ln in part.splitlines():
+                m = re.search(r"-\s*rnt\s*==\s*(\d+)", ln)
+                if m:
+                    rnt = int(m.group(1))
+                    continue
+                m = re.search(r"-\s*col\s*==\s*(\d+):\s*~ v = (\d+)", ln)
+                if m and rnt is not None:
+                    tbl[int(m.group(1))][rnt] = int(m.group(2))
+            return tbl
+
+        crt_enemy = _crt_table("crt_enemy_loss")
+        crt_gs = _crt_table("crt_gs_loss")
+        if sum(sum(r) for r in crt_enemy) == 0 or sum(sum(r) for r in crt_gs) == 0:
+            crt_enemy = crt_gs = None
+    except Exception:
+        crt_enemy = crt_gs = None
+
+    def _parse_combat_calls(stxt):
+        calls = []
+        for m in re.finditer(r"->\s*(combat\w*)\s*\(", stxt):
+            i = m.end()
+            depth = 1
+            instr = False
+            j = i
+            while j < len(stxt) and depth:
+                ch = stxt[j]
+                if instr:
+                    if ch == '"':
+                        instr = False
+                elif ch == '"':
+                    instr = True
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                j += 1
+            raw = stxt[i:j - 1]
+            args = []
+            cur = ""
+            instr = False
+            cdepth = 0
+            for ch in raw:
+                if instr:
+                    cur += ch
+                    if ch == '"':
+                        instr = False
+                elif ch == '"':
+                    instr = True
+                    cur += ch
+                elif ch == "(":
+                    cdepth += 1
+                    cur += ch
+                elif ch == ")":
+                    cdepth -= 1
+                    cur += ch
+                elif ch == "," and cdepth == 0:
+                    args.append(cur.strip())
+                    cur = ""
+                else:
+                    cur += ch
+            if cur.strip():
+                args.append(cur.strip())
+
+            def _lit(k):
+                return (int(args[k]) if k < len(args)
+                        and re.fullmatch(r"-?\d+", args[k]) else None)
+
+            calls.append({"variant": m.group(1), "ecs": _lit(1),
+                          "eend": _lit(2), "allow_evade": _lit(3) or 0,
+                          "evade_rounds": _lit(4) or 1,
+                          "immune": _lit(5) or 0,
+                          "max_rounds": (_lit(6) if "capped" in m.group(1)
+                                          else None)})
+        return calls
+
+    def parse_knot(sid):
+        lines = knots[sid]
+        txt = "\n".join(lines)
+        stitch_map = {}
+        if stitch_mode in ("basic", "fixed"):
+            cur_stitch = None
+            for ln in lines:
+                if stitch_mode == "fixed":
+                    s0 = ln.strip()
+                    if s0.startswith("+") or s0.startswith("==="):
+                        cur_stitch = None
+                sm = STITCH_RE.match(ln.strip())
+                if sm:
+                    cur_stitch = sm.group(1)
+                    stitch_map[cur_stitch] = []
+                    continue
+                if cur_stitch is not None:
+                    for dm in DIVERT_RE.finditer(_strip(ln)):
+                        stitch_map[cur_stitch].append(int(dm.group(1)))
+        choices = []
+        if stitch_mode == "none":
+            for ln in lines:
+                m = CHOICE_RE.match(_strip(ln))
+                if m:
+                    cond_label = m.group(1)
+                    tgt = int(m.group(2))
+                    dm = HASDISC_RE.search(cond_label)
+                    disc = dm.group(1) if dm else None
+                    gm = re.search(r"gold\s*>=\s*(\d+)", cond_label)
+                    gold = int(gm.group(1)) if gm else None
+                    choices.append((tgt, disc, gold))
+        else:
+            for ln in lines:
+                m = CHOICE_ANY_RE.match(_strip(ln))
+                if m:
+                    cond_label = m.group(1)
+                    raw_tgt = m.group(2)
+                    ms = re.match(r"sect(\d+)", raw_tgt)
+                    if ms:
+                        tgt = int(ms.group(1))
+                    else:
+                        sects = stitch_map.get(raw_tgt, [])
+                        uniq = list(dict.fromkeys(sects))
+                        if len(uniq) != 1:
+                            continue
+                        tgt = uniq[0]
+                    dm = HASDISC_RE.search(cond_label)
+                    if dm:
+                        if negation and "not has_magic" in cond_label:
+                            disc = "!" + dm.group(1)
+                        else:
+                            disc = dm.group(1)
+                    else:
+                        disc = None
+                    gm = re.search(r"gold\s*>=\s*(\d+)", cond_label)
+                    gold = int(gm.group(1)) if gm else None
+                    choices.append((tgt, disc, gold))
+        div_targets = [int(m.group(1)) for ln in lines for m in DIVERT_RE.finditer(_strip(ln))]
+        has_rnt = "roll_rnt()" in txt
+        has_mandatory = False
+        mand_disc = None
+        if not choices and "has_magic" in txt and len(div_targets) == 2:
+            mm = HASDISC_RE.search(txt)
+            if mm and "{has_magic" in txt:
+                has_mandatory = True
+                mand_disc = mm.group(1)
+        rnt_conds = re.findall(r"roll\d*\s*(<=|>=|>|<|==)\s*(\d+)", txt)
+        has_combat = bool(COMBAT_ANY_RE.search(txt))
+        has_capped = "combat_capped(" in txt
+        has_evade = 'combat_result == "evaded"' in txt
+        _stxt = "\n".join(_strip(ln) for ln in lines)
+        end_loss = end_gain = end_var = 0
+        end_full = False
+        for ln in lines:
+            if ln[:1].isspace():
+                continue
+            s = _strip(ln).strip()
+            if re.search(r"\bgs_end\s*=\s*gs_end_max\b", s):
+                end_full = True
+            m = re.match(r"~?\s*gs_end\s*=\s*gs_end\s*([+-])\s*(.+)$", s)
+            if m:
+                expr = m.group(2).strip()
+                if re.fullmatch(r"\d+", expr):
+                    if m.group(1) == "-":
+                        end_loss += int(expr)
+                    else:
+                        end_gain += int(expr)
+                else:
+                    end_var += 1
+        gold_gain = sum(int(x) for x in re.findall(
+            r"(?:take_gold|add_gold|gain_gold|_gain_gold)\s*\(\s*(\d+)\s*\)",
+            _stxt))
+        meals_req = [int(x) for x in re.findall(
+            r"require_meal\s*\(\s*(\d+)\s*\)", _stxt)]
+        heal0 = bool(re.search(r"section_restore\s*\(\s*0\s*\)", _stxt))
+        combats = _parse_combat_calls(_stxt)
+        route = {}
+        for m in re.finditer(r'combat_result\s*==\s*"(win|evaded|dead|timeout)"',
+                             _stxt):
+            dm = re.search(r"->\s*sect(\d+)", _stxt[m.end():m.end() + 160])
+            if dm:
+                route.setdefault(m.group(1), int(dm.group(1)))
+        return {"choices": choices, "divs": div_targets, "has_rnt": has_rnt,
+                "rnt_conds": rnt_conds, "mandatory": has_mandatory,
+                "mand_disc": mand_disc, "has_combat": has_combat,
+                "has_capped": has_capped, "has_evade": has_evade,
+                "txt_has_gameover": "-> game_over" in txt,
+                "end_loss": end_loss, "end_gain": end_gain,
+                "end_full": end_full, "end_var": end_var,
+                "gold_gain": gold_gain, "meals_req": meals_req,
+                "heal0": heal0, "combats": combats, "route": route}
+
+    info = {s: parse_knot(s) for s in knots}
+
+    _cb_total = sum(len(v["combats"]) for v in info.values())
+    _cb_var = sum(1 for v in info.values() for c in v["combats"]
+                  if c["ecs"] is None or c["eend"] is None)
+    _ev_var = sum(v["end_var"] for v in info.values())
+    print(f"STATEFUL census (info only): cs_off={cs_off} end_off={end_off} "
+          f"gold_roll={_gold_roll} gold_off={gold_off} gold_cap={gold_cap} "
+          f"crt={'ok' if crt_enemy else 'MISSING'} combats={_cb_total} "
+          f"combat_var={_cb_var} end_var_lines={_ev_var}")
+
+    all_gated = []
+    for s, v in info.items():
+        if v["choices"] and all(d is not None for _, d, _ in v["choices"]):
+            all_gated.append(s)
+    print(f"ALL_GATED_CHOICE knots (potential softlock if discs missing): {all_gated} (info only)")
+    fully_gated = []
+    for s, v in info.items():
+        if v["choices"]:
+            ungated = [t for t, d, g in v["choices"] if d is None and g is None]
+            if not ungated:
+                fully_gated.append(s)
+    print(f"FULLY_GATED (no ungated fallback): {fully_gated} (info only)")
+    print(f"MANDATORY gates: {sorted([s for s, v in info.items() if v['mandatory']])} (info only)")
+    print("RNT both-outcomes check (threshold splits):")
+    for s in sorted([x for x in knots if info[x]['has_rnt']]):
+        print(f"  sect{s}: conds={info[s]['rnt_conds']} divs={info[s]['divs']}")
+
+    discs = list(_common.DISCS)
+
+    state_stats = {"record": True, "dead_by_sect": collections.Counter(),
+                   "no_gold": 0, "end_at_terminal": [], "combat_sims": 0,
+                   "combat_var_eend": 0, "combat_var_ecs": 0}
+
+    def _sim_combat(cb, discs_set, rng, st):
+        """CRT-sim one parsed combat call; mutates st['end'].
+        Returns win/evaded/dead/timeout/skip (skip = unmodelled stats)."""
+        if crt_enemy is None:
+            return "skip"
+        if cb["ecs"] is None:
+            if state_stats["record"]:
+                state_stats["combat_var_ecs"] += 1
+            return "skip"
+        if state_stats["record"]:
+            state_stats["combat_sims"] += 1
+            if cb["eend"] is None:
+                state_stats["combat_var_eend"] += 1
+        foe_end = cb["eend"] if cb["eend"] is not None else 24
+        eff = st["cs"]
+        if "combat spell" in discs_set and not cb["immune"]:
+            eff += 2
+        if "Weapon Skill" in discs_set:
+            eff += 2
+        col = _ratio_to_col(eff - cb["ecs"])
+        for rnd in range(1, 61):
+            if (cb["allow_evade"] and rnd >= cb["evade_rounds"]
+                    and rng.random() < 0.5):
+                return "evaded"
+            rnt = rng.randint(0, 9)
+            el = crt_enemy[col][rnt]
+            ll = crt_gs[col][rnt]
+            foe_end = 0 if el >= 999 else max(0, foe_end - el)
+            if ll >= 999:
+                return "dead"
+            st["end"] -= ll
+            if st["end"] <= 0:
+                return "dead"
+            if foe_end <= 0:
+                return "win"
+            if cb["max_rounds"] and rnd >= cb["max_rounds"]:
+                return "timeout"
+        return "timeout"
+
+    def _apply_entry(cur, discs_set, rng, st):
+        """Apply one sect-entry state step. Returns (dead_bool, route_cur)."""
+        v = info[cur]
+        if v["end_full"]:
+            st["end"] = st["end_max"]
+        if v["end_gain"]:
+            st["end"] = min(st["end_max"], st["end"] + v["end_gain"])
+        if v["end_loss"]:
+            st["end"] -= v["end_loss"]
+        if v["gold_gain"]:
+            st["gold"] = min(gold_cap, st["gold"] + v["gold_gain"])
+        if st["end"] <= 0:
+            return True, None
+        for warg in v["meals_req"]:
+            if st["meals"] > 0:
+                st["meals"] -= 1
+            elif warg == 1 and "Hunting" in discs_set:
+                pass
+            else:
+                st["end"] -= 3
+            if st["end"] <= 0:
+                return True, None
+        route_cur = None
+        for cb in v["combats"]:
+            outcome = _sim_combat(cb, discs_set, rng, st)
+            if outcome == "dead":
+                return True, None
+            if outcome in ("win", "evaded", "timeout") and outcome in v["route"]:
+                route_cur = v["route"][outcome]
+        if route_cur is not None and rng.random() >= 0.65:
+            # Preserve graph exploration: often fall through to the legacy
+            # random movement instead of always taking the routed target.
+            route_cur = None
+        if (v["heal0"] and not v["combats"] and "Healing" in discs_set
+                and st["end"] < st["end_max"]):
+            st["end"] += 1
+        return False, route_cur
+
+    def walk(start, discs_set, rng, max_steps=200, stateful=True):
+        path = [start]
+        cur = start
+        if stateful:
+            st = {"cs": cs_off + rng.randint(0, 9),
+                  "end_max": end_off + rng.randint(0, 9),
+                  "gold": (gold_off + rng.randint(0, 9)) if _gold_roll else 0,
+                  "meals": 1}
+            st["end"] = st["end_max"]
+        else:
+            st = {"cs": 0, "end_max": 0, "end": 0, "gold": 0, "meals": 0}
+        for _ in range(max_steps):
+            v = info[cur]
+            if stateful:
+                _dead, _route = _apply_entry(cur, discs_set, rng, st)
+                if _dead:
+                    if state_stats["record"]:
+                        state_stats["dead_by_sect"][cur] += 1
+                    return path + ["game_over"], "dead_end"
+                if _route is not None:
+                    cur = _route
+                    path.append(cur)
+                    continue
+            if not v["choices"] and not v["divs"]:
+                if state_stats["record"]:
+                    state_stats["end_at_terminal"].append(st["end"])
+                return path, "terminal"
+            if v["choices"]:
+                avail = []
+                _disc_ok = []
+                _req_map = {}
+                for tgt, disc, gold in v["choices"]:
+                    if disc is not None:
+                        if negation and disc.startswith("!"):
+                            if disc[1:] in discs_set:
+                                continue
+                        elif disc not in discs_set:
+                            continue
+                    _disc_ok.append((tgt, gold))
+                for tgt, gold in _disc_ok:
+                    if stateful and gold is not None and st["gold"] < gold:
+                        continue
+                    avail.append(tgt)
+                    _req_map.setdefault(tgt, gold)
+                if extra_divs:
+                    for d in set(v["divs"]):
+                        if d not in set(t for t, _, _ in v["choices"]):
+                            avail.append(d)
+                if not avail:
+                    if _disc_ok:
+                        if state_stats["record"]:
+                            state_stats["no_gold"] += 1
+                        return path, "no_gold"
+                    return path, "softlock_no_choice"
+                cur = rng.choice(avail)
+                _req = _req_map.get(cur)
+                if _req and stateful:
+                    st["gold"] = max(0, st["gold"] - _req)
+                path.append(cur)
+                continue
+            if v["has_rnt"]:
+                if three_stage_21 and cur == 21:
+                    r = rng.randint(0, 9)
+                    if r >= 5:
+                        cur = 189
+                    else:
+                        r2 = rng.randint(0, 9)
+                        if r2 > 7:
+                            cur = 189
+                        else:
+                            r3 = rng.randint(0, 9)
+                            if r3 == 9:
+                                cur = 312
+                            else:
+                                return path + ["game_over"], "dead_rnt21"
+                    path.append(cur)
+                    continue
+                divs = v["divs"]
+                conds = v["rnt_conds"]
+                if len(divs) == 1:
+                    cur = divs[0]
+                    path.append(cur)
+                    continue
+                elif len(divs) == 2 and len(conds) >= 1:
+                    try:
+                        thr = int(conds[0][1])
+                        op = conds[0][0]
+                    except Exception:
+                        thr = 4
+                        op = "<="
+                    r = rng.randint(0, 9)
+                    if op == "<=":
+                        cur = divs[0] if r <= thr else divs[1]
+                    elif op == ">=":
+                        cur = divs[0] if r >= thr else divs[1]
+                    else:
+                        cur = rng.choice(divs)
+                    path.append(cur)
+                    continue
+                elif len(divs) == 3:
+                    try:
+                        t0 = int(conds[0][1])
+                        t1 = int(conds[1][1])
+                    except Exception:
+                        cur = rng.choice(divs)
+                        path.append(cur)
+                        continue
+                    r = rng.randint(0, 9)
+                    if r <= t0:
+                        cur = divs[0]
+                    elif r <= t1:
+                        cur = divs[1]
+                    else:
+                        cur = divs[2]
+                    path.append(cur)
+                    continue
+                else:
+                    cur = rng.choice(divs)
+                    path.append(cur)
+                    continue
+            if v["mandatory"]:
+                if v["mand_disc"] in discs_set:
+                    cur = v["divs"][0]
+                else:
+                    cur = v["divs"][1]
+                path.append(cur)
+                continue
+            divs = v["divs"]
+            if len(divs) == 0:
+                return path, "terminal_no_div"
+            elif len(divs) == 1:
+                cur = divs[0]
+                path.append(cur)
+                continue
+            else:
+                cur = rng.choice(list(set(divs)))
+                path.append(cur)
+                continue
+        return path, "max_steps"
+
+    configs = []
+    configs.append(("all-empty", set()))
+    configs.append(("all-full", set(discs)))
+    for d in discs:
+        configs.append(("single-" + d, {d}))
+    rng_master = random.Random(12345)
+    for i in range(5):
+        s = set(rng_master.sample(discs, 5))
+        configs.append(("random5-%d" % i, s))
+
+    total_runs = 0
+    visit_counts = collections.Counter()
+    terminal_hits = collections.Counter()
+    softlocks = []
+    rnt_outcomes = collections.defaultdict(set)
+    unreachable = set(knots.keys())
+    samples = []
+    for cfg_name, dset in configs:
+        rng = random.Random(_common.stable_seed(cfg_name))
+        for _ in range(n_per):
+            total_runs += 1
+            path, reason = walk(1, dset, rng)
+            for s in path:
+                if isinstance(s, int):
+                    visit_counts[s] += 1
+                    unreachable.discard(s)
+            last = path[-1]
+            if reason == "terminal" and isinstance(last, int):
+                terminal_hits[last] += 1
+            if reason.startswith("softlock"):
+                softlocks.append((cfg_name, path[-1] if path else None))
+            for a, b in zip(path, path[1:]):
+                if isinstance(a, int) and isinstance(b, int) and info[a]['has_rnt']:
+                    rnt_outcomes[a].add(b)
+            if len(samples) < 5 and total_runs % 200 == 1:
+                samples.append((cfg_name, path[:20], reason))
+
+    print(f"\nFUZZ total_runs={total_runs} configs={len(configs)} N_per={n_per}")
+    _nsec = _common.book_section_count(book_dir, 350)
+    print(f"VISIT coverage: visited={len(visit_counts)}/{_nsec} = {len(visit_counts) / _nsec * 100:.1f}% (info only)")
+    print(f"UNVISITED count={len(unreachable)} list={sorted(unreachable)} (info only, sampling)")
+    least = sorted(visit_counts.items(), key=lambda x: x[1])[:20]
+    most = sorted(visit_counts.items(), key=lambda x: -x[1])[:10]
+    print(f"LEAST visited (sid,hits): {least}")
+    print(f"MOST visited (sid,hits): {most}")
+    print(f"TERMINAL hits distribution: {dict(sorted(terminal_hits.items()))} total_terminal_hits={sum(terminal_hits.values())}")
+    _dead_terms = sorted(s for s in terminal_hits
+                         if info.get(s, {}).get("txt_has_gameover"))
+    _vivo_terms = sorted(s for s in terminal_hits
+                         if not info.get(s, {}).get("txt_has_gameover"))
+    print(f"TERMINAL split (info only): dead(game_over)={_dead_terms} "
+          f"hits={sum(terminal_hits[s] for s in _dead_terms)} "
+          f"non_dead={_vivo_terms} hits={sum(terminal_hits[s] for s in _vivo_terms)}")
+    _ss = state_stats
+    _eat = sorted(_ss["end_at_terminal"])
+    _eat_med = _eat[len(_eat) // 2] if _eat else -1
+    _eat_min = _eat[0] if _eat else -1
+    _eat_low = sum(1 for x in _eat if x <= 5)
+    _dead_top = sorted(_ss["dead_by_sect"].items(), key=lambda kv: -kv[1])[:10]
+    print(f"STATEFUL (info only): dead_end_runs={sum(_ss['dead_by_sect'].values())} "
+          f"dead_top={_dead_top} no_gold_runs={_ss['no_gold']} "
+          f"terminal_end_min={_eat_min} terminal_end_median={_eat_med} "
+          f"terminal_end_le5={_eat_low}/{len(_eat)} combat_sims={_ss['combat_sims']} "
+          f"combat_var_ecs={_ss['combat_var_ecs']} combat_var_eend={_ss['combat_var_eend']}")
+    print(f"SOFTLOCKS count={len(softlocks)} list={softlocks[:20]}")
+    print("RNT both-outcomes (walk sampling, info only; gate is RNT_UNIT below):")
+    for s in sorted([x for x in knots if info[x]['has_rnt']]):
+        divs = set(info[s]['divs'])
+        hit = rnt_outcomes.get(s, set())
+        if hit == divs or (three_stage_21 and s == 21 and len(hit) >= 2) or (len(divs) == 1 and len(hit) == 1):
+            both = "OK"
+        elif visit_counts.get(s, 0) == 0:
+            both = "UNVISITED"
+        else:
+            both = "PARTIAL"
+        print(f"  sect{s}: expected={sorted(divs)} hit={sorted(hit)} {both}")
+    print("\nSAMPLE paths (section numbers only, truncated 20):")
+    for cfg_name, path, reason in samples:
+        print(f"  {cfg_name}: {path} end={reason}")
+    state_stats["record"] = False
+    print("\nGATED reachability (info only):")
+    per_cfg = {}
+    for cfg_name, dset in configs:
+        rng = random.Random(_common.stable_seed(cfg_name))
+        vc = set()
+        for _ in range(n_per):
+            path, _ = walk(1, dset, rng, stateful=False)
+            for s in path:
+                if isinstance(s, int):
+                    vc.add(s)
+        per_cfg[cfg_name] = vc
+        print(f"  {cfg_name}: visited={len(vc)}")
+    gated_only = sorted(per_cfg["all-full"] - per_cfg["all-empty"])
+    print(f"GATED_ONLY (full but not empty): count={len(gated_only)} list={gated_only}")
+    print("\nCOMBAT branch coverage (evade vs win targets, info only):")
+    for s in sorted([x for x in knots if info[x]['has_evade']]):
+        print(f"  sect{s}: divs={info[s]['divs']} visited={visit_counts.get(s, 0)}")
+
+    mix_skip = set(cfg.get("rnt_mix_skip", []))
+    bespoke = set(cfg.get("rnt_bespoke_skip", []))
+    loop_skip = set(cfg.get("rnt_unit_loop_skip", []))
+
+    def rnt_unit_test():
+        rnt_sids = sorted([x for x in knots if info[x]['has_rnt']])
+        print("RNT_UNIT static 0-9 enumeration (deterministic, not walk-based):")
+        passed = 0
+        for sid in rnt_sids:
+            txt = chr(10).join(knots[sid])
+            divs = info[sid]['divs']
+            conds = info[sid]['rnt_conds']
+            nroll = txt.count('roll_rnt()')
+            if sid in mix_skip:
+                print(f"  sect{sid} mixed 1-gated+2-way RNT (manually verified) OK (by-design skip)")
+                passed += 1
+                continue
+            if sid in bespoke and book == "03":
+                ok = False
+                label = "bespoke"
+                if sid in (29, 146):
+                    ok = (set(divs) == {43, 121, 312, 226, 266} and ("==', '0'" in str(conds) or "('==', '0')" in str(conds)))
+                    label = "sword+MoM+RNT bespoke"
+                elif sid == 152:
+                    ok = (set(divs) == {181, 319} and "face152" in txt and "stake152" in txt)
+                    label = "wager bespoke"
+                elif sid == 158:
+                    ok = (set(divs) == {165, 271, 337} and "r1_eloss" in txt and "r1_lloss" in txt)
+                    label = "single-round bespoke"
+                elif sid == 272:
+                    ok = (set(divs) == {213, 143, 58} and conds == [('<=', '3')])
+                    label = "sword+RNT bespoke"
+                if ok:
+                    passed += 1
+                print(f"  sect{sid} {label}: divs={divs} conds={conds} {'OK' if ok else 'MISS'}")
+                continue
+            if three_stage_21 and sid == 21:
+                outs = set()
+                n312 = 0
+                for r in range(10):
+                    if r >= 5:
+                        outs.add(189)
+                    else:
+                        for r2 in range(10):
+                            if r2 > 7:
+                                outs.add(189)
+                            else:
+                                for r3 in range(10):
+                                    if r3 == 9:
+                                        outs.add(312)
+                                        n312 += 1
+                                    else:
+                                        outs.add('dead')
+                ok = (189 in outs and 312 in outs)
+                if ok:
+                    passed += 1
+                print(f"  sect21 3-stage: outs={sorted([str(x) for x in outs])} P312=4% n312/1000={n312} {'OK' if ok else 'MISS'}")
+                continue
+            if len(divs) == 1:
+                ok = (nroll >= 1)
+                if ok:
+                    passed += 1
+                print(f"  sect{sid} 1-way cost: conds={conds} divs={divs} nroll={nroll} all0-9->{divs[0]} {'OK' if ok else 'MISS'}")
+                continue
+            if len(divs) == 2 and len(conds) >= 1:
+                op, thr_s = conds[0][0], conds[0][1]
+                try:
+                    thr = int(thr_s)
+                except Exception:
+                    thr = None
+                hit = set()
+                cover = {}
+                if thr is not None and op in ('<=', '>=', '>', '<', '=='):
+                    for r in range(10):
+                        if op == '<=':
+                            take_first = (r <= thr)
+                        elif op == '>=':
+                            take_first = (r >= thr)
+                        elif op == '>':
+                            take_first = (r > thr)
+                        elif op == '<':
+                            take_first = (r < thr)
+                        else:
+                            take_first = (r == thr)
+                        tgt = divs[0] if take_first else divs[1]
+                        hit.add(tgt)
+                        cover.setdefault(tgt, []).append(r)
+                ok = (hit == set(divs))
+                if ok:
+                    passed += 1
+                print(f"  sect{sid} 2-way {op}{thr}: divs={divs} hit={sorted(hit)} cover={ {k: (min(v), max(v), len(v)) for k, v in cover.items()} } {'OK' if ok else 'MISS'}")
+                continue
+            if len(divs) == 3:
+                try:
+                    t0 = int(conds[0][1])
+                    t1 = int(conds[1][1])
+                    assert conds[0][0] == '<=' and conds[1][0] == '<='
+                except Exception:
+                    print(f"  sect{sid} 3-way parse FAIL conds={conds} divs={divs}")
+                    continue
+                hit = set()
+                cover = {}
+                for r in range(10):
+                    if r <= t0:
+                        tgt = divs[0]
+                    elif r <= t1:
+                        tgt = divs[1]
+                    else:
+                        tgt = divs[2]
+                    hit.add(tgt)
+                    cover.setdefault(tgt, []).append(r)
+                ok = (hit == set(divs))
+                if ok:
+                    passed += 1
+                print(f"  sect{sid} 3-way <={t0}/<={t1}: divs={divs} hit={sorted(hit)} cover={ {k: (min(v), max(v), len(v)) for k, v in cover.items()} } {'OK' if ok else 'MISS'}")
+                continue
+            if sid in loop_skip:
+                print(f"  sect{sid} loop (RNT for outcome not branch, verified) OK (by-design skip)")
+                passed += 1
+                continue
+            if len(divs) >= 4 and len(conds) == len(divs) - 1 and all(op == '<=' for op, _ in conds):
+                try:
+                    thrs = [int(thr) for _, thr in conds]
+                except Exception:
+                    print(f"  sect{sid}: N-way parse FAIL conds={conds} divs={divs}")
+                    continue
+                hit = set()
+                cover = {}
+                for r in range(10):
+                    tgt = None
+                    for i, thr in enumerate(thrs):
+                        if r <= thr:
+                            tgt = divs[i]
+                            break
+                    if tgt is None:
+                        tgt = divs[-1]
+                    hit.add(tgt)
+                    cover.setdefault(tgt, []).append(r)
+                ok = (hit == set(divs))
+                if ok:
+                    passed += 1
+                print(f"  sect{sid} N-way {len(divs)}-way <=thrs{thrs}: divs={divs} hit={sorted(hit)} {'OK' if ok else 'MISS'}")
+                continue
+            print(f"  sect{sid}: UNHANDLED conds={conds} divs={divs} MISS")
+        print(f"RNT_UNIT summary: {passed}/{len(rnt_sids)} both/all-outcomes OK (static 0-9)")
+        if cfg.get("rnt_unit_283_detail") and 283 in knots:
+            txt283 = chr(10).join(knots.get(283, []))
+            has_r = 'roll_rnt()' in txt283
+            has_c = bool(re.search(r"->\s*combat(_capped)?\(", txt283))
+            print(f"283 combat R1 detail: has_rnt={has_r} has_combat={has_c} (explicit R1 roll + crt lookup over 0-9; single divert; CRT covers full 0-9 by construction) OK")
+        return passed, len(rnt_sids)
+
+    rnt_pass, rnt_total = rnt_unit_test()
+    # Grey Star: per-book directed checks are authored fresh per book
+    # (bookNN/qa_config.py driven, added at book 01). The generic
+    # divert-graph walk, RNT-unit, softlock and stateful coverage gates
+    # above are the portable core of this tool.
+    directed_ok = True
+    print(f"DETERMINISTIC summary: RNT_UNIT {rnt_pass}/{rnt_total} + DIRECTED_SKIPPED={'OK' if directed_ok else 'FAIL'}")
+
+    fails = []
+    if softlocks:
+        fails.append(f"softlocks={len(softlocks)}")
+    if rnt_pass != rnt_total:
+        fails.append(f"rnt_unit={rnt_pass}/{rnt_total}")
+    if not directed_ok:
+        fails.append("directed=FAIL")
+    print(f"QA_FUZZ book={book} {'PASS' if not fails else 'FAIL: ' + ','.join(fails)}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

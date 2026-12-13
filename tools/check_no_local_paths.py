@@ -31,7 +31,7 @@ PATTERNS = [
     ("drive-letter path", re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/]")),
     ("single-letter mount path", re.compile(r"(?:^|[\s\"'(=])/[a-zA-Z]/")),
     ("macOS home path", re.compile(r"/Users/")),
-    ("other-series marker", re.compile(r"LONEWOLF_MATERIALS|lw_common|download_books\.sh")),
+    ("other-repo reference", re.compile(r"LONEWOLF_|lw_common|lw_ops|lw_cs|lw_end|lw_dead|crt_lw|download_books|Ported Stories")),
 ]
 
 

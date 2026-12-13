@@ -18,7 +18,7 @@ DIVERT_RE = re.compile(r"->\s*sect(\d+)")
 CHOICE_RE = re.compile(r"^\s*\+\s*(.*?)->\s*sect(\d+)")
 CHOICE_ANY_RE = re.compile(r"^\s*\+\s*(.*?)->\s*(\w+)")
 STITCH_RE = re.compile(r"^-\s*\((\w+)\)")
-HASDISC_RE = re.compile(r"has_disc\((\w+)\)")
+HAS_MAGIC_RE = re.compile(r"has_magic\((\w+)\)")
 TODO_RE = re.compile(r"//\s*TODO\(([^)]+)\)")
 
 def strip_ink_comment(line):
@@ -47,7 +47,7 @@ def chunk_names_from_ranges(ranges):
 
 
 def book_section_count(book_dir, default=0):
-    """Read book.json section_count (B5=400); fallback default."""
+    """Read book.json section_count (per book.json section_count); fallback default."""
     try:
         import json
         bj = pathlib.Path(book_dir) / "book.json"
@@ -60,7 +60,7 @@ def book_section_count(book_dir, default=0):
 
 
 def add_book_args(ap):
-    ap.add_argument("--book", choices=["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"], default=None,
+    ap.add_argument("--book", choices=["01", "02", "03", "04"], default=None,
                     help="book number (resolves bookNN from the repo root)")
     ap.add_argument("--book-dir", default=None,
                     help="explicit book directory (wins over --book)")
@@ -85,7 +85,7 @@ def resolve_book_dir(args, qa_file):
     m = re.match(r"^book(\d\d)$", cwd.name)
     if m and (cwd / "qa_config.py").exists():
         return cwd.resolve()
-    print("ERROR need --book 01|02|03|04|05|06|07|08|09|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29 or --book-dir", file=sys.stderr)
+    print("ERROR need --book 01|02|03|04 or --book-dir", file=sys.stderr)
     sys.exit(2)
 
 
