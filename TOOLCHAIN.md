@@ -11,11 +11,28 @@ Pipeline: Ink source → `inklecate` → story `.json` → `inkcpp_cl` → `.bin
 | `INKLECATE` | Path to the `inklecate` binary (or put it on `PATH`) |
 | `INKCPP_CL` | Path to the `inkcpp_cl` binary (or put it on `PATH`) |
 | `PYTHON` | Python interpreter for manual tool runs (`build.py` itself always uses its own interpreter for subprocesses) |
-| `GREYSTAR_MATERIALS` | Your local directory holding the Project Aon raw materials (outside this repo; required, there is no in-repo default) |
+| `GREYSTAR_MATERIALS` | Optional override for your local Project Aon materials directory. Unset defaults to `./Materials` in this repo (gitignored), filled by the download script below |
 
 The Ink binaries ship with the eenky desktop app (Ink toolchain under its
 `resources/ink` directory). Point the variables above at your local copy;
 never commit those paths.
+
+## Downloading materials (do this first)
+
+Fetch the Project Aon raws locally (EPUB + XHTML zip per book, `gs`
+series codes `01gstw`/`02tfc`/`03btng`/`04wotw`; Project Aon publishes
+no PDF for these books):
+
+    ./download_books.sh                    (all 4 books)
+    ./download_books.sh 1 1                (book 1 only, LW-style range)
+    python tools/download_materials.py --book 01 --force
+
+Destination: `./Materials` (gitignored) by default, or `--dest DIR` /
+`$GREYSTAR_MATERIALS` for a directory outside the repo. The script is
+stdlib-only, idempotent (valid existing downloads are skipped), extracts
+each XHTML zip into `<book>/xhtml/`, and writes a per-book `README.md`
+and `book_index.tsv` into the Materials dir. Materials are personal-use
+Project Aon raws: never commit them (`.gitignore` enforces this).
 
 ## Building
 
@@ -39,6 +56,7 @@ other-repo references).
 
 | Tool | Purpose |
 |---|---|
+| `tools/download_materials.py` | Download Project Aon EPUB/XHTML raws locally (via `./download_books.sh`) |
 | `tools/build.py` | Per-book pipeline runner (ingest/draft/enrich/QA/build steps from `book.json`) |
 | `tools/ingest.py` | Structural parse of raw section files (link graph, signals) |
 | `tools/draft.py` | Auto-draft sections to Ink from ingest output + `book.json` signals |

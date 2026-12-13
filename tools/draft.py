@@ -41,7 +41,7 @@ COVER_EPUB = None
 COVER_NAME = "cover.jpg"
 MAIN_NAME = None
 BOOK_TITLE = None
-BOOK_AUTHOR = "Joe Dever"
+BOOK_AUTHOR = ""
 INCLUDES = ["../../../engine/crt.ink", "../../../engine/toolkit.ink", "../../rules.ink"]
 
 
@@ -55,8 +55,8 @@ def resolve_materials(book_dir):
     env = os.environ.get("GREYSTAR_MATERIALS")
     if env:
         return Path(env)
-    # Raw materials live outside this repo; there is no in-repo default.
-    raise SystemExit("GREYSTAR_MATERIALS is not set (see TOOLCHAIN.md)")
+    # Default: the gitignored ./Materials dir filled by download_books.sh.
+    return GS_ROOT / "Materials"
 
 
 def configure(book):
@@ -74,7 +74,7 @@ def configure(book):
     COVER_NAME = CFG.get("cover_name", "cover.jpg")
     MAIN_NAME = "book%s_full.ink" % book
     BOOK_TITLE = CFG["title"]
-    BOOK_AUTHOR = CFG.get("author", "Joe Dever")
+    BOOK_AUTHOR = CFG.get("author", "")
     INCLUDES = list(CFG.get("includes", ["../../../engine/crt.ink", "../../../engine/toolkit.ink", "../../rules.ink"]))
 
 
@@ -2001,8 +2001,10 @@ def extract_title_intro():
     """Parse title.htm frontmatter blurb (shared, stdlib only).
 
     Returns (h1, h2, paras) or None when title.htm is missing/unparsed.
-    Generic for all 29 books: paras before the 'Joe Dever' author bio
-    (B1 2, B2 2, B3 3, B7/8/18/27 1, B29 3). No book text embedded.
+    Generic: paras before the author-bio paragraph (first para starting
+    with the book's configured author name from book.json). Re-verify
+    against each book's actual title.htm at scaffold time. No book text
+    embedded.
     """
     t_p = SRC / "title.htm"
     if not t_p.exists():
@@ -2040,7 +2042,7 @@ def extract_title_intro():
         return None
     cut = None
     for i, t in enumerate(texts):
-        if t.startswith("Joe Dever"):
+        if BOOK_AUTHOR and t.startswith(BOOK_AUTHOR):
             cut = i
             break
     if cut is None:

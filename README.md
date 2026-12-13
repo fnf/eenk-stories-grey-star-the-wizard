@@ -24,6 +24,10 @@ Layout:
 - `engine/` — shared Ink engine (lands with book 1)
 - `bookNN/` — per-book port workspaces (created per book, from the shared pipeline)
 
+Quickstart: `./download_books.sh` fetches the Project Aon source
+materials into the gitignored `./Materials/` directory (or set
+`GREYSTAR_MATERIALS` / pass `--dest`); then see `TOOLCHAIN.md`.
+
 This is a single public-safe repo: no private/public sync pair, and no
 local-machine details (absolute paths, toolchain or materials locations)
 in any tracked file — local values go in environment variables only.

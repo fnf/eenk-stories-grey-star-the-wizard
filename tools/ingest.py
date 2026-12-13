@@ -45,8 +45,8 @@ def resolve_materials(book_dir):
     env = os.environ.get("GREYSTAR_MATERIALS")
     if env:
         return Path(env)
-    # Raw materials live outside this repo; there is no in-repo default.
-    raise SystemExit("GREYSTAR_MATERIALS is not set (see TOOLCHAIN.md)")
+    # Default: the gitignored ./Materials dir filled by download_books.sh.
+    return GS_ROOT / "Materials"
 
 
 class SectParser(HTMLParser):

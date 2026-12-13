@@ -16,7 +16,8 @@
 ## Never commit
 
 - Book text, prose drafts, or QA output quoting prose
-- Raw materials (EPUB/PDF/XHTML) or a `Materials` directory
+- Raw materials (EPUB/PDF/XHTML) or a `Materials` directory (downloaded
+  locally via `download_books.sh`; gitignored, never committed)
 - Build outputs (`.bin`, `.eenk`, `.media`, story `.json`) — they contain book text
 
 `.gitignore` enforces this. `bookNN/book.json` (data only, no prose)

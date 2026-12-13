@@ -31,7 +31,9 @@ PATTERNS = [
     ("drive-letter path", re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/]")),
     ("single-letter mount path", re.compile(r"(?:^|[\s\"'(=])/[a-zA-Z]/")),
     ("macOS home path", re.compile(r"/Users/")),
-    ("other-repo reference", re.compile(r"LONEWOLF_|lw_common|lw_ops|lw_cs|lw_end|lw_dead|crt_lw|download_books|Ported Stories")),
+    # NB: this repo's own download_books.sh wrapper is intentional (LW-style
+    # UX, own implementation) and must not match; ban other-repo identifiers.
+    ("other-repo reference", re.compile(r"LONEWOLF_|lw_common|lw_ops|lw_cs|lw_end|lw_dead|crt_lw|Ported Stories")),
 ]
 
 

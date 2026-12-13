@@ -101,18 +101,21 @@ def resolve_materials():
     env = os.environ.get("GREYSTAR_MATERIALS")
     if env:
         return Path(env)
-    return None  # no in-repo default: Materials stays outside this public repo
+    # Default: the gitignored ./Materials dir filled by download_books.sh.
+    return GS_ROOT / "Materials"
 
 
 def validate_materials(book, cfg, mat):
     if mat is None:
-        print("ERROR: GREYSTAR_MATERIALS is not set (see TOOLCHAIN.md).", file=sys.stderr)
+        print("ERROR: no Materials directory resolved (see TOOLCHAIN.md).", file=sys.stderr)
         return False
     want = mat / cfg["materials_dir"]
     if not want.is_dir():
         num = cfg.get("number", int(book))
         print("ERROR: Materials not found at " + str(want), file=sys.stderr)
-        print("Set GREYSTAR_MATERIALS to your local Materials directory (see TOOLCHAIN.md).", file=sys.stderr)
+        print("Fetch them first: python tools/download_materials.py --book "
+              + str(num).zfill(2) + " (or set GREYSTAR_MATERIALS; see TOOLCHAIN.md).",
+              file=sys.stderr)
         return False
     return True
 
