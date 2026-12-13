@@ -139,6 +139,14 @@ VAR gs_ate_meal = 0
 ~ backpack_lost = 0
 ~ gs_meal_room = 0
 ~ gs_ate_meal = 0
+~ combat_result = ""
+~ combat_rounds = 0
+~ combat_round_limit = 0
+~ combat_win_at_limit = 0
+~ combat_ignore_first = 0
+~ last_rnt = 0
+~ temp_cs_mod = 0
+~ temp_cs_mod_rounds = 0
 ~ gs_vet_cs = 15
 ~ gs_vet_end = 20
 ~ gs_vet_will_end = 0
@@ -314,19 +322,19 @@ Nobles: {nobles}
 // decisions.log).
 - (vet_cs_loop)
 Enter the COMBAT SKILL carried over from Book 1.
-Current entry: {gs_vet_cs} (range 1 to 40).
-+ {gs_vet_cs < 40} [Raise by 1.] **Raise by 1.**
+Current entry: {gs_vet_cs} (range 10 to 19).
++ {gs_vet_cs < 19} [Raise by 1.] **Raise by 1.**
     ~ gs_vet_cs = gs_vet_cs + 1
     -> vet_cs_loop
-+ {gs_vet_cs > 1} [Lower by 1.] **Lower by 1.**
++ {gs_vet_cs > 10} [Lower by 1.] **Lower by 1.**
     ~ gs_vet_cs = gs_vet_cs - 1
     -> vet_cs_loop
 + [Done.] **Done.**
 -
 - (vet_end_loop)
 Enter the ENDURANCE carried over from Book 1.
-Current entry: {gs_vet_end} (range 1 to 40).
-+ {gs_vet_end < 40} [Raise by 1.] **Raise by 1.**
+Current entry: {gs_vet_end} (range 1 to 29).
++ {gs_vet_end < 29} [Raise by 1.] **Raise by 1.**
     ~ gs_vet_end = gs_vet_end + 1
     -> vet_end_loop
 + {gs_vet_end > 1} [Lower by 1.] **Lower by 1.**
@@ -360,11 +368,11 @@ Current entry: {gs_vet_will_end} (range -20 to 40).
 -
 - (vet_will_start_loop)
 Enter the original Book 1 starting WILLPOWER.
-Current entry: {gs_vet_will_start} (range 1 to 40).
-+ {gs_vet_will_start < 40} [Raise by 1.] **Raise by 1.**
+Current entry: {gs_vet_will_start} (range 20 to 29).
++ {gs_vet_will_start < 29} [Raise by 1.] **Raise by 1.**
     ~ gs_vet_will_start = gs_vet_will_start + 1
     -> vet_will_start_loop
-+ {gs_vet_will_start > 1} [Lower by 1.] **Lower by 1.**
++ {gs_vet_will_start > 20} [Lower by 1.] **Lower by 1.**
     ~ gs_vet_will_start = gs_vet_will_start - 1
     -> vet_will_start_loop
 + [Done.] **Done.**
@@ -552,7 +560,7 @@ Special Item taken: Map.
     Herb Pouch taken: 2 empty Vials, Saltpetre, Sulphur. Pouch maximum 8.
 }
 
-Transfer from Book 1: for each item below, take it only if you held it at the end of Book 1. Backpack and Herb Pouch contents are not carried over.
+Transfer from Book 1: for each item below, take it only if you held it at the end of Book 1. Backpack and Herb Pouch contents are not carried over. Only items obtainable in Book 1 are offered (review round (n); items first appearing in this book are taken in play).
 Book 1 item: Jewelled Dagger.
 + [Take the Jewelled Dagger.] **Take the Jewelled Dagger.**
     ~ special_items += JewelledDagger
@@ -572,54 +580,11 @@ Book 1 item: Other Weapon.
     Left behind: Other Weapon.
 -
 
-Book 1 item: Silver Knife.
-+ [Take the Silver Knife.] **Take the Silver Knife.**
-    ~ special_items += SilverKnife
-    ~ gs_side_weapon = 1
-    Special Item taken: Silver Knife.
-+ [Leave the Silver Knife.] **Leave the Silver Knife.**
-    Left behind: Silver Knife.
--
 
-Book 1 item: Black Rod.
-+ [Take the Black Rod.] **Take the Black Rod.**
-    ~ special_items += BlackRod
-    Special Item taken: Black Rod.
-+ [Leave the Black Rod.] **Leave the Black Rod.**
-    Left behind: Black Rod.
--
 
-Book 1 item: Gold Tooth.
-+ [Take the Gold Tooth.] **Take the Gold Tooth.**
-    ~ special_items += GoldTooth
-    Special Item taken: Gold Tooth.
-+ [Leave the Gold Tooth.] **Leave the Gold Tooth.**
-    Left behind: Gold Tooth.
--
 
-Book 1 item: Chaksu Pipes.
-+ [Take the Chaksu Pipes.] **Take the Chaksu Pipes.**
-    ~ special_items += ChaksuPipes
-    Special Item taken: Chaksu Pipes.
-+ [Leave the Chaksu Pipes.] **Leave the Chaksu Pipes.**
-    Left behind: Chaksu Pipes.
--
 
-Book 1 item: Mind Gem.
-+ [Take the Mind Gem.] **Take the Mind Gem.**
-    ~ special_items += MindGem
-    Special Item taken: Mind Gem.
-+ [Leave the Mind Gem.] **Leave the Mind Gem.**
-    Left behind: Mind Gem.
--
 
-Book 1 item: Sheath.
-+ [Take the Sheath.] **Take the Sheath.**
-    ~ special_items += Sheath
-    Special Item taken: Sheath.
-+ [Leave the Sheath.] **Leave the Sheath.**
-    Left behind: Sheath.
--
 
 Book 1 item: Magic Talisman.
 + [Take the Magic Talisman.] **Take the Magic Talisman.**

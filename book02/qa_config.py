@@ -108,6 +108,31 @@ QA = {
         [163, 'combat_result == "evaded"'],
         [266, "special_items += MindGem"],
         [266, "spend_willpower(1)"],
+        # Review round (n) pins.
+        [207, "pay_shortfall_with_end(2)"],
+        [207, "gs_sf_prepaid = 1"],
+        [42, "gs_sf_prepaid != 0"],
+        [42, "spend_willpower(2)"],
+        [289, "gs_sf_prepaid != 0"],
+        [289, "spend_willpower(2)"],
+        [134, "~ combat_round_limit = 3"],
+        [99, "~ combat_ignore_first = 1"],
+        [20, "~ combat_win_at_limit = 1"],
+        [61, "~ combat_win_at_limit = 1"],
+        [273, "~ combat_win_at_limit = 1"],
+        [119, "~ temp_cs_mod = 2"],
+        [39, "~ temp_cs_mod = 0"],
+        [254, '{combat_result == "win"} [Win the combat.]'],
+        [254, "[Fight the Gatekeeper.]"],
+    ],
+    # Ordered pins (qa_full knot_asserts_ordered): first substring
+    # must occur before the second in the knot. Sect 254: the avoid
+    # choice precedes the combat tunnel (review round (n)) - the
+    # substring asserts alone cannot express that ordering. Sect
+    # 169: the END-8 loss lands before the >=10 threshold block.
+    "knot_asserts_ordered": [
+        [254, "Avoid the combat completely.", '-> combat("Gatekeeper"'],
+        [169, "~ gs_end = gs_end - 8", "gs_end >= 10"],
     ],
     "choice_asserts": [
         [91, 139, "gs_willpower >= 4"],
@@ -126,7 +151,10 @@ QA = {
         [273, 182, 'combat_result == "survived"'],
         [163, 30, 'combat_result == "evaded"'],
         [254, 92, "Avoid the combat completely."],
-        [254, 158, "Win the combat."],
+        [254, 158, 'combat_result == "win"'],
+        [207, 146, "pay_shortfall_with_end(2)"],
+        [207, 146, "gs_sf_prepaid = 1"],
+        [119, 39, "temp_cs_mod = 2"],
         [41, 307, "spend_willpower(1)"],
         [166, 307, "spend_willpower(1)"],
     ],
@@ -140,8 +168,9 @@ QA = {
     #   roll; routing is by combat_result/combat_rounds (survived
     #   leg vs win-in-limit leg).
     # - 163: Karmo take roll; routing by combat_result evaded leg.
-    # - 254: Karmo take roll; routing by the post-combat
-    #   win/avoid choice pair.
+    # - 254: Karmo take roll (fight leg only); routing by the
+    #   pre-combat avoid choice and the win-gated post-combat
+    #   choice (review round (n) restructure).
     # The other 13 Karmo combat sects have a single distinct
     # divert target and pass both parsers with no skip.
     "rnt_mix_skip": [20, 61, 153, 163, 254, 273],
@@ -156,9 +185,13 @@ QA = {
     # digit+keyword prose line). See decisions.log (k).
     "mech_untodoed_allow": [307],
     # Measured gated-choice census (qa_full token scan), Phase 4:
-    # 64 knots carry a gated '+' choice. INFO-only warn in
-    # qa_full, kept accurate.
-    "expected_gated_count": 64,
+    # 64 knots carry a gated '+' choice. Review round (n) re-measure:
+    # 79 - the Karmo take/keep choices (gated on holding the potion)
+    # in the 18 combat knots plus sect 254's win-gated post-combat
+    # choice add 15 knots (the Black Rod gates landed in knots that
+    # were already gated). INFO-only warn in qa_full, kept accurate.
+    "expected_gated_count": 79,
+    "readability_fail": True,
     # --- qa_state_bfs (Phase 4) ---
     # Strict mode wired, mirroring Book 1: the pipeline run exits
     # 1 on any unallowed graph-only section (and on capped runs /
@@ -193,13 +226,15 @@ QA = {
     # qa_signals/qa_gaps signal-vs-code allows (Phase 4, measured):
     # nobles sects 1 (noble adjective, narrative) and 220 (nobles
     # as people) are flavour mentions with no player nobles change
-    # (Phase 3b verdicts); rnt sect 45 carries no roll_rnt() in its
+    # (Phase 3b verdicts); sect 233's five Nobles are pocketed by
+    # the NPC companion (review round (n) removed the erroneous
+    # player gain); rnt sect 45 carries no roll_rnt() in its
     # final knot because the draft pick roll was removed in
     # Phase 3b -- the potion is made and carried at 45 and rolled
     # at the first combat sect entered (gs_karmo_roll), so the
     # signal is covered by construction elsewhere, pinned by the
     # knot asserts above. Meal signal is fully covered (no allow).
-    "signal_nocode_allow": {"nobles": [1, 220], "rnt": [45]},
+    "signal_nocode_allow": {"nobles": [1, 220, 233], "rnt": [45]},
     # qa_full shop266_stepper guard opt-out: that guard pins a
     # shop-stepper shape at sect 266 of another series' book 02.
     # Grey Star Book 2 sect 266 is a Mind Gem take/leave knot (no

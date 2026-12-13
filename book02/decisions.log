@@ -680,3 +680,85 @@ Plain-text rulings for the Book 2 port. Short rule facts only; no book prose.
     Root README and book02/README.md status lines updated
     minimally (Books 1-2 complete, Books 3-4 not started).
     No commit made in this phase.
+(n) Review round: routing/combat/items/creation audit + fixes
+    [2026-12-13, after (l)]
+    Three-slice audit of all 310 sects against the source (routing
+    and combat partitions, items/body effects/footnotes, creation
+    and QA allowances). Fixes below; each pinned by directed
+    asserts in qa_config.py. No divert target changed except the
+    sect-254 restructure (same two targets, reordered legs) and
+    the internal fight_254 gather.
+    Sect 254 avoid-before-combat: the avoid exit is taken instead
+    of fighting, so the choice now precedes the combat tunnel
+    (paired with a Fight choice diverting to the fight_254 gather;
+    a lone diverting choice would orphan the fight in Ink flow -
+    caught by qa_state_bfs graph_only and fixed before shipping).
+    Post-combat choice gated on combat_result win. Karmo take is
+    not triggered on the avoid leg.
+    Sect 134 round limit 3 coded (survive-3-rounds exit; an earlier
+    kill reaches the same continuation). Sect 99 first-round
+    ENDURANCE loss now ignored via new engine combat_ignore_first
+    (set/cleared by enrich around the tunnel, cleared on every
+    combat() return; closes (j) item 1).
+    Win-at-limit: new engine combat_win_at_limit, set by enrich
+    only at sects 20/61/273 whose printed partition is win-in-N
+    vs lasts-more-than-N (a limit-round kill takes the win leg;
+    closes (j) item 6). Default 0 preserves Book 1 survived-first
+    exits unchanged. QA combat sims do not model round limits or
+    the ignore-first flag ((m) precedent).
+    Sect 119: entering the building via the sect-39 choice grants
+    +2 CS for that fight (set in the choice body, cleared after
+    the sect-39 tunnel; may-add-applies precedent).
+    Sect 207 Enchantment hub split coded (footnote-forced Power;
+    cost 2 charged uniformly at both sect-146 exits, sects 42/289
+    now prepaid-conditional; resolves the (j) indeterminate
+    207->146 route). Remaining indeterminate routes stand with no
+    amount invented: 91->290, 91->208, 207->6, 287->21.
+    Sect 233 phantom Nobles removed: the five Nobles are pocketed
+    by the NPC companion; only the Gold Tooth is offered. Sect 233
+    added to signal_nocode_allow.nobles.
+    Black Rod possession gates added (reverses the (i)/(j)
+    wish-form verdict): choices to sect 229 from sects 113/122/
+    143/272 and sect 170 ->148 now require BlackRod possession,
+    so sect 148's marking pickup can no longer grant the Rod to a
+    rodless arrival. States reaching those hubs with neither Rod
+    nor Sorcery have no printed exit either; BFS softlock_risk
+    stays 0 (item atom unknown-traversable).
+    Karmo potion: take/keep choice at combat entry replaces the
+    forced take at the first combat (taking is discretionary;
+    roll-before-halving order unchanged; closes (j) item 3 taking
+    half). The potion may now be saved for a later fight.
+    Veteran transfer menu restricted to Book 1-obtainable Special
+    Items (JewelledDagger, OtherWeapon, MagicTalisman,
+    SilverCharm; the other six LIST members score 0 in the Book 1
+    source census and enter this book in play). Supersedes the
+    menu scope in (b); the full-transfer ruling itself stands.
+    Veteran steppers tightened to attainable Book 1 values
+    (CS 10-19, END 1-29, original WILLPOWER 20-29). Two-weapon
+    maximum reviewed and kept unenforced per (b) and Book 1
+    precedent (combat uses one weapon per round regardless).
+    Creation hardening: combat transient state reset in
+    new_character (unreachable re-entry today).
+    Reviewed, no change: sect 51 Sorcery branch, sect 103->242
+    ungated fallback, sect 214 food-sufficiency split, sect 227
+    gates, sect 249 may-restore ((j) item 7), sect 173
+    fill-to-capacity ((j) item 4), FN19 bundle counter model
+    ((j) item 5). No noble-spend sect exists in this book.
+    QA: qa_full gains optional knot_asserts_ordered (Book 2 pins
+    sect-254 avoid-before-tunnel and sect-169 loss-before-block;
+    Book 1 config unaffected). Gated census re-measured 79 (Karmo
+    take/keep choices). readability_fail now true for Book 2
+    (measured max 19.4 wrapped lines). TOOLCHAIN.md generalised
+    to Books 1-2; book.json notes refreshed;
+    update_last_update_times.py now counts the shared engine
+    files for every book (an engine-only commit advances all
+    converter timestamps).
+    Validation: enrich chain double-run idempotent (chunk sha256
+    identical). Two full Book 2 builds exit 0, all 10 gates PASS,
+    deterministic (SOURCE_DATE_EPOCH pinned): .bin 407808 bytes,
+    sha256 6d7770fe..., chunk hashes 51eeca87... / 4b322d14... /
+    07425338...; TODO 0; BFS strict expansions 31694,
+    graph_only 0, softlock_risk 0; fuzz RNT_UNIT 26/26;
+    montecarlo win=90% unchanged. Book 1 regression full build
+    exit 0, all gates PASS, BFS expansions 2388747 and
+    montecarlo win=85% unchanged (new engine flags default 0).

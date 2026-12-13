@@ -15,7 +15,7 @@
   "pipeline": ["gen_crt", "ingest", "draft", "enrich_p1", "enrich_p2", "fix_bold_cond", "compile", "qa"],
   "qa": ["qa_full", "qa_state_bfs", "qa_ink_harness", "qa_fuzz", "qa_montecarlo", "qa_exploit_cycles", "qa_gaps", "qa_unvisited", "qa_detail", "qa_signals"],
   "summary_title": "Book 2",
-  "signal_method_note": "death/gold/evasion signals use word boundaries; all other signals are substring matches. Gold occurrences are signal-only pending the Phase 3 currency ruling.",
+  "signal_method_note": "death/gold/evasion signals use word boundaries; all other signals are substring matches. Gold occurrences are flavour/item-name mentions (currency stays Nobles; see decisions.log).",
   "signals": [
     {"name": "death", "keywords": ["death", "you die", "you are dead"], "word_boundary": true},
     {"name": "combat", "keywords": ["combat skill"], "word_boundary": false},
@@ -35,6 +35,6 @@
     {"name": "gold", "keywords": ["gold"], "word_boundary": true},
     {"name": "evasion", "keywords": ["evade", "evasion"], "word_boundary": true}
   ],
-  "build_notes": ["Phase 1 scaffold: signals extend the Book 1 set with word-boundary death, gold and evasion (see decisions.log).",
-    "Phase 4 measures the expected_* QA fingerprints; qa_config.py carries mandatory keys only for now."]
+  "build_notes": ["Signals extend the Book 1 set with word-boundary death, gold and evasion (see decisions.log (f)).",
+    "qa_config.py is complete: mandatory keys plus measured expected_* fingerprints and directed asserts (see decisions.log (k), (n))."]
 }

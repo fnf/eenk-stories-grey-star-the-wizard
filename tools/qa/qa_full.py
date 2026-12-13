@@ -521,6 +521,17 @@ def main():
                         break
         if not _ok:
             bad_asserts.append(f"sect{_sid} -> sect{_tgt} lacks {_needle!r} near the divert")
+    # Ordered knot asserts (optional config key): [sect, first, second]
+    # passes only when `first` occurs before `second` in the knot text.
+    # Pins ordering the substring asserts above cannot express (e.g. a
+    # cost applied before a threshold block, an avoid choice placed
+    # before its combat tunnel). Absent key = no-op (Book 1 config).
+    for _entry in cfg.get("knot_asserts_ordered", []):
+        _sid, _first, _second = int(_entry[0]), str(_entry[1]), str(_entry[2])
+        _text = chr(10).join(knots[_sid]) if _sid in knots else ""
+        _ia, _ib = _text.find(_first), _text.find(_second)
+        if _ia < 0 or _ib < 0 or _ia >= _ib:
+            bad_asserts.append(f"sect{_sid} lacks order {_first!r} before {_second!r}")
     print(f"GATE directed_asserts {fail_tag('directed_asserts', bool(bad_asserts))} {bad_asserts if bad_asserts else ''}".rstrip())
 
     todos = collections.defaultdict(list)

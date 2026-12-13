@@ -5,10 +5,12 @@ Rule: a book's ``lastUpdateTime`` is the committer time (UTC, ``...Z``) of
 the most recent commit that changed that book's output-determining files:
 
     bookNN/rules.ink   bookNN/tools/   bookNN/book.json
+    engine/toolkit.ink   engine/crt.ink   (shared: count for every book)
 
 Doc-only touches (``README.md``, ``decisions.log``, ``qa_config.py``,
 ``build.sh`` mode/content) do not count, and neither does editing
-``eenk-converter.json`` itself. Recomputing every entry from history is
+``eenk-converter.json`` itself. The shared engine files determine
+every book's output, so an engine-only commit advances all entries. Recomputing every entry from history is
 therefore idempotent -- and only changes the entries whose book actually
 changed (the rule this script exists to enforce). Cloning a neighbouring
 entry when registering a new book must NOT copy its ``lastUpdateTime``;
@@ -31,10 +33,11 @@ from pathlib import Path
 GS_ROOT = Path(__file__).resolve().parents[1]
 CONVERTER = GS_ROOT / "eenk-converter.json"
 SUBSTANTIVE = ("rules.ink", "tools", "book.json")
+SHARED_SUBSTANTIVE = ("engine/toolkit.ink", "engine/crt.ink")
 
 
 def last_change_unix(book_dir):
-    paths = [f"{book_dir}/{name}" for name in SUBSTANTIVE]
+    paths = [f"{book_dir}/{name}" for name in SUBSTANTIVE] + list(SHARED_SUBSTANTIVE)
     out = subprocess.run(
         ["git", "-C", str(GS_ROOT), "log", "-1", "--format=%ct", "--", *paths],
         capture_output=True, text=True, check=True,

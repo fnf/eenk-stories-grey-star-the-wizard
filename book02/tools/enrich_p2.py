@@ -321,7 +321,10 @@ spec(191, remove_item("backpack_items", "Rope", "Rope (cut)", "Lost"), {"item"})
 spec(200, recover_block(), {"item"})
 spec(214, eat_meals(1), {"meal"})
 spec(216, split_take("Break off three Azawood leaves.", leaf_pickup_block() + leaf_pickup_block() + leaf_pickup_block(), "Leave the leaves."), {"item"})
-spec(233, noble_gain(5) + split_take("Keep the Gold Tooth.", pickup_special("GoldTooth", "Gold Tooth"), "Leave the Gold Tooth."), {"nobles", "item"})
+# Sect 233 (review round (n)): the five Nobles are pocketed by the
+# NPC companion in the printed text; the player is offered only the
+# Gold Tooth. No nobles gain is coded (signal allow-listed).
+spec(233, split_take("Keep the Gold Tooth.", pickup_special("GoldTooth", "Gold Tooth"), "Leave the Gold Tooth."), {"nobles", "item"})
 spec(247, pickup_special("ChaksuPipes", "Chaksu Pipes"), {"item"})
 spec(266, split_take("Take the Mind Gem.", pickup_special("MindGem", "Mind Gem"), "Leave the Mind Gem."), {"item"})
 spec(297, discard_backpack_block(), {"item"})
@@ -527,6 +530,18 @@ CHOICE_GATES = {
     (145, 162): "azawood_leaves == 0",
     (224, 96): "(special_items ? BlackRod)",
     (224, 170): "not (special_items ? BlackRod)",
+    # Black Rod use choices (review round (n)): the choices presuppose
+    # possession (the Rod is taken at sects 103/148); gating them
+    # stops rodless players firing/throwing/giving a Rod never taken,
+    # and stops sect 148's marking pickup granting the Rod to a
+    # rodless arrival via sect 170. Player states reaching the
+    # Kleasa hubs with neither Rod nor Sorcery have no printed exit
+    # either (print-faithful dead end).
+    (113, 229): "(special_items ? BlackRod)",
+    (122, 229): "(special_items ? BlackRod)",
+    (143, 229): "(special_items ? BlackRod)",
+    (272, 229): "(special_items ? BlackRod)",
+    (170, 148): "(special_items ? BlackRod)",
     (250, 101): "(special_items ? ChaksuPipes)",
     (287, 3): "(special_items ? ChaksuPipes)",
     # Numeric threshold partitions.
@@ -633,7 +648,7 @@ CHOICE_SPEND_MARKER = "// P5: choice WILLPOWER spend (enrich_p2)"
 BODY_EFFECTS = {
     4: [("end_lose", 2)], 7: [("will_spend", 2)], 29: [("will_spend", 1)],
     34: [("will_spend", 3)], 35: [("will_spend", 1)], 36: [("will_spend", 3)],
-    42: [("will_spend", 2)], 43: [("will_spend", 1)], 47: [("will_spend", 2)],
+    42: [("will_spend_prepaid", 2)], 43: [("will_spend", 1)], 47: [("will_spend", 2)],
     51: [("will_spend", 2)], 55: [("will_spend", 1)], 58: [("will_spend", 2)],
     62: [("end_lose", 2)], 63: [("will_spend", 2)], 64: [("will_spend", 1)],
     66: [("will_spend", 1)], 67: [("will_spend", 4)], 68: [("will_spend", 1)],
@@ -655,7 +670,7 @@ BODY_EFFECTS = {
     241: [("will_spend", 2)], 249: [("end_gain", 1)], 256: [("will_spend", 2)],
     258: [("will_spend", 2)], 266: [("will_spend", 1)], 269: [("will_spend", 2)],
     274: [("will_spend", 2)], 278: [("will_spend", 2)], 281: [("will_spend", 1)],
-    282: [("will_spend", 1)], 285: [("will_spend", 2)], 289: [("will_spend", 2)],
+    282: [("will_spend", 1)], 285: [("will_spend", 2)], 289: [("will_spend_prepaid", 2)],
     292: [("will_spend", 1)], 295: [("will_spend", 3)], 298: [("will_spend", 1)],
 }
 
@@ -784,8 +799,11 @@ def pass_spend_choices(data, sids):
 
 # --- Ruling (a2): mandated-shortfall splits ---
 # (a) Footnote-forced Power-choice hubs: sect 91 Enchantment
-# (->139, cost 4 at the target entry) and sect 287 Enchantment
-# (->203, cost 2 at the target entry). Each becomes three choices
+# (->139, cost 4 at the target entry), sect 287 Enchantment
+# (->203, cost 2 at the target entry) and sect 207 Enchantment
+# (->146, cost 2 charged uniformly at both sect-146 exits,
+# sects 42/289; review round (n) resolved the sect 207 route the
+# (j) audit left indeterminate). Each becomes three choices
 # to the same target; the shortfall branches prepay via
 # gs_sf_prepaid so the target entry effect (will_spend_prepaid)
 # does not charge twice. The affordable branch leaves the flag
@@ -800,6 +818,7 @@ def pass_spend_choices(data, sids):
 SHORTFALL_MARKER = "// P2: shortfall split (enrich_p2)"
 HUB_SHORTFALL_SITES = {
     91: ("Enchantment", 139, 4),
+    207: ("Enchantment", 146, 2),
     287: ("Enchantment", 203, 2),
 }
 ENTRY_SHORTFALL_SITES = {206: 1, 262: 1}
@@ -908,7 +927,20 @@ def pass_entry_shortfall(data, sids):
 # --- Round-limited combats with printed fast-win / stop routes ---
 
 ROUND_LIMIT_MARKER = "// P2: round limit (enrich_p2)"
-ROUND_LIMITS = {20: (4, 97, 149), 61: (5, 271, 149), 273: (3, 85, 182)}
+# sect -> (limit, win target, stop target). Sect 134 (review round
+# (n)): survive-3-rounds exit only; both targets are the printed
+# continuation (an earlier kill also falls through to it).
+ROUND_LIMITS = {
+    20: (4, 97, 149),
+    61: (5, 271, 149),
+    134: (3, 153, 153),
+    273: (3, 85, 182),
+}
+# Sects whose printed partition is win-in-limit -> win leg /
+# lasts-more-than-limit -> stop leg: a kill exactly in the limit
+# round takes the win leg (engine combat_win_at_limit; Book 1
+# "still alive after N rounds" sects keep survived-first).
+WIN_AT_LIMIT_SECTS = {20, 61, 273}
 
 
 def pass_round_limits(data, sids):
@@ -926,10 +958,14 @@ def pass_round_limits(data, sids):
                 if not any(ROUND_LIMIT_MARKER in x for x in lines):
                     new_lines.append(ROUND_LIMIT_MARKER)
                     new_lines.append("~ combat_round_limit = %d" % limit)
+                    if sid in WIN_AT_LIMIT_SECTS:
+                        new_lines.append("~ combat_win_at_limit = 1")
                     applied += 1
                 new_lines.append(ln)
                 if not any(ROUND_LIMIT_MARKER in x for x in lines):
                     new_lines.append("~ combat_round_limit = 0")
+                    if sid in WIN_AT_LIMIT_SECTS:
+                        new_lines.append("~ combat_win_at_limit = 0")
                 continue
             p = parse_choice(ln)
             if p and p["target"] == win_tgt:
@@ -957,8 +993,12 @@ def pass_round_limits(data, sids):
     return done
 
 
-# --- Karmo potion: take before the first combat after making,
-# halve after it (footnote discretion: roll loss before halving) ---
+# --- Karmo potion: take/keep choice before the first combat after
+# making, halve after a taken combat (footnote discretion: roll
+# loss before halving). Review round (n): taking is the player's
+# choice ("when taken before combat"); the Phase 3b forced take at
+# the first combat is replaced by a take/keep choice pair gated on
+# holding the potion, so the potion can be saved for a later fight. ---
 
 KARMO_TAKE_MARKER = "// P2: Karmo potion taken before combat (enrich_p2)"
 KARMO_END_MARKER = "// P2: Karmo potion after combat (enrich_p2)"
@@ -982,14 +1022,15 @@ def pass_karmo_hook(data, sids):
             continue
         before = [
             KARMO_TAKE_MARKER,
-            "{herb_pouch_items ? KarmoPotion:",
+            "+ {herb_pouch_items ? KarmoPotion} [Take the Karmo potion.] **Take the Karmo potion.**",
             "    ~ herb_pouch_items -= KarmoPotion",
             "    ~ gs_karmo_roll = roll_rnt()",
             "    ~ gs_end = gs_end * 2",
             "    ~ gs_willpower = gs_willpower * 2",
             "    ~ gs_karmo_active = 1",
             "    **Karmo potion taken:** ENDURANCE and WILLPOWER doubled for this combat. Pick: {gs_karmo_roll}.",
-            "}",
+            "+ {herb_pouch_items ? KarmoPotion} [Keep the Karmo potion.] **Keep the Karmo potion.**",
+            "-",
         ]
         after = [
             KARMO_END_MARKER,
@@ -1011,6 +1052,155 @@ def pass_karmo_hook(data, sids):
         new_lines = lines[:ci] + before + [lines[ci]] + after + lines[ci + 1:]
         put_lines(data, sid, new_lines, suffix)
         done += 1
+    return done
+
+
+# --- Review round (n) passes -------------------------------------
+# Sect 99 ignore-first-round, sect 254 avoid-before-combat, and
+# sect 119 enter-building Combat Skill modifier. Each pass keys on
+# its own inserted marker; a second run changes nothing.
+
+IGNORE_FIRST_MARKER = "// P2: ignore first round (enrich_p2)"
+IGNORE_FIRST_SECTS = [99]
+
+
+def pass_ignore_first(data, sids):
+    # Sect 99: printed surprise attack ignores ENDURANCE lost in
+    # the first combat round (engine combat_ignore_first).
+    done = 0
+    for sid in IGNORE_FIRST_SECTS:
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None or any(IGNORE_FIRST_MARKER in ln for ln in lines):
+            continue
+        idxs = [
+            i for i, ln in enumerate(lines)
+            if "-> combat(" in ln and not ln.strip().startswith("//")
+        ]
+        if len(idxs) != 1:
+            warn(sid, "ignore-first want exactly 1 combat call, got %d" % len(idxs))
+            continue
+        ci = idxs[0]
+        block = [IGNORE_FIRST_MARKER, "~ combat_ignore_first = 1"]
+        new_lines = (
+            lines[:ci] + block + [lines[ci], "~ combat_ignore_first = 0"] + lines[ci + 1:]
+        )
+        put_lines(data, sid, new_lines, suffix)
+        done += 1
+    return done
+
+
+AVOID254_MARKER = "// P2: avoid before combat sect 254 (enrich_p2)"
+
+
+def pass_avoid254(data, sids):
+    # Sect 254 (review round (n)): the printed avoid exit is taken
+    # INSTEAD of fighting. The draft coded both exits as post-combat
+    # choices, so a player could fight (and pay) then take the avoid
+    # exit, skipping the win destination. Restructure: the avoid
+    # choice moves before the Karmo take block / combat tunnel, and
+    # the post-combat choice is gated on a win.
+    sid = 254
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(AVOID254_MARKER in ln for ln in lines):
+        return 0
+    avoid_label = None
+    new_lines = []
+    for ln in lines:
+        p = parse_choice(ln)
+        if p and p["target"] == 92:
+            avoid_label = p["label"]
+            continue
+        if p and p["target"] == 158:
+            new_lines.append(
+                '+ {combat_result == "win"} [%s] **%s** -> sect158'
+                % (p["label"], p["label"])
+            )
+            continue
+        new_lines.append(ln)
+    if avoid_label is None:
+        warn(sid, "avoid254: avoid choice not found, restructure skipped")
+        return 0
+    pre_idx = None
+    for i, ln in enumerate(new_lines):
+        if KARMO_TAKE_MARKER in ln or (
+            "-> combat(" in ln and not ln.strip().startswith("//")
+        ):
+            pre_idx = i
+            break
+    if pre_idx is None:
+        warn(sid, "avoid254: combat anchor not found, restructure skipped")
+        return 0
+    # The fight leg is an explicit paired choice diverting to the
+    # gather: a lone diverting avoid choice would make the gather
+    # (and the whole fight) unreachable in Ink flow.
+    block = [
+        AVOID254_MARKER,
+        "+ [%s] **%s** -> sect92" % (avoid_label, avoid_label),
+        "+ [Fight the Gatekeeper.] **Fight the Gatekeeper.** -> fight_254",
+        "- (fight_254)",
+    ]
+    new_lines = new_lines[:pre_idx] + block + new_lines[pre_idx:]
+    put_lines(data, sid, new_lines, suffix)
+    return 1
+
+
+ENTER119_MARKER = "// P2: enter-building modifier (enrich_p2)"
+
+
+def pass_enter119(data, sids):
+    # Sect 119 (review round (n)): entering the building grants
+    # +2 Combat Skill for the ensuing sect-39 fight (may-add applies
+    # if taken, Book 1 may-add precedent). The modifier is set in
+    # the sect-119 choice body and cleared after the sect-39 tunnel.
+    done = 0
+    if 119 in sids:
+        lines, suffix = get_lines(data, 119)
+        if lines is not None and not any(ENTER119_MARKER in ln for ln in lines):
+            new_lines = []
+            applied = 0
+            for ln in lines:
+                p = parse_choice(ln)
+                if p and p["target"] == 39:
+                    new_lines.append(ENTER119_MARKER)
+                    new_lines.append("+ [%s] **%s**" % (p["label"], p["label"]))
+                    new_lines.append("    ~ temp_cs_mod = 2")
+                    new_lines.append("    ~ temp_cs_mod_rounds = 0")
+                    new_lines.append("    {\"\"}**Combat Skill modifier +2: this combat only.**")
+                    new_lines.append("    -> sect39")
+                    applied += 1
+                    continue
+                new_lines.append(ln)
+            if applied:
+                put_lines(data, 119, new_lines, suffix)
+                done += 1
+            else:
+                warn(119, "enter119: choice to sect 39 not found")
+    if 39 in sids:
+        lines, suffix = get_lines(data, 39)
+        if lines is not None and not any(ENTER119_MARKER in ln for ln in lines):
+            idxs = [
+                i for i, ln in enumerate(lines)
+                if "-> combat(" in ln and not ln.strip().startswith("//")
+            ]
+            if len(idxs) != 1:
+                warn(39, "enter119: want exactly 1 combat call, got %d" % len(idxs))
+            else:
+                ci = idxs[0]
+                clear = [
+                    ENTER119_MARKER,
+                    "{temp_cs_mod != 0:",
+                    '    {"\"}**Temporary Combat Skill modifier expired.**',
+                    "}",
+                    "~ temp_cs_mod = 0",
+                    "~ temp_cs_mod_rounds = 0",
+                ]
+                new_lines = lines[: ci + 1] + clear + lines[ci + 1:]
+                put_lines(data, 39, new_lines, suffix)
+                done += 1
     return done
 
 
@@ -1117,14 +1307,17 @@ def main():
     entry_sf = pass_entry_shortfall(data, sids)
     limits = pass_round_limits(data, sids)
     karmo = pass_karmo_hook(data, sids)
+    ignfirst = pass_ignore_first(data, sids)
+    avoid254 = pass_avoid254(data, sids)
+    enter119 = pass_enter119(data, sids)
     pages = pass_pagination(data, sids)
     save_chunks(FULL, data)
     print(
-        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d karmo45=%d pickups=%d gates=%d disc227=%d branches=%d body_effects=%d entry=%d spends=%d hub_shortfall=%d entry_shortfall=%d limits=%d karmo_hook=%d pages=%d"
+        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d karmo45=%d pickups=%d gates=%d disc227=%d branches=%d body_effects=%d entry=%d spends=%d hub_shortfall=%d entry_shortfall=%d limits=%d karmo_hook=%d ignore_first=%d avoid254=%d enter119=%d pages=%d"
         % (
             counts["meal"], counts["nobles"], counts["item"], counts["verdict"],
             karmo45, pickups, gates, disc227, branches, body5, entry, spends,
-            hub_sf, entry_sf, limits, karmo, pages,
+            hub_sf, entry_sf, limits, karmo, ignfirst, avoid254, enter119, pages,
         )
     )
     return 0

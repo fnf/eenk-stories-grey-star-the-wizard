@@ -44,6 +44,16 @@ VAR combat_rounds = 0 // rounds fought in the last combat (sect 272 routing)
 // "fight only N round(s)" exits; review round 3). Cleared by combat()
 // on every return so a stale limit can never leak into a later fight.
 VAR combat_round_limit = 0
+// Win-at-limit for the next combat (0 = survived takes precedence,
+// the Book 1 "still alive after N rounds" exits; 1 = a kill in the
+// limit round takes the win leg, the Book 2 "win in N rounds or
+// less / lasts more than N rounds" partition). Set/cleared by
+// enrich around the tunnel call; cleared by combat() on return.
+VAR combat_win_at_limit = 0
+// Ignore-first-round for the next combat (1 = ENDURANCE lost in
+// round 1 is ignored; Book 2 sect 99 surprise attack). Set/cleared
+// by enrich around the tunnel call; cleared by combat() on return.
+VAR combat_ignore_first = 0
 VAR last_rnt = 0
 
 // Shared combat state. staff_lost is set by sections that take the Staff;
@@ -180,8 +190,9 @@ VAR temp_cs_mod_rounds = 0
 // enemy 999 = instant kill, Grey Star 999 = death (see crt.ink header).
 // Outcome on return is in combat_result: "win" | "dead" | "evaded" |
 // "survived" (round limit reached alive; dead takes precedence, and
-// survived takes precedence over a same-round win because the
-// printed exit is being alive after that many rounds).
+// survived takes precedence over a same-round win unless
+// combat_win_at_limit is set, in which case a kill in the limit
+// round takes the win leg).
 ~ temp foe_end = enemy_end
 ~ temp combat_round = 0
 ~ combat_rounds = 0
@@ -191,12 +202,16 @@ VAR temp_cs_mod_rounds = 0
 { foe_end <= 0:
     ~ combat_result = "win"
     ~ combat_round_limit = 0
+    ~ combat_win_at_limit = 0
+    ~ combat_ignore_first = 0
     ->->
 }
 { gs_end <= 0:
     ~ combat_result = "dead"
     ~ gs_dead = 1
     ~ combat_round_limit = 0
+    ~ combat_win_at_limit = 0
+    ~ combat_ignore_first = 0
     ->->
 }
 ~ combat_round = combat_round + 1
@@ -274,6 +289,10 @@ Choose how to fight this round.
     ~ eloss_scaled = eloss_base * foe_multiplier
 }
 ~ temp gloss_raw = crt_gs_loss(col, rnt)
+{ combat_ignore_first != 0 and combat_round == 1:
+    ~ gloss_raw = 0
+    {""}**First-round ENDURANCE loss ignored.**
+}
 { gloss_raw >= 999:
     ~ gs_end = 0
 - else:
@@ -311,21 +330,36 @@ Choose how to fight this round.
 { gs_end <= 0:
     ~ combat_result = "dead"
     ~ combat_round_limit = 0
+    ~ combat_win_at_limit = 0
+    ~ combat_ignore_first = 0
     ->->
 }
 { evading:
     ~ combat_result = "evaded"
     ~ combat_round_limit = 0
+    ~ combat_win_at_limit = 0
+    ~ combat_ignore_first = 0
+    ->->
+}
+{ combat_win_at_limit != 0 and foe_end <= 0:
+    ~ combat_result = "win"
+    ~ combat_round_limit = 0
+    ~ combat_win_at_limit = 0
+    ~ combat_ignore_first = 0
     ->->
 }
 { combat_round_limit > 0 and combat_round >= combat_round_limit:
     ~ combat_result = "survived"
     ~ combat_round_limit = 0
+    ~ combat_win_at_limit = 0
+    ~ combat_ignore_first = 0
     ->->
 }
 { foe_end <= 0:
     ~ combat_result = "win"
     ~ combat_round_limit = 0
+    ~ combat_win_at_limit = 0
+    ~ combat_ignore_first = 0
     ->->
 }
 -> round_loop

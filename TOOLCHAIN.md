@@ -38,12 +38,14 @@ Project Aon raws: never commit them (`.gitignore` enforces this).
 ## Building
 
     python tools/build.py --book 01
+    python tools/build.py --book 02
 
-(requires `book01/book.json`; the pipeline steps — gen_crt, ingest,
-draft, enrich, fix_bold_cond, compile, qa — are listed there).
+(requires the book's `book.json`; the pipeline steps — gen_crt,
+ingest, draft, enrich, fix_bold_cond, compile, qa — are listed
+there, and each book also has a thin `build.sh` wrapper).
 All tools need Python 3.8+. Media packing additionally needs Pillow
 (`pip install -r requirements.txt`); the Ink/QA pipeline is
-stdlib-only. A default Book 1 build also requires a usable
+stdlib-only. A default build of either book also requires a usable
 `inkcpp_cl` even for plain builds, because the `qa_ink_harness`
 replay gate needs it (use `--skip-qa` for a JSON-only run).
 Shipping builds require a usable
@@ -52,11 +54,12 @@ runs before packing. After any draft/enrich regeneration, run
 `tools/fix_bold_cond.py` before compiling (bare `**` at line start is
 parsed by inklecate as a choice).
 
-Book 1's plain `.bin` build needs no media. A `--with-media` shipping
-build additionally needs a cover image; Book 1's source materials carry
-none (see `book01/decisions.log` (e)), so that step stays deferred
-until a cover source is found. Packaged `.bin` files are refused if
-they exceed the ~3.375MB device cache limit.
+Books 1-2's plain `.bin` builds need no media. A `--with-media`
+shipping build additionally needs a cover image; neither book's
+source materials carry one (see each book's `decisions.log`), so
+that step stays deferred until a cover source is found. Packaged
+`.bin` files are refused if they exceed the ~3.375MB device cache
+limit.
 
 ## In-repo tools (self-contained repo)
 
@@ -90,7 +93,8 @@ mechanics differ (Staff WILLPOWER-spend combat in `qa_fuzz` /
 book in that book's `qa_config.py` / enrich passes. `engine/crt.ink`
 is generator output; regenerate with `gen_crt.py`, never hand-edit
 (re-verify its values against each book's printed table — Book 1
-done, decisions.log (j)).
+verified by OCR (book01/decisions.log (j)); Book 2's printed table
+is byte-identical to Book 1's pair (book02/decisions.log (d))).
 
 ## No-local-paths gate
 
