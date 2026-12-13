@@ -47,6 +47,10 @@ QA = {
     "expected_rnt_knots": 2,
     "expected_combat_list": [99, 101, 117, 120, 133, 149, 154, 189, 197, 203, 205, 224, 231, 243, 246, 255, 259, 260, 265, 272, 281, 284, 308, 309, 321, 337],
     "expected_rnt_list": [49, 286],
+    # Media census: 36 IMAGE markers, 30 unique PNG files (19 ill +
+    # 11 small; ill20.png unused in sects).
+    "expected_image_markers": 36,
+    "expected_image_files": 30,
     # Review round 3 fingerprints/assertions (qa_full gates):
     # terminals are exempt from orphan/unreachable gates, so the
     # exact terminal set is pinned; combat params fingerprint every

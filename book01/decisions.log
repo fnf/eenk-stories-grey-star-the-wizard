@@ -784,3 +784,24 @@ Deferred items
     behaviour elsewhere (incl. ruling (a) subtraction at entry-cost
     sites) is preserved. If (a2) is later extended to entry-cost
     sites, that needs its own per-sect restructuring decision.
+
+(n) Media round: cover and illustration census pinned, shipping build
+    verified
+    Census (source and final chunks): 36 IMAGE markers, 30 unique PNG
+    files (19 ill + 11 small; ill20.png unused in sects). Sect 350
+    carries ill18.png + ill19.png; both markers survive enrich and
+    finalpage splitting. Cover: derived from ill1.png (no EPUB or
+    loose raster cover present); build/full/cover.jpg is 480x800,
+    212455 bytes. QA pins in qa_config.py: expected_image_markers=36,
+    expected_image_files=30; IMAGE_CENSUS markers=36 unique_files=30
+    missing=[], gates images_census/images_missing ok.
+    Validation: two consecutive plain builds (tools/build.py
+    --book 01, compilers via env) both exit 0 with all ten QA gates
+    PASS; book01_full.bin 426224 bytes, sha256 identical across runs
+    (prefix 4877ad5f). Shipping build (--with-media --with-eenk)
+    exits 0; package_media --check exit 0; .media 714051 bytes with
+    32 ENKM entries (30 inline + cover + thumbnail), .eenk 520032
+    bytes, cover.jpg 480x800. Final chunks: exactly 36 IMAGE lines;
+    every referenced PNG exists beside the chunks. Plain/media .bin
+    header flags differ (2 vs 3), so the sha256 comparison above is
+    between the two plain builds only.
