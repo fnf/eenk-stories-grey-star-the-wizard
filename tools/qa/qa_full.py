@@ -15,7 +15,9 @@ FAIL (genuine violations, minus explicit per-book ALLOW):
   final JSON missing (review round 2: formerly a silent SKIP/PASS),
   bold_phantom (bare ** at line start => Ink * flg-18 phantom choice),
   intro (main book_intro knot missing or start chain broken),
-  todo (any TODO(..) remaining in sections_*.ink).
+  todo (any TODO(..) remaining in sections_*.ink),
+  image census/missing (media round: pinned marker/file counts when
+  expected_image_* set; any referenced PNG absent beside the chunks).
 INFO (never fails): terminals, fanout, gated/continue, checkpoint missing,
   restore counts, readability stats, mech suppressed.
 """
@@ -78,6 +80,29 @@ def main():
     missing = sorted(set(range(1, _nsec + 1)) - set(knots))
     print(f"KNOTS total={len(knots)} range={min(knots)}-{max(knots)} missing={missing[:20]}")
     print(f"GATE knots_missing {fail_tag('knots_missing', bool(missing))} count={len(missing)}")
+
+    # Media round: inline illustration census. Markers are emitted by
+    # draft.py (# IMAGE: illN.png / smallN.png at source position);
+    # every referenced file must sit beside the chunks for
+    # package_media/eenky to pack, and per-book pins lock the census
+    # so a later draft/enrich change cannot silently drop art.
+    IMAGE_RE = re.compile(r"#\s*IMAGE:\s*(\S+)")
+    image_paths = []
+    for _lines in knots.values():
+        for _ln in _lines:
+            image_paths.extend(IMAGE_RE.findall(_ln))
+    image_missing = sorted({p for p in image_paths if not (full / p).exists()})
+    exp_im = cfg.get("expected_image_markers")
+    exp_if = cfg.get("expected_image_files")
+    image_bad = []
+    if exp_im is not None and len(image_paths) != exp_im:
+        image_bad.append(f"markers={len(image_paths)} != expected {exp_im}")
+    if exp_if is not None and len(set(image_paths)) != exp_if:
+        image_bad.append(f"files={len(set(image_paths))} != expected {exp_if}")
+    print(f"IMAGE_CENSUS markers={len(image_paths)} unique_files={len(set(image_paths))} "
+          f"missing={image_missing} expected_markers={exp_im} expected_files={exp_if}")
+    print(f"GATE images_census {fail_tag('images_census', bool(image_bad))} {image_bad if image_bad else ''}".rstrip())
+    print(f"GATE images_missing {fail_tag('images_missing', bool(image_missing))}")
 
     diverts_per = {}
     incoming = collections.Counter()

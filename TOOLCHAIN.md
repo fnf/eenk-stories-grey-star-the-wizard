@@ -56,11 +56,42 @@ runs before packing. After any draft/enrich regeneration, run
 parsed by inklecate as a choice).
 
 Books 1-3's plain `.bin` builds need no media. A `--with-media`
-shipping build additionally needs a cover image; no book's
-source materials carry one yet, so that step stays deferred
-until a cover source is found. Packaged
+shipping build packs cover + thumbnail + inline illustrations
+(see "Illustrations and cover" below). Packaged
 `.bin` files are refused if they exceed the ~3.375MB device cache
 limit.
+
+### Illustrations and cover (media round; Book 4 follows the same rules)
+
+Interior art: `draft.py` emits `# IMAGE: illN.png` /
+`# IMAGE: smallN.png` at the source position of every
+`div.illustration` frame in a section (and `<figure>` art where a
+source uses it). Decorative chrome (title banner, border tiles,
+navigation arrows), Combat Results Tables (encoded in
+`engine/crt.ink`), support-file art (Action Chart headers, magick
+icons) and maps (skipped in v1, series rule) are never emitted.
+draft copies every `ill*.png`/`small*.png` from the source dir into
+`build/full/`; only referenced files pack into `.media`. Captions
+the source carries as body text remain ordinary prose.
+
+Cover: `@cover`/`@thumbnail` use the first source that exists —
+EPUB `cover.jpg`, then the loose `cover_src` file in the materials
+book dir, then (Grey Star series: PA EPUBs declare a dangling cover
+id with no manifest item, and PA hosts only a vector `cover.svgz`
+with no rasterizer in the toolchain/eenky converter) the book's
+`ill1.png` cover-fit to 480x800. A derived cover therefore repeats
+ill1's art at its own section; a real raster cover wins
+automatically if materials ever gain one.
+
+Shipping: plain builds stay media-free (header flags=2);
+`--with-media` (or `--with-eenk`) packs cover + thumbnail + inline
+art (flags=3) after `package_media --check` passes. `qa_full` pins
+the census per book (`expected_image_markers` /
+`expected_image_files` in `bookNN/qa_config.py`; Books 1-3:
+36/30, 41/30, 39/30 markers/files) and fails on any marker whose
+PNG is missing beside the chunks — never emit a marker without its
+file. Book 4: pin its census at scaffold (20 ill markers / 20
+files measured) and add no new mechanism.
 
 ## In-repo tools (self-contained repo)
 

@@ -235,7 +235,9 @@ def active_chunks():
 # P11-proto: illustration support (Gary Chalk B&W line art, Project Aon
 # personal-use only — keep in build/, never commit). Source ill*.png are
 # 386px wide 4-bit, packed by eenky imagePacker to 1-bit ENKM .media.
-ILL_RE = re.compile(r"ill\d+\.png$", re.IGNORECASE)
+# Media round: Grey Star sects carry art in div.illustration table
+# frames (illN.png full-page + smallN.png spot art), not <figure>.
+ILL_RE = re.compile(r"(?:ill|small)\d+\.png$", re.IGNORECASE)
 
 
 class MaintextParser(HTMLParser):
@@ -297,6 +299,15 @@ class MaintextParser(HTMLParser):
                     self.cur_fig_src = base
             return
         if self.in_sup > 0:
+            return
+        if tag == "img" and not self.in_p and not self.in_sign and not self.in_list:
+            # Media round: div.illustration art (illN/smallN only, so the
+            # frame's border tiles and other decorative chrome in the same
+            # table never match). Not inside a <p> in GS sources, so the
+            # marker keeps exact source position among the paras.
+            _base = d.get("src", "").strip().split("/")[-1].split("\\")[-1]
+            if _base and ILL_RE.search(_base):
+                self.paras.append(("__ill__", _base))
             return
         if self.in_sign:
             attr_s = "".join(f' {k}="{html.escape(v, quote=True)}"' for k, v in attrs)
@@ -2189,6 +2200,9 @@ def run_book(book, force):
     # Why: eenky imagePacker only downscales (never upscales) + FW ImageWidget
     # never scales. 247x402 small JPG (EPUB cover.jpg preferred) -> small
     # centered. EPUB cover.jpg is 600x800 -> cover-fit to 480x800 fullscreen.
+    # Fallback chain: EPUB cover.jpg -> loose cover_src -> ill1.png derived
+    # (GS series: PA EPUBs declare a dangling cover id and PA's hosted
+    # cover.svgz is vector-only with no rasterizer in toolchain/converter).
     try:
         OUT.mkdir(parents=True, exist_ok=True)
         cover_bytes = None
@@ -2208,8 +2222,11 @@ def run_book(book, force):
         if cover_bytes is None and COVER_SRC.exists():
             cover_bytes = COVER_SRC.read_bytes()
             cover_label = str(COVER_SRC)
+        if cover_bytes is None and (SRC / "ill1.png").exists():
+            cover_bytes = (SRC / "ill1.png").read_bytes()
+            cover_label = f"{SRC / 'ill1.png'} (derived cover fallback)"
         if cover_bytes is None:
-            print(f"WARN: missing cover {COVER_EPUB}!cover.jpg + {COVER_SRC}", file=sys.stderr)
+            print(f"WARN: missing cover {COVER_EPUB}!cover.jpg + {COVER_SRC} + ill1.png", file=sys.stderr)
         else:
             out_p = OUT / COVER_NAME
             try:
@@ -2235,16 +2252,16 @@ def run_book(book, force):
         print(f"WARN: cover copy failed: {e}", file=sys.stderr)
     # P11-proto: copy ill*.png alongside .ink so imagePacker can resolve
     # "# IMAGE: illN.png" (same dir as chunks). 386px source stays 386px
-    # (packer downscales only, FW centers). Skip map/small art for v1.
+    # (packer downscales only, FW centers). Maps still skipped in v1.
     try:
-        ills = sorted(SRC.glob("ill*.png"))
+        ills = sorted(SRC.glob("ill*.png")) + sorted(SRC.glob("small*.png"))
         n_ill = 0
         for ill_p in ills:
             if not ILL_RE.search(ill_p.name):
                 continue
             shutil.copy2(ill_p, OUT / ill_p.name)
             n_ill += 1
-        print(f"ills={n_ill} -> {OUT}", file=sys.stderr)
+        print(f"ills+smalls={n_ill} -> {OUT}", file=sys.stderr)
     except Exception as e:
         print(f"WARN: ill copy failed: {e}", file=sys.stderr)
     # Title-page intro (shared): h1/h2 + blurb paras before author bio.

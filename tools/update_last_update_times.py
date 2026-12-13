@@ -5,7 +5,8 @@ Rule: a book's ``lastUpdateTime`` is the committer time (UTC, ``...Z``) of
 the most recent commit that changed that book's output-determining files:
 
     bookNN/rules.ink   bookNN/tools/   bookNN/book.json
-    engine/toolkit.ink   engine/crt.ink   (shared: count for every book)
+    engine/toolkit.ink   engine/crt.ink   tools/draft.py
+    (shared: count for every book; draft.py emits the .ink output)
 
 Doc-only touches (``README.md``, ``decisions.log``, ``qa_config.py``,
 ``build.sh`` mode/content) do not count, and neither does editing
@@ -33,7 +34,7 @@ from pathlib import Path
 GS_ROOT = Path(__file__).resolve().parents[1]
 CONVERTER = GS_ROOT / "eenk-converter.json"
 SUBSTANTIVE = ("rules.ink", "tools", "book.json")
-SHARED_SUBSTANTIVE = ("engine/toolkit.ink", "engine/crt.ink")
+SHARED_SUBSTANTIVE = ("engine/toolkit.ink", "engine/crt.ink", "tools/draft.py")
 
 
 def last_change_unix(book_dir):

@@ -42,7 +42,9 @@ this repo. It lists only completed books (Books 1–3; Book 4
 will be added as its port lands). Each item's `lastUpdateTime` is
 the committer time (UTC) of the last commit that changed that book's
 output-determining files (`bookNN/rules.ink`, `bookNN/tools/`,
-`bookNN/book.json`) — never a shared/cloned timestamp. After
+`bookNN/book.json`, plus shared output-determining
+`engine/toolkit.ink`/`engine/crt.ink`/`tools/draft.py`) — never a
+shared/cloned timestamp. After
 committing a book change, run
 `python tools/update_last_update_times.py`, commit the
 converter-only follow-up, and `--check` will list any stale entries.
