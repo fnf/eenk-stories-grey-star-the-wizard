@@ -34,5 +34,5 @@
     {"name": "evasion", "keywords": ["evade", "evasion"], "word_boundary": true}
   ],
   "build_notes": ["Signals mirror Books 1-2 with word-boundary death, gold and evasion; dead meal/evocation signals dropped on the Phase 1 census, nobles retained (1 section) on census-truth (see decisions.log).",
-    "qa_config.py carries measured expected_* fingerprints and directed asserts from the full build plus review round (j) (see decisions.log)."]
+    "qa_config.py carries measured expected_* fingerprints and directed asserts from the full build plus review rounds (j)/(k) (see decisions.log)."]
 }

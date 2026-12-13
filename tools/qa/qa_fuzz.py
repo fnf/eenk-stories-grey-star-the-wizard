@@ -30,10 +30,13 @@ MODELING ASSUMPTIONS:
   spend, CS unchanged, 999 unscaled), WILLPOWER<=0 fights at CS-6 x1;
   evade rounds resolve at base CS with GS loss still applied; after_rounds
   is only the evasion unlock round (no timeout), offered in rounds
-  AFTER that many rounds have been fought (review round 3). Printed
-  round-limit exits (sects 101/120/149/281) are not modelled here:
-  "survived" routes to the same destination as "win" in the
-  generated knots. Creation WILLPOWER is an independent roll.
+  AFTER that many rounds have been fought (review round 3). Literal
+  printed round limits (combat_round_limit = N before the call) and
+  gs_ignore_end_loss = 1 ARE modelled in the GS sim (Book 3 review
+  round (k)): limit round is "survived" (win only with
+  combat_win_at_limit + kill) and routed via the knot's survived
+  leg; expression limits (Book 1's 5 - najin_rounds) stay
+  unmodelled. Creation WILLPOWER is an independent roll.
 - GS walk presets (cfg fuzz_preset_pick=5): only legal choose-5-of-7
   Lesser Magick sets (21 combos); empty/singleton sets are not legal
   characters and softlock by construction at all-gated hub sects.
@@ -340,8 +343,17 @@ def main():
         meals_req = re.findall(r"require_meal\s*\(\s*\)", _stxt)
         heal0 = bool(re.search(r"section_restore\s*\(\s*0\s*\)", _stxt))
         combats = _parse_combat_calls(_stxt)
+        _cm = re.search(r"->\s*combat\w*\s*\(", _stxt)
+        _pfx = _stxt[:_cm.start()] if _cm else ""
+        _ig = re.findall(r"gs_ignore_end_loss\s*=\s*(\d+)", _pfx)
+        _lm = re.findall(r"combat_round_limit\s*=\s*(\d+)", _pfx)
+        _wl = re.findall(r"combat_win_at_limit\s*=\s*(\d+)", _pfx)
+        for _cb in combats:
+            _cb["gs_ignore_end_loss"] = bool(_ig and _ig[-1] == "1")
+            _cb["round_limit"] = int(_lm[-1]) if _lm else 0
+            _cb["win_at_limit"] = bool(_wl and _wl[-1] == "1")
         route = {}
-        for m in re.finditer(r'combat_result\s*==\s*"(win|evaded|dead|timeout)"',
+        for m in re.finditer(r'combat_result\s*==\s*"(win|evaded|dead|timeout|survived)"',
                              _stxt):
             dm = re.search(r"->\s*sect(\d+)", _stxt[m.end():m.end() + 160])
             if dm:
@@ -428,6 +440,8 @@ def main():
                 rnt = rng.randint(0, 9)
                 el_base = crt_enemy[col][rnt]
                 ll = crt_gs[col][rnt]
+                if cb.get("gs_ignore_end_loss"):
+                    ll = 0
                 if spend:
                     st["willpower"] -= spend
                 if ll >= 999:
@@ -439,6 +453,10 @@ def main():
                 if evading:
                     return "evaded"
                 foe_end = 0 if el_base >= 999 else max(0, foe_end - el_base * (spend if spend else 1))
+                if cb.get("round_limit") and rnd >= cb["round_limit"]:
+                    if cb.get("win_at_limit") and foe_end <= 0:
+                        return "win"
+                    return "survived"
                 if foe_end <= 0:
                     return "win"
             return "timeout"
@@ -498,7 +516,7 @@ def main():
             outcome = _sim_combat(cb, discs_set, rng, st)
             if outcome == "dead":
                 return True, None
-            if outcome in ("win", "evaded", "timeout") and outcome in v["route"]:
+            if outcome in ("win", "evaded", "timeout", "survived") and outcome in v["route"]:
                 route_cur = v["route"][outcome]
         if route_cur is not None and rng.random() >= 0.65:
             # Preserve graph exploration: often fall through to the legacy

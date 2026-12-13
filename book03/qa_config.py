@@ -2,7 +2,7 @@
 # Phase 3 (see decisions.log (i)): every expected_* fingerprint
 # below was measured from the final Phase 3 chunks/compile graph
 # (14 combat knots / 14 blocks, 14 RNT knots, 29 terminals,
-# gated census 84). Structure mirrors book02/qa_config.py.
+# gated census 97 at (j); 105 after (k)). Structure mirrors book02/qa_config.py.
 # "orphan_allow" is [190, 144] as measured in Phase 3: sect 160
 # is reachable in the source graph (also inbound from sects 183
 # and 201), so the Phase 1 chain-endpoint listing was stale and
@@ -19,6 +19,10 @@
 # sect240 full-Backpack Tanith keys, backpack_lost gates at
 # 16/30/58, sect133 wish-choice routing, and the added WILLPOWER
 # floors (sect15 cheaper leg deliberately unfloored: no fallback).
+# Review round (k) pins: guard-hub backpack_lost gates (Parchment/
+# Glass Rod shows), sect312 acid removal + sect319 already-held
+# guard, sect191 exempt-weapon mirror guard, creation numerics
+# in rules_asserts.
 # "nodigit_scan" stays off (no section_restore healing model in
 # this series). Monte Carlo runs the Grey Star Staff branch
 # (gs_combat_model), never the legacy sword/shield model.
@@ -92,16 +96,19 @@ QA = {
     # costs (78/148), pre-combat exits (97/243), confiscation
     # and recovery (57/107/191/182), the unconditional rest gain
     # (324), every voluntary/printed WILLPOWER floor choice
-    # (84 choice asserts), and the stat-total RNT shapes skipped
+    # (146 choice asserts at (j)), and the stat-total RNT shapes skipped
     # below. Sect 133's bird-combat bonus stays uncoded by
     # ruling (no engine hook; decisions.log (h)) and sect 97
-    # stays standard combat (params fingerprint above).
+    # disregard-losses flag is coded ((j) pins above).
     "knot_asserts": [
         [319, "herb_pouch_items -= EzeranCrystals"],
         [319, "herb_pouch_items -= Sulphur"],
         [319, "herb_pouch_items -= Saltpetre"],
         [319, "not (backpack_items ? Tinderbox)"],
         [319, "~ special_items += EzeranAcid"],
+        [312, "~ special_items -= EzeranAcid"],
+        [319, "not (special_items ? EzeranAcid)"],
+        [191, "not ((special_items ? SilverKnife) or (special_items ? JewelledDagger))"],
         [194, "~ combat_round_limit = 2"],
         [97, "~ gs_ignore_end_loss = 1"],
         [58, "{backpack_lost == 0:"],
@@ -201,6 +208,25 @@ QA = {
         "~ gs_staff_confiscated = 0",
         "~ gs_ignore_end_loss = 0",
         "~ has_herb_pouch = 1",
+        # Review round (k): creation numerics were unpinned --
+        # a stepper bound/tier/offset regression passed every
+        # gate (BFS presets are fresh-only, MC parses offsets).
+        "~ gs_cs = rnt_cs + 10",
+        "~ gs_willpower = rnt_wil + 20",
+        "~ gs_end = rnt_end + 20",
+        "+ {gs_vet_cs < 19}",
+        "+ {gs_vet_cs > 10}",
+        "+ {gs_vet_end < 29}",
+        "+ {gs_vet_end > 1}",
+        "~ gs_vet_cs = 15",
+        "~ gs_vet_end = 20",
+        "~ gs_vet_tier = 25",
+        "~ gs_vet_tier = 30",
+        "~ gs_willpower = roll_rnt() + gs_vet_tier",
+        "~ gs_end_max = gs_vet_end",
+        "+ {gs_vet_meals < 8}",
+        "~ gs_cs = gs_vet_cs",
+        "~ gs_end = gs_vet_end",
     ],
     "rules_asserts_ordered": [
         ["+ [Leave the Wizard's Staff.]", "~ staff_lost = 1"],
@@ -356,6 +382,21 @@ QA = {
         [227, 31, "gs_willpower >= 2"],
         [30, 58, "backpack_lost == 0"],
         [16, 69, "backpack_lost == 0"],
+        [95, 267, "backpack_lost == 0"],
+        [95, 289, "backpack_lost == 0"],
+        [254, 267, "backpack_lost == 0"],
+        [254, 289, "backpack_lost == 0"],
+        [333, 267, "backpack_lost == 0"],
+        [333, 289, "backpack_lost == 0"],
+        [348, 267, "backpack_lost == 0"],
+        [348, 289, "backpack_lost == 0"],
+        [136, 166, "backpack_lost == 0"],
+        [136, 196, "backpack_lost == 0"],
+        [170, 166, "backpack_lost == 0"],
+        [170, 196, "backpack_lost == 0"],
+        [196, 166, "backpack_lost == 0"],
+        [208, 166, "backpack_lost == 0"],
+        [208, 196, "backpack_lost == 0"],
         [133, 78, "has_magic(Elementalism)"],
         [133, 188, "Fight on through the birds"],
     ],
@@ -379,11 +420,12 @@ QA = {
     # charge; Book 2 sect 307 precedent.
     "mech_untodoed_allow": [288],
     # Measured gated-choice census (qa_full token scan), Phase 3:
-    # 97 knots carry a token-gated choice (84 at Phase 3 + 13 in
-    # review round (j) floor additions; sect 278's blessed
+    # 105 knots carry a token-gated choice (84 at Phase 3 + 13 in
+    # review round (j) floor additions + 8 guard hubs in (k);
+    # sect 278's blessed
     # partition gates are outside the qa_full token list and do
     # not count). INFO-only warn in qa_full, kept accurate.
-    "expected_gated_count": 97,
+    "expected_gated_count": 105,
     "readability_fail": True,
     # --- qa_state_bfs ---
     # Strict mode wired, mirroring Books 1-2: the pipeline run

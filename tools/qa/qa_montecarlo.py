@@ -46,10 +46,14 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     # round 1, after_rounds=N means from round N+1, review round 3;
     # that round still applies GS loss, dead takes precedence over
     # evaded over win, per engine/toolkit.ink); after_rounds only
-    # unlocks evasion (no timeout). Printed round-limit exits
-    # (sects 101/120/149/281) are not modelled: survived routes to
-    # the same destination as win. Temp CS modifiers, dagger, staff_lost
-    # and magicks/items are NOT in the baseline (conservative).
+    # unlocks evasion (no timeout). Literal printed round limits
+    # (combat_round_limit = N assigned before the call) ARE modelled
+    # (Book 3 review round (k)): the limit round without a kill is
+    # "survived" (win only when combat_win_at_limit is set and the
+    # foe died that round), and gs_ignore_end_loss = 1 zeroes GS
+    # losses incl. the 999 sentinel. Expression limits (Book 1's
+    # 5 - najin_rounds) stay unmodelled. Temp CS modifiers, dagger,
+    # staff_lost and magicks/items are NOT in the baseline.
     # Exit convention: 1 only on parse/CRT mismatch vs cfg expects;
     # win rates are report data (0% cells flagged, informational).
     crt_path = book_dir / cfg.get("crt_path", "../engine/crt.ink")
@@ -186,13 +190,20 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
             if ecs is None or eend is None or allow is None or after is None or immune is None or len(args) != 6:
                 parse_fail += 1
                 continue
-            cells.append((sid, idx, ecs, eend, allow, after, immune))
+            _pfx = stxt[:m.start()]
+            _ig = re.findall(r"gs_ignore_end_loss\s*=\s*(\d+)", _pfx)
+            _lm = re.findall(r"combat_round_limit\s*=\s*(\d+)", _pfx)
+            _wl = re.findall(r"combat_win_at_limit\s*=\s*(\d+)", _pfx)
+            _ignore = bool(_ig and _ig[-1] == "1")
+            _limit = int(_lm[-1]) if _lm else 0
+            _winat = bool(_wl and _wl[-1] == "1")
+            cells.append((sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat))
             idx += 1
     exp_blocks = cfg.get("expected_combat_blocks")
     exp_knots = cfg.get("expected_combat_knots")
     got_knots = len({c[0] for c in cells})
     print(f"BOOK {book} GS-MONTECARLO N={n} cells={len(cells)} knots={got_knots} parse_fail={parse_fail} cs_off={cs_off} end_off={end_off} will_off={will_off}")
-    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout")
+    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout,limit+ignore-modelled")
     fails = []
     if parse_fail:
         fails.append(f"parse_fail={parse_fail}")
@@ -206,9 +217,9 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     tot_w = tot_t = 0
     zero_sects = []
     zero_evaded_sects = []
-    for sid, idx, ecs, eend, allow, after, immune in cells:
+    for sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat in cells:
         rng = random.Random(_common.stable_seed(f"sect{sid}#{idx}", salt="qa-montecarlo-gs-v1"))
-        counts = {"win": 0, "dead": 0, "evaded": 0, "timeout": 0}
+        counts = {"win": 0, "dead": 0, "evaded": 0, "timeout": 0, "survived": 0}
         rounds_sum = 0
         for _ in range(n):
             cs = cs_off + rng.randint(0, 9)
@@ -232,6 +243,8 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
                 el = crt_enemy[col][rnt]
                 ll = crt_gs[col][rnt]
                 will -= spend
+                if _ignore:
+                    ll = 0
                 if ll >= 999:
                     end = 0
                 else:
@@ -245,6 +258,13 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
                     rounds_sum += rnd
                     break
                 foe = 0 if el >= 999 else max(0, foe - el * mult)
+                if _limit and rnd >= _limit:
+                    if _winat and foe <= 0:
+                        outcome = "win"
+                    else:
+                        outcome = "survived"
+                    rounds_sum += rnd
+                    break
                 if foe <= 0:
                     outcome = "win"
                     rounds_sum += rnd
@@ -255,7 +275,7 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
         tot_w += counts["win"]
         tot_t += n
         pct = lambda c: int(round(c * 100 / n)) if n else 0
-        print(f"  sect{sid}#{idx} CS={ecs} END={eend} allow={allow} after={after} win={pct(counts['win'])}% dead={pct(counts['dead'])}% evaded={pct(counts['evaded'])}% timeout={pct(counts['timeout'])}% avgR={rounds_sum / n:.1f}")
+        print(f"  sect{sid}#{idx} CS={ecs} END={eend} allow={allow} after={after} win={pct(counts['win'])}% dead={pct(counts['dead'])}% evaded={pct(counts['evaded'])}% survived={pct(counts['survived'])}% timeout={pct(counts['timeout'])}% avgR={rounds_sum / n:.1f}")
         if counts["win"] == 0:
             zero_sects.append(sid)
             if counts["evaded"] > 0:

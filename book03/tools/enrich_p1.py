@@ -584,6 +584,74 @@ def pass_wish133(data, sids):
     return 1
 
 
+# --- guard hubs: Backpack items cannot be shown while stored ---
+# Review round (k): the Parchment (Backpack) and Glass Rod
+# (Backpack) shows at the city gate (95/254/333/348 -> 289/267)
+# and palace (136/170/196/208 -> 166/196) were ungated, so they
+# stayed selectable throughout the backpack_lost window (sect
+# 344 footnote: Backpack and all Backpack Items left in the
+# Ethetron, no access until the sect278 recovery) -- the same
+# stored-item use review round (j) gated for the Rope (30) and
+# Pipe (16). The coin shows (Special pocket items) stay ungated
+# per decisions (h) zero-choice avoidance, so every gather keeps
+# free choices. Sect 196 has no rod choice (it is the rod
+# target knot itself). This pass is TODO-independent (the draft
+# tagged these knots mech-item, not nav-mech) and idempotent via
+# its marker.
+GUARD_BACKPACK_MARKER = "// P1: guard-hub Backpack gate (enrich_p1)"
+GUARD_BACKPACK_TARGETS = {
+    95: (267, 289),
+    136: (166, 196),
+    170: (166, 196),
+    196: (166,),
+    208: (166, 196),
+    254: (267, 289),
+    333: (267, 289),
+    348: (267, 289),
+}
+
+
+def pass_guard_backpack(data, sids):
+    done = 0
+    for sid, targets in sorted(GUARD_BACKPACK_TARGETS.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None or any(GUARD_BACKPACK_MARKER in ln for ln in lines):
+            continue
+        new_lines = []
+        applied = False
+        already = False
+        for ln in lines:
+            p = parse_choice(ln)
+            if p and p["target"] in targets and "backpack_lost == 0" in (p["cond"] or ""):
+                already = True
+                new_lines.append(ln)
+            elif p and p["target"] in targets and "backpack_lost == 0" not in (p["cond"] or ""):
+                cond = "backpack_lost == 0"
+                if p["cond"]:
+                    cond = "(%s) and %s" % (p["cond"], cond)
+                new_lines.append(
+                    "+ {%s} [%s] **%s** -> sect%d"
+                    % (cond, p["label"], p["label"], p["target"])
+                )
+                applied = True
+            elif "TODO(" in ln:
+                continue
+            else:
+                new_lines.append(ln)
+        if not applied:
+            if already:
+                # Re-run over built chunks (markers are stripped
+                # downstream): choices already carry the gate.
+                continue
+            warn(sid, "guard-backpack", "no parchment/rod choice gated")
+            continue
+        put_lines(data, sid, [GUARD_BACKPACK_MARKER] + new_lines, suffix)
+        done += 1
+    return done
+
+
 # --- temp-mods: temporary Combat Skill modifiers around combat() ---
 
 def temp_mod_from_lines(lines):
@@ -1121,6 +1189,7 @@ def main():
         ("trailing", pass_trailing(data, sids, src_secs)),
         ("nav-mech", pass_nav_mech(data, sids)),
         ("wish133", pass_wish133(data, sids)),
+        ("guard-backpack", pass_guard_backpack(data, sids)),
         ("temp-mods", pass_temp_mods(data, sids)),
         ("1-link-other", pass_one_link_other(data, sids)),
         ("hand-rnt", pass_hand_rnt(data, sids)),

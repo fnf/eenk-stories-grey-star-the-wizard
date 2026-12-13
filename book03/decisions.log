@@ -427,3 +427,86 @@ Plain-text rulings for the Book 3 port. Short rule facts only; no book prose.
     regression-checked: Book 1 PASS (BFS 2388747 identical,
     Monte Carlo 85% unchanged) and Book 2 PASS (BFS 31694
     identical, Monte Carlo 95% unchanged).
+
+(k) Review round 2: untracked-state windows, item lifecycle, QA models [review round (k)]
+    Four-slice re-audit beyond (j): untracked-flag windows and
+    guard/NOFLOOR hubs; END/death/caps structure; item pickups
+    and side-weapons; prose/media/QA-model fidelity. The
+    END/death slice verified clean (every non-combat END loss
+    check_death-guarded on all exits, all END gains capped,
+    sect192 ceil-half correct, sect216 berries coded as the
+    gain not a meal charge, sect324 unconditional gain correct,
+    terminals clean); prose/pagination/media clean (page knots
+    effect-free and single-copy, no artefacts, small-art drop
+    is the Books 1-2 media precedent). Fixes coded idempotently
+    (second enrich run on built chunks is a hash no-op):
+    Guard hubs: the Parchment and Glass Rod shows at the city
+    gate (95/254/333/348) and palace (136/170/196/208) are now
+    gated backpack_lost == 0 (new TODO-independent
+    pass_guard_backpack in enrich_p1; 15 choices). They stayed
+    selectable with both items stored in the Ethetron
+    throughout the sect344 window -- the (j) Rope/Pipe
+    stored-item pattern missed here because the draft choices
+    carried no gate. Coin shows stay ungated per (h). qa_full's
+    gated-token scan gained backpack_lost (no Book 1/2 choice
+    gate uses it; their counts unchanged at 56/85); Book 3
+    expected_gated_count 97 -> 105.
+    Acid lifecycle: sect312 now removes EzeranAcid (poured over
+    the lock) via pass_acid319's independent sect312 patch, and
+    the sect319 keep-add is already-held guarded. Before, acid
+    added at 319 was never removed (state-only consequence in
+    this book: the door flag never resets and the ingredients
+    are singletons, so no re-use was reachable).
+    Side-weapon mirror hygiene (latent; nil reachable
+    consequence verified by graph check): sect191 clears
+    gs_side_weapon only when no exempt weapon-like Special
+    Item (SilverKnife/JewelledDagger) is held, and
+    pickup_special sets the mirror/has_dagger on both branches
+    (already-carried included).
+    QA models: the qa_montecarlo GS branch and qa_fuzz GS sim
+    now model literal combat_round_limit /
+    combat_win_at_limit / gs_ignore_end_loss, and fuzz routes
+    survived legs. All were previously unmodelled (MC
+    overstated deaths at sect97 and simmed past the sect194
+    limit; fuzz never routed the 57/322 survived legs).
+    Expression limits (Book 1's 5 - najin_rounds) stay
+    unmodelled. Book 3 cells now read sect97 win 100% and
+    sect194 win 42 / survived 51 / dead 7.
+    QA pins: rules_asserts expanded 3 -> 19 with creation
+    numerics (fresh offsets +10/+20/+20, veteran stepper
+    bounds and defaults, WILLPOWER tiers 25/30, gs_end_max
+    transfer, meals cap) -- a creation regression previously
+    passed every gate (BFS presets are fresh-only, MC parses
+    the offsets). Knot/choice asserts added for the guard
+    gates, acid removal/guard and the 191 exempt guard. Stale
+    qa_config comments corrected (gated census 84, the 84
+    choice-asserts count, sect97 standard-combat wording).
+    No-change verdicts (reaffirmed with reasons): sect27 legs
+    stay NOFLOOR (no printed decline at 27; Air ->88 is another
+    aid whose 96/101 legs charge plain, so flooring reroutes
+    an unavoidable charge instead of avoiding it); sect88
+    legs stay NOFLOOR (no fallback exists); the sect118
+    ventured-inside distinction stays collapsed (loop only; a
+    ventured flag set at 125 would misfire on the 312 ->125
+    first entry); the sect39/313 WILLPOWER spend inserted
+    after the death check is cosmetic nil (no choice
+    intervenes; unobservable at game_over); gs_ flags stay in
+    the BFS untracked class (door/key/staff_confiscated
+    blind spots mitigated by directed asserts; promotion
+    risks state explosion); loot-less guard shows stay free
+    per (h) (city print has no fallback); sect57/322 temp
+    offsets re-verified against print (side-weapon-only total
+    is -8: only the Jewelled Dagger mitigates to -6).
+    Verification: three full Book 3 builds exit 0, all 10 QA
+    gates PASS, deterministic under pinned SOURCE_DATE_EPOCH
+    (.bin 410864 B, sha256
+    67a7ccfe80074df334ba2ca33db38d9986f7d845b4538164a09803a2de3ea2c4
+    identical across runs; BFS strict 36430 expansions,
+    graph_only = 0; Monte Carlo overall win 73% with survived
+    now reported separately). Shared-tool regressions: Book 1
+    PASS (BFS 2388747 identical, gated 56, fuzz visited
+    233/350; MC win 81% vs 85% before the model fix --
+    model-only change, survived separated at literal-limit
+    sects 120/149/281, e.g. 281 survived 100%) and Book 2 PASS
+    (BFS 31694 identical, gated 85, fuzz visited 277/310, MC
+    95% unchanged).

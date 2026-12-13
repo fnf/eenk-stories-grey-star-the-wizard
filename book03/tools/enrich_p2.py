@@ -122,21 +122,30 @@ def pickup_backpack(item, display, i=""):
 
 
 def pickup_special(item, display, i=""):
-    lines = [
-        i + "{special_items ? %s:" % item,
-        i + "    **Already carried:** %s (Special Item)." % display,
-        i + "- else:",
-        i + "    ~ special_items += " + item,
-    ]
+    # Mirror assignments fire on BOTH branches (review round (k)):
+    # an already-carried weapon must still leave gs_side_weapon /
+    # has_dagger set, or a re-pickup after confiscation would keep
+    # the mirror cleared while the LIST holds the weapon.
+    mirror = []
     if item in ("OtherWeapon", "SilverKnife", "Spear"):
-        lines.append(i + "    ~ gs_side_weapon = 1")
+        mirror.append(i + "    ~ gs_side_weapon = 1")
     if item == "JewelledDagger":
-        lines.append(i + "    ~ has_dagger = 1")
-        lines.append(i + "    ~ gs_side_weapon = 1")
-    lines += [
-        i + "    **Picked up:** %s (Special Item)." % display,
-        i + "}",
-    ]
+        mirror.append(i + "    ~ has_dagger = 1")
+        mirror.append(i + "    ~ gs_side_weapon = 1")
+    lines = (
+        [i + "{special_items ? %s:" % item]
+        + mirror
+        + [
+            i + "    **Already carried:** %s (Special Item)." % display,
+            i + "- else:",
+            i + "    ~ special_items += " + item,
+        ]
+        + mirror
+        + [
+            i + "    **Picked up:** %s (Special Item)." % display,
+            i + "}",
+        ]
+    )
     return lines
 
 
@@ -444,16 +453,34 @@ def pass_main(data, sids):
 # conditional heating spend, optional vial keep) ---
 
 ACID319_MARKER = "// P2: Ezeran Acid preparation (enrich_p2)"
+ACID312_MARKER = "// P2: Acid poured away (enrich_p2)"
 
 
 def pass_acid319(data, sids):
     done = 0
+    # Sect 312 pours the acid over the lock (review round (k)):
+    # the kept vial is consumed there on every path (319 keep,
+    # 319 use-all never added it, veteran-held acid). Remove it
+    # if present; the lookup is independent of the 319 marker so
+    # chunks enriched before (k) gain the removal on re-run.
+    if 312 in sids:
+        lines312, suffix312 = get_lines(data, 312)
+        if lines312 is not None and not any(ACID312_MARKER in ln for ln in lines312):
+            block312 = [ACID312_MARKER] + remove_item(
+                "special_items", "EzeranAcid", "Ezeran Acid", "Acid poured"
+            )
+            at312 = next(
+                (i for i, ln in enumerate(lines312) if parse_choice(ln)),
+                len(lines312),
+            )
+            put_lines(data, 312, lines312[:at312] + block312 + lines312[at312:], suffix312)
+            done += 1
     sid = 319
     if sid not in sids:
-        return 0
+        return done
     lines, suffix = get_lines(data, sid)
     if lines is None or any(ACID319_MARKER in ln for ln in lines):
-        return 0
+        return done
     todo_i = next((i for i, ln in enumerate(lines) if is_todo(ln)), None)
     div_i = None
     for i in range(todo_i or 0, len(lines)):
@@ -477,7 +504,9 @@ def pass_acid319(data, sids):
         "        {empty_vials == 0:",
         "            ~ herb_pouch_items -= EmptyVial",
         "        }",
-        "        ~ special_items += EzeranAcid",
+        "        {not (special_items ? EzeranAcid):",
+        "            ~ special_items += EzeranAcid",
+        "        }",
         "        **Acid kept:** Ezeran Acid in a Vial. Special Item.",
         "    }",
         "    -> sect312",
@@ -485,7 +514,7 @@ def pass_acid319(data, sids):
     ]
     new_lines = lines[:todo_i] + block + lines[div_i + 1:]
     put_lines(data, sid, new_lines, suffix)
-    return 1
+    return done + 1
 
 
 # --- Entry blocks (confiscation / recovery arc) ---
@@ -544,7 +573,9 @@ ENTRY_BLOCKS = {
         "    **Confiscated:** Wizard's Staff taken.",
         "}",
         "{(special_items ? OtherWeapon) or (special_items ? Spear):",
-        "    ~ gs_side_weapon = 0",
+        "    {not ((special_items ? SilverKnife) or (special_items ? JewelledDagger)):",
+        "        ~ gs_side_weapon = 0",
+        "    }",
         "    {gs_weapon_confiscated == 0:",
         "        ~ gs_weapon_confiscated = 1",
         "        **Confiscated:** other weapon taken.",

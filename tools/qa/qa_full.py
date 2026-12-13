@@ -299,7 +299,7 @@ def main():
                     "lit_torch", "combat_rounds", "combat_result",
                     "has_talisman", "gs_kazim_stone", "evocation_attempted",
                     "laumspur_doses", "pouch_laumspur_doses", "empty_vials",
-                    "has_herb_pouch", "special_items ?", "backpack_items ?",
+                    "has_herb_pouch", "backpack_lost", "special_items ?", "backpack_items ?",
                     "herb_pouch_items ?", "nobles >", "nobles >=",
                 )
             ):
