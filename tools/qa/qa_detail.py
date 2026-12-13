@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Book-01 diagnostic: per-knot detail dump. No prose output."""
+"""Book-01 diagnostic: per-knot detail dump. No prose output.
+
+Phase 5b: the NOBLES/END gate sections previously printed raw knot
+lines (choice-label prose); they now print extracted condition
+numbers/tokens only. The LW section_restore healing section is
+replaced with a Grey Star willpower-spend census (GS has no
+section_restore model). The script now fails (exit 1) when any
+TODO(...) remains in generated ink; otherwise exit 0."""
 import argparse
 import pathlib
 import re
@@ -36,8 +43,10 @@ for sid in sorted(knots):
     if labs and max(labs) > 85:
         print(f"  sect{sid}: max={max(labs)} lens={labs} n={len(labs)}")
 
-print("\nSECT180 diverts:")
-print(f"  targets={[int(m.group(1)) for ln in knots[180] for m in DIVERT_RE.finditer(ln)]}")
+print("\nORPHAN_ALLOW sects outgoing (sect numbers only):")
+for _sid in _cfg.get("orphan_allow", []):
+    if _sid in knots:
+        print(f"  sect{_sid}: targets={[int(m.group(1)) for ln in knots[_sid] for m in DIVERT_RE.finditer(_common.strip_ink_comment(ln))]}")
 print("\nDUP divert knots (total>distinct):")
 for sid in sorted(knots):
     t = [int(m.group(1)) for ln in knots[sid] for m in DIVERT_RE.finditer(ln)]
@@ -76,22 +85,23 @@ for sid in sorted(knots):
             cap = f" cap={capm.group(1)}" if capm else ""
             print(f"  sect{sid}: CS={m.group(1)} END={m.group(2)} allow={m.group(3)} rounds={m.group(4)} immune={m.group(5)}{cap}{capped}")
 
-print("\nGOLD gates:")
+print("\nNOBLES gates (threshold numbers only):")
 for sid in sorted(knots):
-    for ln in knots[sid]:
-        if "gold >=" in ln:
-            print(f"  sect{sid}: {ln.strip()[:80]}")
+    vals = re.findall(r"nobles\s*>=\s*(\d+)", "\n".join(knots[sid]))
+    if vals:
+        print(f"  sect{sid}: thresholds={vals}")
 
-print("\nEND gates (gs_end conditions):")
+print("\nSTAT gates (gs_* condition tokens + numbers only):")
 for sid in sorted(knots):
-    for ln in knots[sid]:
-        if "gs_end" in ln and ("<" in ln or ">=" in ln) and ("{" in ln or "if" in ln.lower() or "?" in ln):
-            if "-> sect" not in ln and "~" not in ln:
-                print(f"  sect{sid}: {ln.strip()[:80]}")
+    txt = "\n".join(knots[sid])
+    conds = re.findall(r"gs_(?:end|willpower|cs)\s*(?:>=|<=|>|<|==)\s*\d+", txt)
+    spends = re.findall(r"spend_willpower\s*\(\s*\d+\s*\)", txt)
+    if conds or spends:
+        print(f"  sect{sid}: conds={conds} spends={spends}")
 
-print("\nHEALING(1) knots (should = combat knots):")
-h1 = [s for s in knots if "section_restore(1)" in "\n".join(knots[s])]
-print(f"  {sorted(h1)}")
+print("\nSECTION_RESTORE knots (GS model: none expected):")
+sr = [s for s in knots if "section_restore" in "\n".join(knots[s])]
+print(f"  count={len(sr)} sects={sorted(sr)}")
 
 LOSE_RE = re.compile(r"gs_end\s*=\s*gs_end\s*-\s*(\d+)")
 print("\nLOSE END code (numbers only):")
@@ -99,3 +109,8 @@ for sid in sorted(knots):
     vals = LOSE_RE.findall("\n".join(knots[sid]))
     if vals:
         print(f"  sect{sid}: lose={vals}")
+
+_todo_total = sum(len(_common.TODO_RE.findall("\n".join(knots[s]))) for s in knots)
+print(f"\nTODO census={_todo_total}")
+print(f"QA_DETAIL book=01 {'PASS' if not _todo_total else 'FAIL:todo=' + str(_todo_total)}")
+sys.exit(1 if _todo_total else 0)

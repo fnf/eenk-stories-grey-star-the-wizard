@@ -8,7 +8,7 @@ only -- never story prose -- optional --strict).
 Purpose: path-sensitive directed BFS for the directed_test='none' books
 (B02/B04/B06-B12) WITHOUT cloning per-book directed functions.  qa_full's
 unreachable_bfs gate is stateless (every divert in a knot is an edge);
-this tool tracks the small relevant state (gold, cond-read items/flags,
+this tool tracks the small relevant state (nobles, cond-read items/flags,
 cond-read counters) so a section that is graph-reachable but needs state
 the player cannot have is distinguishable from one that is genuinely
 reachable.  GRAPH_ONLY below is exactly that difference.
@@ -16,7 +16,7 @@ reachable.  GRAPH_ONLY below is exactly that difference.
 SOUNDNESS INVARIANT (may-reach over-approximation): an "unreachable"
 finding must be trustworthy, so no modelling unknown is ever allowed to
 kill a path.  Every uncertain effect branches over all modelled outcomes
-(conditional lines apply-or-not, unknown gold widens to threshold
+(conditional lines apply-or-not, unknown nobles widens to threshold
 representatives, remove-one branches over every relevant item present);
 every unknown condition atom is traversable and censused (UNKNOWN_COND);
 unknown effects are censused (UNKNOWN_EFF) and widened where they can
@@ -24,18 +24,22 @@ touch tracked state.  Widening (adding branches) is the only legitimate
 fix for a wrongly-killed path; abstractions are never tuned to force
 zero by dropping outcomes.
 
-DISCIPLINE PRESETS: qa_fuzz.py's exact 17 configs (qa_fuzz.py:560-567 --
-all-empty, all-full _common.DISCS, 10 singletons, 5 seeded random-5 via
-random.Random(12345).sample), replicated here because qa_fuzz builds its
-configs inside main() and cannot be imported cleanly.  Disc/rank
+DISCIPLINE PRESETS: Grey Star printed creation -- all 21 choose-5-of-7
+Lesser Magick combinations (C(7,5)=21, book_configs over
+_common.MAGICKS).  Disc/rank
 predicates are per-preset constants: _has_magic unfolds to a preset-list
 membership test, rank_* / *_is_* unfold to LIST_COUNT(disciplines|
-magnakai) >= N against the preset size.  Magnakai disc *names* (B06+)
+magnakai|magicks) >= N against the preset size.  Grey Star creation
+stat ranges (CS 10-19; WILLPOWER=ENDURANCE 20-29 with END capped at
+its start) seed initial variants via qa_config creation_stat_corners
+when the book lists creation_stat_vars; gs_cs/gs_end/gs_end_max/
+gs_willpower are then modelled counters (spend_willpower and the
+require_meal starve branch shift them).  Magnakai disc *names* (B06+)
 are not in the preset vocabulary, so those atoms are UNKNOWN
 (traversable, censused) -- a known blind spot, see below.
 
-STATE KEY (per preset): (knot, gold, items_mask, flags_mask, counters).
-gold is exact 0..gold_cap (cap read from the book's clamp, 50 universal;
+STATE KEY (per preset): (knot, nobles, items_mask, flags_mask, counters).
+nobles is exact 0..nobles_cap (cap read from the book's clamp, 50 universal;
 lune-denominated books use their lune var mapped onto the same field).
 items/flags are the cond-read closure only: pack/special items and flag
 vars read by any choice or conditional-divert condition in the sections,
@@ -51,28 +55,28 @@ max_threshold+2)]: intervals between comparison thresholds collected
 from expanded template conditions (exact values when thresholds are
 dense).  Effects shift intervals and branch over every overlapped
 cell; comparisons evaluate three-valued over intervals.  The same
-bucketing applies to gold on books where gold is not
-Pareto-dominated (see below), replacing exact gold 0..cap there.  Visited states are
+bucketing applies to nobles on books where nobles is not
+Pareto-dominated (see below), replacing exact nobles 0..cap there.  Visited states are
 stored grouped per (preset,knot,masks,non-dominated dims) -> Pareto
-frontier of gold/counter vectors: a dimension is dominance-pruned
+frontier of nobles/counter vectors: a dimension is dominance-pruned
 (higher value dominates lower at the same partial key) only when every
 evaluated condition is provably monotone non-decreasing in it (AST scan
 over template conditions with 2-level predicate expansion; ==/!= and
-upper-bound reads disqualify).  Books with gold </== gates (B06) keep bucketed
-gold; monotone books (B04) keep only the gold frontier, exact dedup
+upper-bound reads disqualify).  Books with nobles </== gates (B06) keep bucketed
+nobles; monotone books (B04) keep only the nobles frontier, exact dedup
 otherwise.  Flag/counter atoms with no modelled grant anywhere
 (=1 literal or ?-mirror for flags) are excluded from tracked state
 and UNKNOWN -- weapon-mirror flags are the motivating case, weapons
 being untracked.  Initial states branch over creation grants (VAR
 defaults, single-grant and all-max variants from creation-knot
-literals, following calls into stash-restore helpers).  Dominance is the spec's Pareto-merge of gold per
+literals, following calls into stash-restore helpers).  Dominance is the spec's Pareto-merge of nobles per
 (knot,masks) keeping the surviving (nondominated) set.
 
 TRANSITIONS: head-segment straight-line effects at knot entry
 (qa_fuzz parse_knot discipline; later-segment straight effects ride
 on that segment's templates, not entry -- applying them at entry
 would kill paths through other segments), plus literal modelled effects in
-choice bodies on edges (add_gold/take_gold/pay/gain_gold literal args,
+choice bodies on edges (add_nobles/take_nobles/pay/gain_nobles literal args,
 clamped; offer_pack/weapon/meals, add_pack/add_weapon/add_special/
 add_meal literal-arg may-acquire; drop_weapon; use_arrow -1;
 relevant-flag literal writes ~ bNN_x = 0/1).  Tunnel diverts
@@ -93,21 +97,21 @@ order) and are eliminated, censused as DEAD_CHOICE.  Nested-segment
 conditions whose variables are written by effects earlier along the
 resolution path are relaxed to traversable (condrelax, counted):
 concatenating them onto the outer path would evaluate them on stale
-state (e.g. a post-wager gold<=0 gate behind a gold>=stake choice).  END is excluded from key and effects in phase 1 (combat
+state (e.g. a post-wager nobles<=0 gate behind a nobles>=stake choice).  END is excluded from key and effects in phase 1 (combat
 is existential: branch over combat_result route targets parsed from the
 knot chunk, else over all diverts in the knot).  Meals are a clamped
-counter with existential require_meal branches (meal-1 / hunt-noop /
-meal-1 / starve-censused; the no-decrement branches coincide in
+counter with existential require_meal branches (meal-1 /
+starve-censused; the no-decrement branches coincide in
 state because END is excluded).
 
 ABSTRACTIONS (stay abstract/widened, counted): remove_one_pack_item /
 lose_one_* (branch over relevant items present, plus backpack-or-meal
 variant branches over meals), offer_* pack-full swaps (may-acquire +
-may-lose-any via the tunnel alternative groups), variable-arg gold
+may-lose-any via the tunnel alternative groups), variable-arg nobles
 (widen to threshold representatives {0,cap,cur,t-1,t,t+1}), all other
 ~ calls/assignments (resolved 2 levels when a body exists in
 rules/toolkit/full ink; otherwise censused and widened only where the
-name can touch gold/items/counters -- an unresolved effect assumed
+name can touch nobles/items/counters -- an unresolved effect assumed
 state-neutral on tracked vars can only over-approximate, never kill).
 
 TERMINATION: finite key space plus a hard expansion cap (default
@@ -140,19 +144,20 @@ INFO only, never crashes); --strict exits 1 iff (graph_only - allowed)
 is non-empty.
 Exit 2 on usage/env error (inherited from _common).
 
-BLIND SPOTS (phase 1): END/CS/healing/combat-outcome probabilities not
-modelled (combat existential); weapons untracked (weapons ? X and
+BLIND SPOTS (phase 1): healing/combat-outcome probabilities not
+modelled (combat existential; END/CS tracked as counters only on
+books whose config lists creation_stat_vars); weapons untracked (weapons ? X and
 LIST_COUNT(weapons) unknown); Magnakai disc names unknown-atom in every
 preset (disc-only softlocks in B06+ are therefore not flagged); rank by
 preset *size* only; knot-local temps unknown-atom; later-segment straight effects are
 prepended to that segment's choice templates (they may execute after
 some choices in file order -- over-approximation); bucketed
-counters/gold lose exact-value precision inside a cell (comparisons
+counters/nobles lose exact-value precision inside a cell (comparisons
 straddling a cell are unknown/traversable, never false); creation
 initial variants cover VAR/single-grant/all-max starts, so a gate
 needing one creation grant present and another absent can be missed;
 fallthrough/tunnel-continuation fallbacks widen to all knot diverts
-(counted); lune and gold (where both exist) share one abstract purse.
+(counted); lune and nobles (where both exist) share one abstract purse.
 Stdlib only.  Every scanned line is stripped with
 _common.strip_ink_comment first (enrich markers contain phantom diverts).
 """
@@ -161,6 +166,7 @@ import argparse
 import collections
 import functools
 import heapq
+import itertools
 import pathlib
 import random
 import re
@@ -177,7 +183,14 @@ KNOWN_COUNTERS = {"meals", "meal", "healing_potion", "meal_potion",
 IGNORE_CALLS = {"check_death", "section_restore", "clear_potion",
                 "clear_alether", "sync_torch_mirror"}
 KEYWORDS = {"and", "or", "not", "true", "false", "return", "temp", "VAR"}
-LIST_VARS = {"pack", "special", "weapons", "disciplines", "magnakai"}
+LIST_VARS = {"pack", "special", "weapons", "disciplines", "magnakai",
+             "magicks", "backpack_items", "herb_pouch_items",
+             "special_items"}
+# Grey Star stat vars modelled as counters when the book config
+# lists them in creation_stat_vars (creation corners seed starts).
+GS_STAT_VARS = {"gs_cs", "gs_end", "gs_end_max", "gs_willpower"}
+ITEM_LIST_VARS = ("pack", "special", "weapons", "backpack_items",
+                  "herb_pouch_items", "special_items")
 
 DIVERT_TOKEN_RE = re.compile(
     r"->\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?(?:\s*\((?:[^()]|\([^()]*\))*\))?)?")
@@ -207,16 +220,16 @@ def indent_of(raw):
     return len(expanded) - len(expanded.lstrip(" "))
 
 
-def _is_gold_call(fname):
-    """Currency calls only (add_gold/take_gold/b9_add_lune/...).
-    Noun uses like offer_gold_key are item tunnels, not currency."""
+def _is_nobles_call(fname):
+    """Currency calls only (add_nobles/take_nobles/b9_add_lune/...).
+    Noun uses like offer_nobles_key are item tunnels, not currency."""
     if "offer" in fname or fname.startswith("has_"):
         return False
-    if fname in ("add_gold", "take_gold", "add_lune", "take_lune",
-                 "gain_gold", "pay_gold", "gain_lune", "pay_lune"):
+    if fname in ("add_nobles", "take_nobles", "add_lune", "take_lune",
+                 "gain_nobles", "pay_nobles", "gain_lune", "pay_lune"):
         return True
     return bool(re.fullmatch(
-        r"[A-Za-z_]*?(?:add|take|pay|gain|spend)_(?:gold|lune)[A-Za-z_]*",
+        r"[A-Za-z_]*?(?:add|take|pay|gain|spend)_(?:nobles|lune)[A-Za-z_]*",
         fname))
 
 
@@ -310,7 +323,8 @@ def effect_live(seg):
     m = ASSIGN_RE.match(s)
     if m:
         var = m.group(1)
-        if var.startswith("gs_") or "rnt" in var or re.fullmatch(r"roll\d*", var):
+        if (var.startswith("gs_") and var not in GS_STAT_VARS) \
+                or "rnt" in var or re.fullmatch(r"roll\d*", var):
             return False
         if "roll_rnt()" in m.group(3):
             return False
@@ -448,7 +462,7 @@ class _CondParser:
                 _k2, tok = self.next()
                 if _k2 not in ("ID", "NUM"):
                     raise ValueError("bad ? token")
-                if val in ("pack", "special", "weapons"):
+                if val in ITEM_LIST_VARS:
                     return ("item", val, tok)
                 return ("listhas", val, tok)
             if self.peek()[0] == "LP":
@@ -492,8 +506,8 @@ class Model:
         self.widened = set()
         self.starve_sites = set()
         self.dead_choice_sites = set()
-        self.gold_bucketed = False
-        self.gold_buckets = None
+        self.nobles_bucketed = False
+        self.nobles_buckets = None
         self.cond_cache = {}
         self._unfold_cache = {}
         self._func_var_cache = {}
@@ -677,17 +691,17 @@ class Model:
         conds = self._collect_conds(slines)
         self.cond_strings = conds
 
-        # Gold-like vars: gold/lune + bNN_lune/bNN_gold style names read in conds.
-        gold_vars = {"gold", "lune"}
+        # Nobles-like vars: nobles/lune + bNN_lune/bNN_nobles style names read in conds.
+        nobles_vars = {"nobles", "lune"}
         for c in conds:
             for v in re.findall(r"\b([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)", c):
-                if re.fullmatch(r"b\d+_(lune|gold)", v) or v in ("gold", "lune"):
-                    gold_vars.add(v)
+                if re.fullmatch(r"b\d+_(lune|nobles)", v) or v in ("nobles", "lune"):
+                    nobles_vars.add(v)
                 elif "lune" in v and re.search(r"\b%s\s*(>=|<=|>|<|==)" % re.escape(v), c):
-                    gold_vars.add(v)
-        self.gold_vars = gold_vars
+                    nobles_vars.add(v)
+        self.nobles_vars = nobles_vars
 
-        # Gold cap: clamp `var > N: var = N` in rules/toolkit, else 50.
+        # Nobles cap: clamp `var > N: var = N` in rules/toolkit, else 50.
         cap = 50
         clamp_text = ""
         rules = self.book_dir / "rules.ink"
@@ -697,20 +711,20 @@ class Model:
             p = self.book_dir / rel
             if p.exists():
                 clamp_text += "\n" + p.read_text(encoding="utf-8", errors="replace")
-        for gv in sorted(gold_vars):
+        for gv in sorted(nobles_vars):
             for m in re.finditer(r"\b%s\s*>\s*(\d+)" % re.escape(gv), clamp_text):
                 cap = max(cap, int(m.group(1)))
-        self.gold_cap = cap
+        self.nobles_cap = cap
 
-        # Gold thresholds (for widening representatives).
-        self.gold_thresholds = set()
+        # Nobles thresholds (for widening representatives).
+        self.nobles_thresholds = set()
         for c in conds:
             for v, n in re.findall(r"\b([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*(-?\d+)", c):
-                if v in gold_vars or "gold" in v or "lune" in v:
-                    self.gold_thresholds.add(int(n))
+                if v in nobles_vars or "nobles" in v or "lune" in v:
+                    self.nobles_thresholds.add(int(n))
             for n, v in re.findall(r"(-?\d+)\s*(?:==|!=|>=|<=|>|<)\s*([A-Za-z_]\w*)", c):
-                if v in gold_vars or "gold" in v or "lune" in v:
-                    self.gold_thresholds.add(int(n))
+                if v in nobles_vars or "nobles" in v or "lune" in v:
+                    self.nobles_thresholds.add(int(n))
 
         items, vars_read = set(), set()
         for c in conds:
@@ -756,7 +770,7 @@ class Model:
         self.item_idx = {name: i for i, name in enumerate(rel_items)}
 
         counters, flags = [], []
-        excluded = temps | gold_vars | LIST_VARS | KEYWORDS | {"combat_result"}
+        excluded = temps | nobles_vars | LIST_VARS | KEYWORDS | {"combat_result"}
         known_flags = (set(flag_writes) | set(creation_flag_literals)
                        | set(self.var_init))
         # A cond-read flag/counter with no modelled grant anywhere
@@ -779,12 +793,15 @@ class Model:
         for v in sorted(vars_read):
             if v in excluded:
                 continue
-            if v.startswith("gs_") or re.fullmatch(r"roll\d*", v) or "rnt" in v:
+            stat_vars = set(self.cfg.get("creation_stat_vars") or [])
+            if (v.startswith("gs_") and v not in stat_vars) \
+                    or re.fullmatch(r"roll\d*", v) or "rnt" in v:
                 continue
             if v in ambiguous_flags:
                 continue
             is_counter = (
                 v in KNOWN_COUNTERS
+                or v in stat_vars
                 or v.endswith("_arrows") or v == "arrows"
                 or v.endswith("_doses")
                 or v == "fireseeds" or v.endswith("_fireseeds")
@@ -793,7 +810,7 @@ class Model:
                     cmp_ops.get(v, set()) - {"==", "!="}
                     or any(abs(x) > 1 for x in cmp_vals.get(v, ())))))
             if is_counter:
-                if v in grantable_counters:
+                if v in grantable_counters or v in stat_vars:
                     counters.append(v)
             elif v in known_flags and v in grantable_flags:
                 flags.append(v)
@@ -807,9 +824,13 @@ class Model:
         self.temps = temps
 
         self.counter_caps = []
+        cap_overrides = self.cfg.get("counter_cap_overrides") or {}
         for v in self.counters:
-            thr = max([abs(x) for x in cmp_vals.get(v, ())] + [0])
-            self.counter_caps.append(max(8, thr + 2))
+            if v in cap_overrides:
+                self.counter_caps.append(int(cap_overrides[v]))
+            else:
+                thr = max([abs(x) for x in cmp_vals.get(v, ())] + [0])
+                self.counter_caps.append(max(8, thr + 2))
 
         # Initial masks / counters.
         self.init_items_mask = 0
@@ -868,22 +889,39 @@ class Model:
                 ct[self.counter_idx[v]] = max(
                     0, min(self.counter_caps[self.counter_idx[v]], mx))
             variants.append((self.init_items_mask, fm, tuple(ct)))
+        # Grey Star creation stat corners (config data): cross every
+        # variant above with each printed-creation corner for the
+        # creation_stat_vars counters (CS/END/END_MAX/WILLPOWER
+        # ranges).  Existential may-reach widening only.
+        stat_vars = list(self.cfg.get("creation_stat_vars") or [])
+        corners = self.cfg.get("creation_stat_corners") or []
+        stat_cells = [(v, self.counter_idx[v]) for v in stat_vars
+                      if v in self.counter_idx]
+        if corners and stat_cells and len(stat_cells) == len(stat_vars):
+            crossed = []
+            for (im, fm2, ct0) in variants:
+                for corner in corners:
+                    ct = list(ct0)
+                    for (_v, ci), val in zip(stat_cells, corner):
+                        ct[ci] = max(0, min(self.counter_caps[ci], int(val)))
+                    crossed.append((im, fm2, tuple(ct)))
+            variants = variants + crossed
         self.init_state_variant_points = list(dict.fromkeys(variants))
 
-        # Initial gold: qa_fuzz creation-offset discipline on rules.ink.
-        self.init_golds = self._initial_golds()
+        # Initial nobles: qa_fuzz creation-offset discipline on rules.ink.
+        self.init_nobles = self._initial_nobles()
 
         reps = {0, cap}
-        for t in self.gold_thresholds:
+        for t in self.nobles_thresholds:
             for d in (-1, 0, 1):
                 if 0 <= t + d <= cap:
                     reps.add(t + d)
-        self.gold_reps = sorted(reps)
+        self.nobles_reps = sorted(reps)
 
-    def _initial_golds(self):
+    def _initial_nobles(self):
         rules = self.book_dir / "rules.ink"
         txt = rules.read_text(encoding="utf-8", errors="replace") if rules.exists() else ""
-        gv_alt = "|".join(re.escape(v) for v in sorted(self.gold_vars))
+        gv_alt = "|".join(re.escape(v) for v in sorted(self.nobles_vars))
         roll_vals = [int(x) for x in re.findall(
             r"\b(?:%s)\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)" % gv_alt, txt)]
         if roll_vals:
@@ -894,46 +932,46 @@ class Model:
         else:
             lit_vals = [int(x) for x in re.findall(
                 r"\b(?:%s)\s*=\s*(\d+)\s*$" % gv_alt, txt, re.M)
-                if int(x) <= self.gold_cap]
+                if int(x) <= self.nobles_cap]
             if lit_vals:
                 base = [collections.Counter(lit_vals).most_common(1)[0][0]]
             else:
                 base = [0]
-        # Veteran gold seeding (may-reach widening only): a
-        # veteran_character can attain gold up to the cap (carried
-        # stepper +-1/+-5 via add_gold, clamped at gold_cap, plus a
-        # roll_rnt()+10 pouch capped at gold_cap in B06+), whereas a
+        # Veteran nobles seeding (may-reach widening only): a
+        # veteran_character can attain nobles up to the cap (carried
+        # stepper +-1/+-5 via add_nobles, clamped at nobles_cap, plus a
+        # roll_rnt()+10 pouch capped at nobles_cap in B06+), whereas a
         # new character starts at roll_rnt()+10 (10..19).  Seeding
         # only the new-character range therefore falsely leaves
-        # sections behind a gold>=threshold gate graph-only (e.g.
-        # B08 sect20 via sect244 gold>=20, its in-graph gains being
+        # sections behind a nobles>=threshold gate graph-only (e.g.
+        # B08 sect20 via sect244 nobles>=20, its in-graph gains being
         # graph-disjoint from sect244).  Simple detection:
         # "veteran_character" present in rules.ink AND a veteran
-        # gold stepper/pouch pattern (add_gold(<int>) stepper calls,
-        # a vet_gold segment, or *_vet_carried / *_vet_pouch vars).
+        # nobles stepper/pouch pattern (add_nobles(<int>) stepper calls,
+        # a vet_nobles segment, or *_vet_carried / *_vet_pouch vars).
         # When detected, union attainable representatives covering
-        # every gold threshold in the book -- section thresholds
-        # (self.gold_thresholds) plus rules.ink gold comparisons --
-        # seeding {t-1, t, t+1} clipped to [0, gold_cap] for each
-        # threshold t, plus {0, gold_cap}.  Extra attainable seeds
+        # every nobles threshold in the book -- section thresholds
+        # (self.nobles_thresholds) plus rules.ink nobles comparisons --
+        # seeding {t-1, t, t+1} clipped to [0, nobles_cap] for each
+        # threshold t, plus {0, nobles_cap}.  Extra attainable seeds
         # only widen may-reachability (sound over-approximation);
-        # books without a veteran gold path keep the base list.
-        has_veteran_gold = (
+        # books without a veteran nobles path keep the base list.
+        has_veteran_nobles = (
             "veteran_character" in txt
             and re.search(
-                r"add_gold\(\s*-?\d+\s*\)|vet_gold|_vet_carried\b|_vet_pouch\b",
+                r"add_nobles\(\s*-?\d+\s*\)|vet_nobles|_vet_carried\b|_vet_pouch\b",
                 txt))
-        if not has_veteran_gold:
+        if not has_veteran_nobles:
             return base
-        cap = self.gold_cap
-        thresholds = set(getattr(self, "gold_thresholds", ()) or ())
+        cap = self.nobles_cap
+        thresholds = set(getattr(self, "nobles_thresholds", ()) or ())
         for v, n in re.findall(
                 r"\b([A-Za-z_]\w*)\s*(?:==|!=|>=|<=|>|<)\s*(-?\d+)", txt):
-            if v in self.gold_vars or "gold" in v or "lune" in v:
+            if v in self.nobles_vars or "nobles" in v or "lune" in v:
                 thresholds.add(int(n))
         for n, v in re.findall(
                 r"(-?\d+)\s*(?:==|!=|>=|<=|>|<)\s*([A-Za-z_]\w*)", txt):
-            if v in self.gold_vars or "gold" in v or "lune" in v:
+            if v in self.nobles_vars or "nobles" in v or "lune" in v:
                 thresholds.add(int(n))
         reps = {0, cap}
         for t in thresholds:
@@ -1204,7 +1242,7 @@ class Model:
         before it along the resolution path.  Nested-segment conditions
         are concatenated onto the outer path and would otherwise be
         evaluated on the entry state with stale values (e.g. a
-        post-wager gold<=0 gate behind a gold>=stake choice).  Relaxed
+        post-wager nobles<=0 gate behind a nobles>=stake choice).  Relaxed
         conditions are traversable and censused (widened)."""
         if not effects:
             return False
@@ -1218,15 +1256,15 @@ class Model:
                 written.add(v)
                 if v in ("pack", "special", "weapons"):
                     written.update(re.findall(r"[A-Za-z_]\w*", am.group(3)))
-                if self._is_gold_var(v):
-                    written.update(self.gold_vars)
+                if self._is_nobles_var(v):
+                    written.update(self.nobles_vars)
                 continue
             cm = CALL_RE.match(s)
             if cm:
                 fn = cm.group(1)
                 written.add(fn)
-                if "gold" in fn or "lune" in fn:
-                    written.update(self.gold_vars)
+                if "nobles" in fn or "lune" in fn:
+                    written.update(self.nobles_vars)
                 written.update(re.findall(r"[A-Za-z_]\w*", cm.group(2)))
         if cond_vars & written:
             self.widened.add("condrelax:%s" % sid)
@@ -1641,7 +1679,7 @@ class Model:
         return None
 
     def eval_ast(self, ast, state, preset, depth=0):
-        gold, items, flags, counters = state
+        nobles, items, flags, counters = state
         kind = ast[0]
         if kind == "num":
             return True, ast[1]
@@ -1649,10 +1687,10 @@ class Model:
             return True, ast[1]
         if kind == "var":
             name = ast[1]
-            if name in self.gold_vars:
-                if self.gold_bucketed and isinstance(gold, tuple):
-                    return True, ("iv", gold[0], gold[1])
-                return True, gold
+            if name in self.nobles_vars:
+                if self.nobles_bucketed and isinstance(nobles, tuple):
+                    return True, ("iv", nobles[0], nobles[1])
+                return True, nobles
             if name in self.flag_idx:
                 return True, 1 if (flags >> self.flag_idx[name]) & 1 else 0
             if name in self.counter_idx:
@@ -1687,10 +1725,10 @@ class Model:
             return False, None
         if kind == "listhas":
             _k, lst, tok = ast
-            if lst == "disciplines":
+            if lst in ("disciplines", "magicks"):
                 return True, tok in preset
             if lst == "magnakai" or lst.endswith("_disciplines"):
-                if tok in _common.DISCS:
+                if tok in _common.MAGICKS:
                     return True, tok in preset
                 self.unknown_cond.add("disc:%s:%s" % (lst, tok))
                 return False, None
@@ -1836,7 +1874,7 @@ class Model:
         _k, name, args = ast
         if name == "LIST_COUNT" and len(args) == 1 and args[0][0] == "var":
             lst = args[0][1]
-            if lst in ("disciplines", "magnakai"):
+            if lst in ("disciplines", "magnakai", "magicks"):
                 return True, len(preset)
             self.unknown_cond.add("LIST_COUNT:%s" % lst)
             return False, None
@@ -1845,7 +1883,7 @@ class Model:
             return False, None
         if name in ("has_magic",) or name.endswith("_has_magic"):
             tok = self._arg_token(args[0]) if args else None
-            if tok and tok in _common.DISCS:
+            if tok and tok in _common.MAGICKS:
                 return True, tok in preset
             self.unknown_cond.add("disc:%s:%s" % (name, tok))
             return False, None
@@ -1984,36 +2022,36 @@ class Model:
         return bool(val)
 
     # ---------- effects ----------
-    def _clamp_gold(self, gold):
-        return max(0, min(self.gold_cap, gold))
+    def _clamp_nobles(self, nobles):
+        return max(0, min(self.nobles_cap, nobles))
 
-    def _gold_widen(self, states):
+    def _nobles_widen(self, states):
         out = set()
-        if self.gold_bucketed:
-            rep_cells = {self._gold_bucket_of(r) for r in self.gold_reps}
-            for (gold, items, flags, counters) in states:
-                cur = gold if isinstance(gold, tuple) \
-                    else self._gold_bucket_of(gold)
+        if self.nobles_bucketed:
+            rep_cells = {self._nobles_bucket_of(r) for r in self.nobles_reps}
+            for (nobles, items, flags, counters) in states:
+                cur = nobles if isinstance(nobles, tuple) \
+                    else self._nobles_bucket_of(nobles)
                 for c in rep_cells | {cur}:
                     out.add((c, items, flags, counters))
             return out
-        reps = set(self.gold_reps)
-        for (gold, items, flags, counters) in states:
-            for r in reps | {gold}:
+        reps = set(self.nobles_reps)
+        for (nobles, items, flags, counters) in states:
+            for r in reps | {nobles}:
                 out.add((r, items, flags, counters))
         return out
 
     def _counter_widen(self, states, cidx):
         out = set()
         cells = self.counter_buckets[cidx]
-        for (gold, items, flags, counters) in states:
+        for (nobles, items, flags, counters) in states:
             cur = counters[cidx]
             if not isinstance(cur, tuple):
                 cur = self._bucket_of(cidx, cur)
             for r in {cells[0], cells[-1], cur}:
                 lst = list(counters)
                 lst[cidx] = r
-                out.add((gold, items, flags, tuple(lst)))
+                out.add((nobles, items, flags, tuple(lst)))
         return out
 
     def _cap_states(self, states):
@@ -2099,10 +2137,10 @@ class Model:
                                     states, sid, depth)
         return set(states)
 
-    def _is_gold_var(self, var):
-        return (var in self.gold_vars or var in ("gold", "lune")
-                or bool(re.fullmatch(r"b\d+_(?:lune|gold)", var))
-                or var.endswith(("_lune", "_gold", "_gc")))
+    def _is_nobles_var(self, var):
+        return (var in self.nobles_vars or var in ("nobles", "lune")
+                or bool(re.fullmatch(r"b\d+_(?:lune|nobles)", var))
+                or var.endswith(("_lune", "_nobles", "_gc")))
 
     def _self_delta_re(self, var):
         cache = getattr(self, "_delta_re_cache", None)
@@ -2114,14 +2152,16 @@ class Model:
         return pat
 
     def _apply_assign(self, var, op, rhs, states, sid):
-        if var.startswith("gs_") or "rnt" in var or re.fullmatch(r"roll\d*", var):
+        if var not in self.counter_idx and (
+                var.startswith("gs_") or "rnt" in var
+                or re.fullmatch(r"roll\d*", var)):
             return set(states)          # END/CS/RNG excluded phase 1
         if "roll_rnt()" in rhs:
             return set(states)          # fresh roll into untracked var
-        if var in ("pack", "special", "weapons"):
+        if var in ITEM_LIST_VARS:
             return self._apply_list_assign(var, op, rhs, states)
-        if self._is_gold_var(var):
-            return self._apply_gold_assign(var, op, rhs, states, sid)
+        if self._is_nobles_var(var):
+            return self._apply_nobles_assign(var, op, rhs, states, sid)
         if var in self.counter_idx:
             cidx = self.counter_idx[var]
 
@@ -2191,12 +2231,12 @@ class Model:
         self.unknown_eff.add("assign:%s" % var)
         return set(states)
 
-    def _apply_gold_bucketed(self, var, op, rhs, states):
+    def _apply_nobles_bucketed(self, var, op, rhs, states):
         def shifted(delta):
             out = set()
             for (g, it, fl, ct) in states:
-                cell = g if isinstance(g, tuple) else self._gold_bucket_of(g)
-                for nc in self._gold_shift_cells(cell, delta):
+                cell = g if isinstance(g, tuple) else self._nobles_bucket_of(g)
+                for nc in self._nobles_shift_cells(cell, delta):
                     out.add((nc, it, fl, ct))
             return out
 
@@ -2204,38 +2244,38 @@ class Model:
             delta = parse_int_token(rhs)
             if delta is not None:
                 return shifted(delta if op == "+=" else -delta)
-            self.unknown_eff.add("goldassign:%s" % var)
-            self.widened.add("goldassign:%s" % var)
-            return self._gold_widen(states)
+            self.unknown_eff.add("noblesassign:%s" % var)
+            self.widened.add("noblesassign:%s" % var)
+            return self._nobles_widen(states)
         dm = self._self_delta_re(var).match(rhs)
         if dm:
             delta = parse_int_token(dm.group(2))
             if delta is not None:
                 return shifted(delta if dm.group(1) == "+" else -delta)
-            self.unknown_eff.add("goldassign:%s" % var)
-            self.widened.add("goldassign:%s" % var)
-            return self._gold_widen(states)
+            self.unknown_eff.add("noblesassign:%s" % var)
+            self.widened.add("noblesassign:%s" % var)
+            return self._nobles_widen(states)
         iv = parse_int_token(rhs)
         if iv is not None:
-            cell = self._gold_bucket_of(iv)
+            cell = self._nobles_bucket_of(iv)
             return {(cell, it, fl, ct) for (g, it, fl, ct) in states}
-        self.unknown_eff.add("goldassign:%s" % var)
-        self.widened.add("goldassign:%s" % var)
-        return self._gold_widen(states)
+        self.unknown_eff.add("noblesassign:%s" % var)
+        self.widened.add("noblesassign:%s" % var)
+        return self._nobles_widen(states)
 
-    def _apply_gold_assign(self, var, op, rhs, states, sid):
-        cap = self.gold_cap
-        if self.gold_bucketed:
-            return self._apply_gold_bucketed(var, op, rhs, states)
+    def _apply_nobles_assign(self, var, op, rhs, states, sid):
+        cap = self.nobles_cap
+        if self.nobles_bucketed:
+            return self._apply_nobles_bucketed(var, op, rhs, states)
         if op in ("+=", "-="):
             delta = parse_int_token(rhs)
             if delta is not None:
                 d = delta if op == "+=" else -delta
                 return {(0 if g + d < 0 else cap if g + d > cap else g + d, it, fl, ct)
                         for (g, it, fl, ct) in states}
-            self.unknown_eff.add("goldassign:%s" % var)
-            self.widened.add("goldassign:%s" % var)
-            return self._gold_widen(states)
+            self.unknown_eff.add("noblesassign:%s" % var)
+            self.widened.add("noblesassign:%s" % var)
+            return self._nobles_widen(states)
         dm = self._self_delta_re(var).match(rhs)
         if dm:
             delta = parse_int_token(dm.group(2))
@@ -2243,16 +2283,16 @@ class Model:
                 d = delta if dm.group(1) == "+" else -delta
                 return {(0 if g + d < 0 else cap if g + d > cap else g + d, it, fl, ct)
                         for (g, it, fl, ct) in states}
-            self.unknown_eff.add("goldassign:%s" % var)
-            self.widened.add("goldassign:%s" % var)
-            return self._gold_widen(states)
+            self.unknown_eff.add("noblesassign:%s" % var)
+            self.widened.add("noblesassign:%s" % var)
+            return self._nobles_widen(states)
         iv = parse_int_token(rhs)
         if iv is not None:
             return {(0 if iv < 0 else cap if iv > cap else iv, it, fl, ct)
                     for (g, it, fl, ct) in states}
-        self.unknown_eff.add("goldassign:%s" % var)
-        self.widened.add("goldassign:%s" % var)
-        return self._gold_widen(states)
+        self.unknown_eff.add("noblesassign:%s" % var)
+        self.widened.add("noblesassign:%s" % var)
+        return self._nobles_widen(states)
 
     def _apply_list_assign(self, var, op, rhs, states):
         cat = var
@@ -2279,24 +2319,24 @@ class Model:
     def _apply_call(self, fname, args, states, sid, depth):
         arg0 = args[0] if args else ""
         iv = parse_int_token(arg0) if args else None
-        # Gold-like literal calls.
-        if _is_gold_call(fname):
-            if self.gold_bucketed:
+        # Nobles-like literal calls.
+        if _is_nobles_call(fname):
+            if self.nobles_bucketed:
                 if iv is not None and len(args) == 1:
                     d = -abs(iv) if ("pay" in fname or "spend" in fname
                                      or "cost" in fname) else iv
                     out = set()
                     for (g, it, fl, ct) in states:
                         cell = g if isinstance(g, tuple) \
-                            else self._gold_bucket_of(g)
-                        for nc in self._gold_shift_cells(cell, d):
+                            else self._nobles_bucket_of(g)
+                        for nc in self._nobles_shift_cells(cell, d):
                             out.add((nc, it, fl, ct))
                     return out
-                self.unknown_eff.add("goldcall:%s" % fname)
-                self.widened.add("goldcall:%s" % fname)
-                return self._gold_widen(states)
+                self.unknown_eff.add("noblescall:%s" % fname)
+                self.widened.add("noblescall:%s" % fname)
+                return self._nobles_widen(states)
             if iv is not None and len(args) == 1:
-                cap = self.gold_cap
+                cap = self.nobles_cap
                 out = set()
                 for (g, it, fl, ct) in states:
                     if "pay" in fname or "spend" in fname or "cost" in fname:
@@ -2305,11 +2345,27 @@ class Model:
                         ng = g + iv
                     out.add(((0 if ng < 0 else cap if ng > cap else ng), it, fl, ct))
                 return out
-            self.unknown_eff.add("goldcall:%s" % fname)
-            self.widened.add("goldcall:%s" % fname)
-            return self._gold_widen(states)
+            self.unknown_eff.add("noblescall:%s" % fname)
+            self.widened.add("noblescall:%s" % fname)
+            return self._nobles_widen(states)
+        if fname == "spend_willpower" and iv is not None and len(args) == 1:
+            # Grey Star: deduct WILLPOWER (may go negative; modelled
+            # counter shifts down, floored cells still satisfy <=0).
+            widx = self.counter_idx.get("gs_willpower")
+            if widx is None:
+                return set(states)
+            out = set()
+            for (g, it, fl, ct) in states:
+                cell = ct[widx]
+                if not isinstance(cell, tuple):
+                    cell = self._bucket_of(widx, cell)
+                for nc in self._shift_cells(widx, cell, -abs(iv)):
+                    lst = list(ct)
+                    lst[widx] = nc
+                    out.add((g, it, fl, tuple(lst)))
+            return out
         if fname == "require_meal" or fname.endswith("_require_meal"):
-            out = set(states)   # hunt-noop / meal-1 / starve branches
+            out = set(states)   # meal-1 / starve branches (starve keeps counters; END excluded)
             meals_idx = self.counter_idx.get("meals")
             laum_idx = self.counter_idx.get("meal")
             starved = False
@@ -2336,6 +2392,21 @@ class Model:
                             out.add((g, it, fl, tuple(lst)))
             if starved or meals_idx is None:
                 self.starve_sites.add(sid)
+            # Grey Star starve branch costs 3 ENDURANCE: branch the
+            # modelled gs_end counter down where it is tracked.
+            eidx = self.counter_idx.get("gs_end")
+            if starved and eidx is not None:
+                shifted = set()
+                for (g, it, fl, ct) in out:
+                    cell = ct[eidx]
+                    if not isinstance(cell, tuple):
+                        cell = self._bucket_of(eidx, cell)
+                    for nc in self._shift_cells(eidx, cell, -3):
+                        lst = list(ct)
+                        lst[eidx] = nc
+                        shifted.add((g, it, fl, tuple(lst)))
+                out = out | shifted
+                self.widened.add("require_meal:end")
             return self._cap_states(out)
         if "use_arrow" in fname:
             cidx = None
@@ -2453,8 +2524,8 @@ class Model:
         self.unknown_eff.add("call:%s" % fname)
         out = set(states)
         lname = fname.lower()
-        if any(k in lname for k in ("gold", "lune", "coin", "crowns")):
-            out |= self._gold_widen(states)
+        if any(k in lname for k in ("nobles", "lune", "coin", "crowns")):
+            out |= self._nobles_widen(states)
             self.widened.add("call:%s" % fname)
         elif any(k in lname for k in ("remove", "lose", "take", "give", "drop")):
             for (g, it, fl, ct) in states:
@@ -2464,12 +2535,12 @@ class Model:
             self.widened.add("call:%s" % fname)
         elif any(k in lname for k in ("pack", "special", "item", "meal",
                                        "meal", "gain", "buy", "sell")):
-            out |= self._gold_widen(states)
+            out |= self._nobles_widen(states)
             self.widened.add("call:%s" % fname)
         return self._cap_states(out)
 
     # ---------- dominance (sound Pareto pruning) ----------
-    # A state with higher gold (or a higher counter) dominates a lower one
+    # A state with higher nobles (or a higher counter) dominates a lower one
     # at the same (knot, items, flags, other counters) iff every evaluated
     # condition is monotone non-decreasing in that dimension and every
     # effect is monotone in it (literal +/-/set/widen-reps are; see
@@ -2655,44 +2726,44 @@ class Model:
         return ast
 
     def _compute_dominance(self):
-        """(gold_dominated, [dominated counter names]) over template conds."""
+        """(nobles_dominated, [dominated counter names]) over template conds."""
         asts = []
         for tmpls in self.templates.values():
             for (_t, conds, _e, _a) in tmpls:
                 for ctext in conds:
                     ast = parse_cond_ast(ctext, self.cond_cache)
                     if ast is None:
-                        self.gold_dominated = False
+                        self.nobles_dominated = False
                         self.dom_counters = []
                         return
                     asts.append(self._expand_ast(ast))
-        goldset = set(self.gold_vars)
-        self.gold_dominated = all(
-            self._classify(a, goldset) in ("inc", "const") for a in asts)
+        nobleset = set(self.nobles_vars)
+        self.nobles_dominated = all(
+            self._classify(a, nobleset) in ("inc", "const") for a in asts)
         self.dom_counters = [
             name for name in self.counters
             if all(self._classify(a, {name}) in ("inc", "const") for a in asts)
             and all(lo == hi for lo, hi in
                     self.counter_buckets[self.counter_idx[name]])]
-        # Non-dominated gold: bucket by comparison thresholds (same
-        # predicate abstraction as counters).  Dominated gold stays
+        # Non-dominated nobles: bucket by comparison thresholds (same
+        # predicate abstraction as counters).  Dominated nobles stays
         # exact under the Pareto frontier.
-        if self.gold_dominated:
-            self.gold_bucketed = False
-            self.gold_buckets = None
+        if self.nobles_dominated:
+            self.nobles_bucketed = False
+            self.nobles_buckets = None
             return
         thresholds = set()
 
         def visit(node):
             if not isinstance(node, tuple) or not node:
                 return
-            if node[0] == "var" and node[1] in goldset:
+            if node[0] == "var" and node[1] in nobleset:
                 thresholds.add(0)
                 return
             if node[0] == "cmp":
                 _k, _op, last, rast = node
                 for side, other in ((last, rast), (rast, last)):
-                    if other[0] == "num" and self._ast_contains(side, goldset):
+                    if other[0] == "num" and self._ast_contains(side, nobleset):
                         thresholds.add(other[1])
             for x in node:
                 if isinstance(x, tuple):
@@ -2700,7 +2771,7 @@ class Model:
 
         for a in asts:
             visit(a)
-        cap = self.gold_cap
+        cap = self.nobles_cap
         pts = {0, cap + 1}
         for t in thresholds:
             pts.add(max(0, min(cap + 1, t)))
@@ -2711,30 +2782,30 @@ class Model:
             lo, hi = ordered[i], ordered[i + 1] - 1
             if lo <= hi and hi >= 0 and lo <= cap:
                 cells.append((max(0, lo), min(cap, hi)))
-        self.gold_buckets = cells
-        self.gold_bucketed = True
+        self.nobles_buckets = cells
+        self.nobles_bucketed = True
 
-    def _gold_bucket_of(self, val):
-        v = max(0, min(self.gold_cap, val))
-        for cell in self.gold_buckets:
+    def _nobles_bucket_of(self, val):
+        v = max(0, min(self.nobles_cap, val))
+        for cell in self.nobles_buckets:
             if cell[0] <= v <= cell[1]:
                 return cell
-        return self.gold_buckets[-1]
+        return self.nobles_buckets[-1]
 
-    def _gold_shift_cells(self, cell, delta):
-        cache = getattr(self, "_gold_shift_cache", None)
+    def _nobles_shift_cells(self, cell, delta):
+        cache = getattr(self, "_nobles_shift_cache", None)
         if cache is None:
-            cache = self._gold_shift_cache = {}
+            cache = self._nobles_shift_cache = {}
         key = (cell, delta)
         hit = cache.get(key)
         if hit is not None:
             return hit
-        cap = self.gold_cap
+        cap = self.nobles_cap
         lo = max(0, min(cap, cell[0] + delta))
         hi = max(0, min(cap, cell[1] + delta))
         if lo > hi:
             lo, hi = hi, lo
-        hit = [c for c in self.gold_buckets if c[1] >= lo and c[0] <= hi]
+        hit = [c for c in self.nobles_buckets if c[1] >= lo and c[0] <= hi]
         cache[key] = hit
         return hit
 
@@ -2766,7 +2837,7 @@ class Model:
         expanded template conditions."""
         def is_disc_atom(node):
             if node[0] == "listhas" and len(node) >= 3 and (
-                    node[1] in ("disciplines", "magnakai")
+                    node[1] in ("disciplines", "magnakai", "magicks")
                     or node[1].endswith("_disciplines")):
                 return "atom"
             if node[0] == "call" and len(node) >= 3:
@@ -2775,7 +2846,7 @@ class Model:
                 if node[1] == "LIST_COUNT":
                     for a in node[2]:
                         if isinstance(a, tuple) and a and a[0] == "var" \
-                                and a[1] in ("disciplines", "magnakai"):
+                                and a[1] in ("disciplines", "magnakai", "magicks"):
                             return "count"
             return None
 
@@ -2841,14 +2912,15 @@ class Model:
         return False
 
     def run_bfs(self, presets, max_expansions):
-        """Sequential preset runs (all-full first: execution order only,
-        the config set is qa_fuzz's exact 17).  When no condition is
+        """Sequential preset runs (all-full first if present: execution
+        order only; Grey Star presets are the 21 choose-5-of-7 combos,
+        which include no all-full, so all of them run).  When no condition is
         anti-monotone in preset inclusion (_preset_antitone), every
         preset's reachable states are a subset of all-full's, so the
         remaining runs cannot add sects or exits; they are skipped and
         shortcut=1 is reported.  Otherwise all presets run."""
         self._compute_dominance()
-        gold_dom = self.gold_dominated
+        nobles_dom = self.nobles_dominated
         dom_cidx = [self.counter_idx[n] for n in self.dom_counters]
         dom_cidx_set = set(dom_cidx)
 
@@ -2856,11 +2928,11 @@ class Model:
             counters_key = tuple(
                 0 if i in dom_cidx_set else v for i, v in enumerate(state[3]))
             return (sid, state[1], state[2], counters_key,
-                    0 if gold_dom else state[0])
+                    0 if nobles_dom else state[0])
 
         def dom_vec(state):
             vec = []
-            if gold_dom:
+            if nobles_dom:
                 vec.append(state[0])
             for i in dom_cidx:
                 vec.append(state[3][i])
@@ -2906,7 +2978,7 @@ class Model:
             if capped:
                 break
             # (knot,masks,non-dominated dims) -> nondominated vectors.
-            # With no dominated dims this is exact-key dedup (gold set
+            # With no dominated dims this is exact-key dedup (nobles set
             # per partial key); with dominated dims it is the Pareto
             # merge: a vector >= an existing one on every dominated
             # dimension is pruned.
@@ -2935,9 +3007,9 @@ class Model:
 
             if 1 not in self.knots:
                 continue
-            raw_inits = [((self._gold_bucket_of(g0) if self.gold_bucketed
+            raw_inits = [((self._nobles_bucket_of(g0) if self.nobles_bucketed
                            else g0), im, fm, ct)
-                         for g0 in self.init_golds
+                         for g0 in self.init_nobles
                          for (im, fm, ct) in self.init_state_variants]
             for st in self.apply_seq(self.parsed[1]["entry_effects"],
                                      set(raw_inits), 1):
@@ -2995,15 +3067,13 @@ class Model:
         }
 
 def book_configs():
-    """qa_fuzz.py:560-567 exact 17 configs, replicated (see docstring)."""
-    discs = list(_common.DISCS)
-    configs = [("all-empty", set()), ("all-full", set(discs))]
-    for d in discs:
-        configs.append(("single-" + d, {d}))
-    rng_master = random.Random(12345)
-    for i in range(5):
-        configs.append(("random5-%d" % i, set(rng_master.sample(discs, 5))))
-    return configs
+    """Grey Star creation presets: every choose-5-of-7 Lesser Magick
+    combination (C(7,5) = 21). Printed creation allows exactly 5 of
+    the 7 Lesser Magicks, so illegal sizes (0/1/7) and random
+    samples are not presets. Stat start ranges are seeded as
+    initial-state variants from qa_config creation_stat_corners."""
+    combos = list(itertools.combinations(_common.MAGICKS, 5))
+    return [("combo-%02d" % (i + 1), set(c)) for i, c in enumerate(combos)]
 
 
 def _book_label(book_dir, cfg):
@@ -3068,16 +3138,16 @@ def main():
     model = Model(book_dir, cfg)
     presets = book_configs()
     model._compute_dominance()
-    print("INFO rel_items=%d rel_flags=%d counters=%d gold_cap=%d "
-          "init_golds=%s templates=%d gold_dominated=%d dom_counters=%s "
-          "gold_bucketed=%d gold_cells=%d"
+    print("INFO rel_items=%d rel_flags=%d counters=%d nobles_cap=%d "
+          "init_nobles=%s templates=%d nobles_dominated=%d dom_counters=%s "
+          "nobles_bucketed=%d nobles_cells=%d"
           % (len(model.rel_items), len(model.flags), len(model.counters),
-             model.gold_cap, model.init_golds,
+             model.nobles_cap, model.init_nobles,
              sum(len(v) for v in model.templates.values()),
-             1 if model.gold_dominated else 0,
+             1 if model.nobles_dominated else 0,
              ",".join(model.dom_counters),
-             1 if model.gold_bucketed else 0,
-             len(model.gold_buckets) if model.gold_buckets else 0))
+             1 if model.nobles_bucketed else 0,
+             len(model.nobles_buckets) if model.nobles_buckets else 0))
     print("INFO counters_list=%s" % ",".join(model.counters))
     print("INFO creation_unknown_items=%d ambiguous_flags=%d"
           % (len(model.unknown_creation_items), len(model.ambiguous_flags)))

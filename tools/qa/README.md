@@ -8,7 +8,7 @@ One suite for all books. Per-book differences live in `bookNN/qa_config.py`
 - `Grey Star/tools/qa/` — shared scripts (this dir)
   - `qa_full.py` — main structural gate (knots/diverts/orphans/gates/checks)
   - `qa_fuzz.py` — random-walk reachability + static RNT unit + directed tests
-  - `qa_montecarlo.py` — combat Monte Carlo (books 02-21; SKIP for 01)
+  - `qa_montecarlo.py` — combat Monte Carlo (GS Staff/WILLPOWER branch for Grey Star books, wired book 01 Phase 5b; legacy LW model for non-GS books)
   - `qa_p8.py` — P8 regression, book-1-only behaviour (SKIP for 02-21)
   - `qa_ink_harness.py` — executable Ink pilot: drives the real compiled
     runtime via `inkcpp_cl -p` play mode on a scratch copy (first/last/
@@ -19,26 +19,26 @@ One suite for all books. Per-book differences live in `bookNN/qa_config.py`
     (add `--rnt 0..9` to force every `roll_rnt()` via a variant compile;
     snapshot at prompt 25 by default, `--snapshot-at 0` disables).
     `--ledger` injects a tracker line at every sect head and checks
-    END/gold/pack invariants per entry (alive END in 1..max, never entered
-    dead, gold/pack within caps, counters >= 0, weapons <= 2, no duplicate
+    END/nobles/pack invariants per entry (alive END in 1..max, never entered
+    dead, nobles/pack within caps, counters >= 0, weapons <= 2, no duplicate
     pack items; discipline count is INFO — GM books model it by rank).
     `--boundary CASE` (repeatable, auto-enables `--ledger`, advance
     policy) injects boundary VAR probes at the sect1 head before the
-    tracker (END heal/clamp/zero/over, gold cap/floor/over, weapons
+    tracker (END heal/clamp/zero/over, nobles cap/floor/over, weapons
     add/refuse/over, pack fill/over on simple-`pack_used` books only);
     oracle is obs0, negative controls report EXPECTED. Pilot: B01
-    13/13 PASS/EXPECTED, B29 PASS+SKIP, B23 gold cap200 PASS.
+    13/13 PASS/EXPECTED, B29 PASS+SKIP, B23 nobles cap200 PASS.
     `--policy advance` rotates least-recently-picked menu labels (labels
     stay in memory, never printed) and completes paged wizards that
     first/last/random loop in (needed for B29). Known finding: B29
     advance play crashes inkcpp_cl at sect291's wager choices (a `->->`
     return with no tunnel frame; same pattern censused in 25 B29 sects) —
     reproduces without the ledger; fix belongs in B29's enrich pipeline.
-  - `qa_exploit_cycles.py` — read-only INFO census for same-visit FREE
+  - `qa_exploit_cycles.py` — read-only INFO census (strict for book 01 via cfg `exploit_cycles_strict`, Phase 5b) for same-visit FREE
     re-roll loops: intra-knot segment-graph SCCs over `sections_*.ink`
     that re-execute a `roll_rnt()` assignment with no consumption token
-    (gold/END/meal/item/combat/set-once flag) and no exit-only roll.
-    Manual/opt-in only, NOT in any `book.json` qa list yet. Counts/
+    (nobles/END/meal/item/combat/set-once flag) and no exit-only roll.
+    Wired in book01 `book.json` qa (Phase 5b). Counts/
     section/stitch/var names only, never prose. Run:
     `py -3 tools/qa/qa_exploit_cycles.py --book 01` (add `--strict`
     to exit 1 on flagged-unallowlisted or stale/uncited allows).
@@ -53,9 +53,9 @@ One suite for all books. Per-book differences live in `bookNN/qa_config.py`
     `py -3 tools/qa/qa_combat_diff.py --book 01` (add `--strict` to
     exit 1 on crt/core/clear diffs; all 29 books clean at landing).
   - `qa_state_bfs.py` — path-sensitive BFS INFO complement to
-    qa_full's stateless gate: state (knot, gold, relevant items/
+    qa_full's stateless gate: state (knot, nobles, relevant items/
     flags, counters) over the 17 qa_fuzz discipline presets, veteran
-    gold threshold reps seeded, unknown atoms traversable+censused
+    nobles threshold reps seeded, unknown atoms traversable+censused
     (may-reachability). Per-book `state_bfs_allow` in qa_config.py
     (B10 sect219 = ruled closed leg) + `--strict`. Manual/opt-in
     only, NOT in any `book.json` qa list yet. Run:
@@ -147,10 +147,10 @@ walk RNT outcomes, gated-only, combat-branch coverage, terminal split
 census/stats (see below).
 
 `qa_fuzz` main walk is stateful (info-only; gates unchanged): creation
-CS/END/gold rolled from rules.ink offsets, per-sect literal END/gold/meal
+CS/END/nobles rolled from rules.ink offsets, per-sect literal END/nobles/meal
 effects, CRT combat sims parsed from `engine/crt.ink` with
 `combat_result` routing at p=0.65 (else legacy movement). END<=0 ends a
-walk (`dead_end`); gold gates spend. The gated-reachability loop stays
+walk (`dead_end`); nobles gates spend. The gated-reachability loop stays
 legacy. Approximations counted in the STATEFUL census line (variable END
 forms, variable combat stats, no progression/weapon bonuses beyond
 combat spell/Weapon Skill +2, no consumable healing) make GM-book walks

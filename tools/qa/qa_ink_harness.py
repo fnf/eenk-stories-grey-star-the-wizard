@@ -13,7 +13,7 @@ returns the constant digit D (creation rolls included; smoke/sweep use).
 `--ledger` recompiles a scratch variant with a LEDGER tracker line
 injected at the head of every sect knot; observations parsed from the
 transcript are checked against invariants (END in 1..max while alive,
-never entered dead, gold/pack within caps, counters non-negative,
+never entered dead, nobles/pack within caps, counters non-negative,
 weapons <= 2, no duplicate pack items). Ledger + `--rnt` may combine.
 
 `--boundary CASE` (repeatable) auto-enables `--ledger` and, per case,
@@ -24,8 +24,8 @@ whole-run crash-freedom. Negative cases report EXPECTED when obs0 shows
 exactly the single expected violation. `--boundary` defaults the play
 policy to `advance`; snapshot/restore is not run in boundary mode.
 Pack cases need pack_used() == LIST_COUNT(pack)+meals (B01/B02); other
-books SKIP. Gold gain fn is detected from the book's rules.ink
-(bNN_gain_* if present, else toolkit add_gold); no qa_config keys.
+books SKIP. Nobles gain fn is detected from the book's rules.ink
+(bNN_gain_* if present, else toolkit add_nobles); no qa_config keys.
 
 Output is counts/hashes/exit codes only — NEVER story text.
 Exit 0 pass, 1 harness fail, 2 usage/env error. Stdlib only.
@@ -55,27 +55,34 @@ PROMPT = b"?>"
 CHOICE_LINE_RE = re.compile(r"^\s*(\d+):\s")
 RNT_LINE = "~ return RANDOM(0, 9)"
 SECT_HEADER_RE = re.compile(r"^===+\s*sect\d+\s*===+\s*$")
-TRACKER_LINE = ('{" "}LEDGER;E{gs_end};EM{gs_end_max};CS{gs_cs};G{gold}'
-                ';M{meals};PU{pack_used()};PC{pack_cap};HP{healing_potion}'
-                ';LS{meal};DE{gs_dead};PN{LIST_COUNT(pack)}'
-                ';WN{LIST_COUNT(weapons)};SN{LIST_COUNT(special)}'
-                ';DN{LIST_COUNT(disciplines)};P:{pack};W:{weapons}'
-                ';S:{special};DI:{disciplines};ENDLEDGER')
+# Grey Star tracker: GS state only (gs_end/gs_end_max/gs_cs/
+# gs_willpower/nobles/meals/magicks + book01 item LISTs). Field
+# layout/order is unchanged except the added WP field after CS, so
+# check_ledger semantics carry over: PU=backpack_count(), PC=8
+# (printed backpack maximum), HP=laumspur_doses, LS=meals (dup of
+# M; no GS meal-potion var), WN=has_dagger (0/1), DN/DI=magicks.
+TRACKER_LINE = ('{" "}LEDGER;E{gs_end};EM{gs_end_max};CS{gs_cs}'
+                ';WP{gs_willpower};G{nobles}'
+                ';M{meals};PU{backpack_count()};PC{8};HP{laumspur_doses}'
+                ';LS{meals};DE{gs_dead};PN{LIST_COUNT(backpack_items)}'
+                ';WN{has_dagger};SN{LIST_COUNT(special_items)}'
+                ';DN{LIST_COUNT(magicks)};P:{backpack_items};W:{magicks}'
+                ';S:{special_items};DI:{magicks};ENDLEDGER')
 LEDGER_RE = re.compile(
-    r"LEDGER;E(-?\d+);EM(-?\d+);CS(-?\d+);G(-?\d+);M(-?\d+)"
+    r"LEDGER;E(-?\d+);EM(-?\d+);CS(-?\d+);WP(-?\d+);G(-?\d+);M(-?\d+)"
     r";PU(-?\d+);PC(-?\d+);HP(-?\d+);LS(-?\d+);DE(\d+)"
     r";PN(\d+);WN(\d+);SN(\d+);DN(\d+)"
     r";P:([^;]*);W:([^;]*);S:([^;]*);DI:([^;]*);ENDLEDGER")
 
 SECT1_HEADER_RE = re.compile(r"^===+\s*sect1\s*===+\s*$")
 BOUNDARY_CASES = ("end_low_heal", "end_full_noop", "end_clamp",
-                  "end_zero", "end_over", "gold_gain_cap", "gold_floor",
-                  "gold_over", "weapons_add", "weapons_refuse",
+                  "end_zero", "end_over", "nobles_gain_cap", "nobles_floor",
+                  "nobles_over", "weapons_add", "weapons_refuse",
                   "weapons_over", "pack_fill", "pack_over")
 BOUNDARY_NEG_VIOL = {
     "end_zero": "dead_at_sect_entry",
     "end_over": "end_over_max",
-    "gold_over": "gold_out_of_range",
+    "nobles_over": "nobles_out_of_range",
     "weapons_over": "weapons_over_2",
     "pack_over": "pack_over_cap",
 }
@@ -339,8 +346,9 @@ def build_variant(book, inklecate, td, rnt_digit=None, ledger=False,
     p = subprocess.run([inklecate, "-o", str(out_json), str(main_ink)],
                        cwd=str(full_dst), capture_output=True, timeout=300)
     if p.returncode != 0 or not out_json.exists():
-        raise RuntimeError("variant compile failed rc=%s stderr_bytes=%d"
-                           % (p.returncode, len(p.stderr)))
+        raise RuntimeError("variant compile failed rc=%s stderr_bytes=%d "
+                           "stdout_bytes=%d"
+                           % (p.returncode, len(p.stderr), len(p.stdout)))
     return out_json
 
 
@@ -348,35 +356,35 @@ def build_rnt_variant(book, digit, inklecate, td):
     return build_variant(book, inklecate, td, rnt_digit=digit)
 
 
-def book_gold_cap(book):
-    """Pouch cap from the book's own add_gold clamp (50 / 200 late)."""
+def book_nobles_cap(book):
+    """Pouch cap from the book's own add_nobles clamp (50 / 200 late)."""
     rules = GS_ROOT / ("book" + book) / "rules.ink"
     try:
         text = rules.read_text(encoding="utf-8", errors="replace")
     except Exception:
         return 50
     # R2(B21): scan code only (strip // comments) and positive caps only --
-    # a comment once carried "gold > 0" in book21/rules.ink, regexing to
-    # cap 0 and flagging every ledger observation gold_out_of_range.
+    # a comment once carried "nobles > 0" in book21/rules.ink, regexing to
+    # cap 0 and flagging every ledger observation nobles_out_of_range.
     code = "\n".join(line.split("//", 1)[0] for line in text.splitlines())
-    caps = [int(m) for m in re.findall(r"gold\s*>\s*(\d+)", code) if int(m) > 0]
+    caps = [int(m) for m in re.findall(r"nobles\s*>\s*(\d+)", code) if int(m) > 0]
     return max(caps) if caps else 50
 
 
 def _gain_fn_name(book):
-    """Book gold-gain helper: bNN_gain_* in rules.ink if present
-    (B23 b23_gain_lune cap200, B24-B29 bNN_gain_gold), else toolkit."""
+    """Book nobles-gain helper: bNN_gain_* in rules.ink if present
+    (B23 b23_gain_lune cap200, B24-B29 bNN_gain_nobles), else toolkit."""
     rules = GS_ROOT / ("book" + book) / "rules.ink"
     try:
         text = rules.read_text(encoding="utf-8", errors="replace")
     except Exception:
-        return "add_gold"
+        return "add_nobles"
     names = re.findall(r"=== function (b\d+_gain_\w+)\(n\)", text)
     pref = "b%d_gain_" % int(book)
     for name in names:
         if name.startswith(pref):
             return name
-    return names[0] if names else "add_gold"
+    return names[0] if names else "add_nobles"
 
 
 def _pack_used_simple(book):
@@ -396,20 +404,40 @@ def _pack_used_simple(book):
     return "".join(body.split()) == "~returnLIST_COUNT(pack)+meals"
 
 
+def _is_gs_book(book):
+    """True on Grey Star books (engine/toolkit.ink gs_* state)."""
+    try:
+        text = (GS_ROOT / "engine" / "toolkit.ink").read_text(
+            encoding="utf-8", errors="replace")
+    except Exception:
+        return False
+    return "gs_willpower" in text
+
+
 def boundary_skip_reason(book, case):
     """None if the case is runnable on this book, else a short reason."""
     if case in ("pack_fill", "pack_over") and not _pack_used_simple(book):
         return "pack_used_not_simple"
-    if case == "gold_floor" and _gain_fn_name(book) != "add_gold":
-        return "gold_floor_toolkit_only"
+    if case == "nobles_floor" and _gain_fn_name(book) != "add_nobles":
+        return "nobles_floor_toolkit_only"
+    if _is_gs_book(book):
+        # GS has no healing-potion helper (heal oracles unsatisfiable),
+        # no weapons LIST/add_weapon, and add_nobles does not clamp
+        # at zero (nobles_floor oracle unsatisfiable).
+        if case in ("end_low_heal", "end_full_noop", "end_clamp"):
+            return "gs_no_healing_helper"
+        if case in ("weapons_add", "weapons_refuse", "weapons_over"):
+            return "gs_no_weapons_list"
+        if case in ("nobles_floor", "nobles_gain_cap"):
+            return "gs_add_nobles_no_floor"
     return None
 
 
 def boundary_probe_lines(book, case):
     """Setter (+ <=1 helper call) lines for the sect1-head probe.
     Relative values only: END vs live gs_end_max, pack vs live pack_cap,
-    gold vs the python-side book_gold_cap(). Persistent VARs only."""
-    cap = book_gold_cap(book)
+    nobles vs the python-side book_nobles_cap(). Persistent VARs only."""
+    cap = book_nobles_cap(book)
     gain = _gain_fn_name(book)
     drink = []  # GS has no Healing discipline; restore probes are per-book
     if case == "end_low_heal":
@@ -422,12 +450,12 @@ def boundary_probe_lines(book, case):
         return ["~ gs_dead = 0", "~ gs_end = 0", "~ check_death()"]
     if case == "end_over":
         return ["~ gs_dead = 0", "~ gs_end = gs_end_max + 1"]
-    if case == "gold_gain_cap":
-        return ["~ gold = %d" % (cap - 1), "~ %s(2)" % gain]
-    if case == "gold_floor":
-        return ["~ gold = 0", "~ add_gold(-1)"]
-    if case == "gold_over":
-        return ["~ gold = %d" % (cap + 1)]
+    if case == "nobles_gain_cap":
+        return ["~ nobles = %d" % (cap - 1), "~ %s(2)" % gain]
+    if case == "nobles_floor":
+        return ["~ nobles = 0", "~ add_nobles(-1)"]
+    if case == "nobles_over":
+        return ["~ nobles = %d" % (cap + 1)]
     if case == "weapons_add":
         return ["~ weapons = (Axe)", "~ add_weapon(Sword)"]
     if case == "weapons_refuse":
@@ -457,12 +485,12 @@ def boundary_expect_ok(case, o, cap):
         return o["end"] == 0 and o["dead"] == 1
     if case == "end_over":
         return o["end"] == o["end_max"] + 1
-    if case == "gold_gain_cap":
-        return o["gold"] == cap
-    if case == "gold_floor":
-        return o["gold"] == 0
-    if case == "gold_over":
-        return o["gold"] == cap + 1
+    if case == "nobles_gain_cap":
+        return o["nobles"] == cap
+    if case == "nobles_floor":
+        return o["nobles"] == 0
+    if case == "nobles_over":
+        return o["nobles"] == cap + 1
     if case == "weapons_add":
         return o["weap_n"] == 2
     if case == "weapons_refuse":
@@ -551,7 +579,7 @@ def _run_boundary(args, cap, cpp):
                   "DE=%d PN=%d WN=%d SN=%d DN=%d prompts=%d play_rc=%s "
                   "viol0=%s%s"
                   % (args.book, case, result,
-                     o0["end"], o0["end_max"], o0["cs"], o0["gold"],
+                     o0["end"], o0["end_max"], o0["cs"], o0["nobles"],
                      o0["meals"], o0["pack_used"], o0["pack_cap"],
                      o0["healing"], o0["meal"], o0["dead"],
                      o0["pack_n"], o0["weap_n"], o0["spec_n"], o0["disc_n"],
@@ -574,16 +602,17 @@ def parse_ledger(stdout_bytes):
         g = m.groups()
         obs.append({
             "end": int(g[0]), "end_max": int(g[1]), "cs": int(g[2]),
-            "gold": int(g[3]), "meals": int(g[4]), "pack_used": int(g[5]),
-            "pack_cap": int(g[6]), "healing": int(g[7]), "meal": int(g[8]),
-            "dead": int(g[9]), "pack_n": int(g[10]), "weap_n": int(g[11]),
-            "spec_n": int(g[12]), "disc_n": int(g[13]),
-            "pack_toks": _list_tokens(g[14]),
+            "willpower": int(g[3]),
+            "nobles": int(g[4]), "meals": int(g[5]), "pack_used": int(g[6]),
+            "pack_cap": int(g[7]), "healing": int(g[8]), "meal": int(g[9]),
+            "dead": int(g[10]), "pack_n": int(g[11]), "weap_n": int(g[12]),
+            "spec_n": int(g[13]), "disc_n": int(g[14]),
+            "pack_toks": _list_tokens(g[15]),
         })
     return obs
 
 
-def check_ledger(obs, gold_cap):
+def check_ledger(obs, nobles_cap):
     """Return (violations Counter, summary dict). Counts only."""
     v = collections.Counter()
     for o in obs:
@@ -593,8 +622,8 @@ def check_ledger(obs, gold_cap):
             v["end_nonpositive_alive"] += 1
         if o["end"] > o["end_max"]:
             v["end_over_max"] += 1
-        if o["gold"] < 0 or o["gold"] > gold_cap:
-            v["gold_out_of_range"] += 1
+        if o["nobles"] < 0 or o["nobles"] > nobles_cap:
+            v["nobles_out_of_range"] += 1
         if o["pack_used"] > o["pack_cap"]:
             v["pack_over_cap"] += 1
         if o["meals"] < 0:
@@ -614,16 +643,19 @@ def check_ledger(obs, gold_cap):
         "obs": len(obs),
         "end_first": ends[0], "end_last": ends[-1],
         "end_min": min(ends), "end_max_seen": max(ends),
-        "gold_first": obs[0]["gold"], "gold_last": obs[-1]["gold"],
-        "gold_min": min(o["gold"] for o in obs),
-        "gold_max_seen": max(o["gold"] for o in obs),
+        "nobles_first": obs[0]["nobles"], "nobles_last": obs[-1]["nobles"],
+        "nobles_min": min(o["nobles"] for o in obs),
+        "nobles_max_seen": max(o["nobles"] for o in obs),
         "pack_used_max": max(o["pack_used"] for o in obs),
         "disc_first": obs[0]["disc_n"],
+        "willpower_first": obs[0]["willpower"],
+        "willpower_last": obs[-1]["willpower"],
+        "willpower_min": min(o["willpower"] for o in obs),
         "dead_obs": sum(1 for o in obs if o["dead"] == 1),
         "end_rises": sum(1 for a, b in zip(ends, ends[1:]) if b > a),
         "sha256": hashlib.sha256(
-            "".join("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d;" % (
-                o["end"], o["end_max"], o["cs"], o["gold"], o["meals"],
+            "".join("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d;" % (
+                o["end"], o["end_max"], o["cs"], o["willpower"], o["nobles"], o["meals"],
                 o["pack_used"], o["pack_cap"], o["healing"], o["meal"],
                 o["dead"], o["pack_n"], o["weap_n"], o["spec_n"],
                 o["disc_n"]) for o in obs).encode()).hexdigest(),
@@ -649,7 +681,7 @@ def main(argv=None):
                     help="0..9 forces every roll_rnt() to this digit (variant compile)")
     ap.add_argument("--ledger", action="store_true",
                     help="inject LEDGER tracker at every sect head (variant "
-                         "compile); check END/gold/pack invariants per entry")
+                         "compile); check END/nobles/pack invariants per entry")
     ap.add_argument("--boundary", action="append", choices=BOUNDARY_CASES,
                     default=None, metavar="CASE",
                     help="boundary probe case (repeatable); auto-enables "
@@ -680,7 +712,7 @@ def main(argv=None):
         return 2
 
     if args.boundary:
-        return _run_boundary(args, book_gold_cap(args.book), cpp)
+        return _run_boundary(args, book_nobles_cap(args.book), cpp)
 
     fails = []
     with tempfile.TemporaryDirectory() as td:
@@ -729,18 +761,18 @@ def main(argv=None):
             fails.append("play_no_prompts")
         if ledger:
             obs = parse_ledger(res.stdout)
-            viol, summ = check_ledger(obs, book_gold_cap(args.book))
+            viol, summ = check_ledger(obs, book_nobles_cap(args.book))
             vtxt = dict(sorted(viol.items())) if viol else 0
             if summ:
                 print("LEDGER obs=%d end_first=%d end_last=%d end_min=%d "
-                      "end_max_seen=%d gold_first=%d gold_last=%d "
-                      "gold_min=%d gold_max_seen=%d pack_used_max=%d "
+                      "end_max_seen=%d nobles_first=%d nobles_last=%d "
+                      "nobles_min=%d nobles_max_seen=%d pack_used_max=%d "
                       "disc_first=%d dead_obs=%d end_rises=%d sha256=%s "
                       "violations=%s"
                       % (summ["obs"], summ["end_first"], summ["end_last"],
                          summ["end_min"], summ["end_max_seen"],
-                         summ["gold_first"], summ["gold_last"],
-                         summ["gold_min"], summ["gold_max_seen"],
+                         summ["nobles_first"], summ["nobles_last"],
+                         summ["nobles_min"], summ["nobles_max_seen"],
                          summ["pack_used_max"], summ["disc_first"],
                          summ["dead_obs"], summ["end_rises"],
                          summ["sha256"], vtxt))

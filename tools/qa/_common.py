@@ -19,6 +19,7 @@ CHOICE_RE = re.compile(r"^\s*\+\s*(.*?)->\s*sect(\d+)")
 CHOICE_ANY_RE = re.compile(r"^\s*\+\s*(.*?)->\s*(\w+)")
 STITCH_RE = re.compile(r"^-\s*\((\w+)\)")
 HAS_MAGIC_RE = re.compile(r"has_magic\((\w+)\)")
+HASDISC_RE = HAS_MAGIC_RE  # legacy alias (has_disc checks); same has_magic regex semantics
 TODO_RE = re.compile(r"//\s*TODO\(([^)]+)\)")
 
 def strip_ink_comment(line):

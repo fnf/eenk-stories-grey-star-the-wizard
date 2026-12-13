@@ -71,9 +71,9 @@ other-repo references).
 | `engine/toolkit.ink` | Shared Grey Star engine (CS/ENDURANCE/WILLPOWER, Lesser Magicks, Staff combat skeleton) |
 
 Scaffold notes: `qa_fuzz` carries the generic walk/coverage core only -
-per-book directed checks are authored fresh per book. `qa_montecarlo`'s
-combat model predates the Staff WILLPOWER-spend signature and must be
-wired to it at Book 01 before it gates anything. `engine/crt.ink` is
+per-book directed checks are authored fresh per book. `qa_montecarlo`'s GS branch
+(Staff WILLPOWER-spend model, CRT parsed from `engine/crt.ink`) was
+wired and gated at Book 01 in Phase 5b (decisions.log (i)). `engine/crt.ink` is
 generator output; regenerate with `gen_crt.py`, never hand-edit.
 
 ## No-local-paths gate

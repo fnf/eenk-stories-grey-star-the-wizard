@@ -1,0 +1,490 @@
+Grey Star Book 1 - decisions log
+Plain-text rulings for the Book 1 port. Short rule facts only; no book prose.
+
+(a) PRIME - mandated-magic shortfall (Book 1 printed primary rule) [FINAL, Phase 2]
+    When a spell is mandated and WILLPOWER is insufficient, simply subtract
+    WILLPOWER (it may go negative). There is no ENDURANCE penalty.
+    The War of the Wizards alternative (lose ENDURANCE per point lacking)
+    is NOT the standard rule for Book 1 and must not be encoded here.
+    Phase 2 encoded this in spend_willpower (engine/toolkit.ink): plain
+    subtraction, no penalty, no separate mandated-cast helper (no caller
+    emits one yet; draft gates mandated choices on has_magic only).
+
+(b) Jewelled Dagger gift [FINAL, Phase 2]
+    Basis (paraphrased): the equip footnote offers a player-decided
+    alternative of wielding the dagger together with the Staff, with its
+    bonus applying in close combat.
+    Ruling: the dagger is an additional per-round weapon choice beside
+    the Staff choices: COMBAT SKILL +1, no WILLPOWER spend, enemy loss
+    unscaled (x1). It does not stack onto Staff-spend rounds. Tracked by
+    has_dagger, declared in engine/toolkit.ink and set in rules.ink.
+
+(c) Currency rename gold -> nobles [FINAL, Phase 2]
+    The currency is nobles everywhere in code: engine var/helpers
+    (nobles, add_nobles, take_nobles), book01 rules and player text,
+    draft/gs_ops emission, and QA references. Historical mentions of the
+    old name survive only in this log.
+
+(d) Combat menu cap and round-limit semantics [Phase 2]
+    Per-round WILLPOWER spends are offered at 1..5 only (never more than
+    current WILLPOWER, deducted via spend_willpower). Rationale: bound
+    on visible choices per round (spends 1..5 + dagger + evade = 7 max,
+    limit 8); repeat spending across rounds covers larger total spends.
+    The draft rounds param (after_rounds) is the draft evade_rounds
+    value: evasion is offered from that round on (every round if 0),
+    and unresolved combat times out at the end of that round if it is
+    > 0 (win/dead/evaded take precedence). immune_mb is accepted and
+    ignored (no Mindblast in Grey Star; the draft regex yields 0).
+
+Deferred items
+- Orphan sections 110 and 342: handling deferred. Both are unreachable
+  from section 1 in the source link graph; ingest (Phase 3) will flag
+  them, and a later phase decides reachability fixes or allow-listing.
+- Combat Results Table values are currently image-only in the source:
+  verification of the generated table against the printed table is
+  deferred to Phase 5.
+- Cover source: no standalone cover JPG sits in the local Materials book
+  dir, and the local EPUB carries no cover.jpg entry (its metadata
+  declares a cover only). book.json therefore sets cover_src to the
+  fallback basename cover.jpg; Phase 3 draft will warn if no cover
+  bytes are found, and the cover source is confirmed then.
+- Legacy Book 1 QA diagnostics under tools/qa: Phase 2 aligned the
+  combat signature, require_meal, currency names, and the qa_fuzz
+  shared-helper alias; full QA walks/gates are Phase 5.
+
+(e) Phase 3 standalone ingest + draft [2026-12-13]
+    Standalone runs (not tools/build.py): gen_crt, ingest, draft --force,
+    fix_bold_cond all exit 0. Ingest: 350 sections (ids 1-350), 542 edges,
+    0 unresolved, 29 terminal sections. Orphans raw 3 (start 1, 110, 342);
+    filtered 2 (110, 342), matching the deferred note above -- no
+    reachability fix made in Phase 3.
+    Draft: 350 sections, 540 diverts, chunks 001-120 / 121-240 / 241-350,
+    20 illustration files copied. Knot census was 350 sect knots plus
+    book_intro/start/story_so_far x3 before the game_over stub below.
+    fix_bold_cond: 38 sections fixed, 30 markers (unchanged by fixes).
+    Cover: confirmed genuinely absent. The Materials book dir and EPUB
+    contain no JPG and no cover-named entry (EPUB metadata declares a
+    cover id with no manifest item for it). book.json cover values are
+    unchanged; draft warns missing-cover, emits no cover bytes, but
+    still writes the @cover/@thumbnail headers. Cover remains deferred.
+    Raw-draft compile before fixes: inklecate exit 1, 110 errors, all
+    one kind (divert target not found: game_over; 34/29/47 by chunk),
+    0 warnings.
+    Detector/emitter fixes (tools/draft.py only; book.json unchanged):
+    - Meal-restore form: meal word near restore+ENDURANCE was missed by
+      the must-eat/lose-N/eat gate. New pattern flags sects 43, 161, 215
+      book-wide and nothing else. TODO(mech-meal) 5 -> 8.
+    - Magic possession template: possess/have ... of <discipline> was
+      missed by the magick/spell context gate (2 choice hits before).
+      Narrow clause now gates 26 further choices in 24 knots, activates
+      the existing mandatory branch for sects 136, 153, 157, 161, keeps
+      every divert set identical, and changes no TODO count.
+      has_magic conditions in chunks: 2 -> 28.
+    - game_over stub: draft main now emits a terminal game_over knot
+      (-> END) for the 110 chunk diverts that targeted nothing.
+      A richer death flow, if wanted, is a Phase 4/5 decision.
+    No-fix classes checked: nobles flag covers 11/11 signal sections
+    (nobles-gate has 0 Book 1 cases; no choice mentions nobles);
+    combat parse covers all 34 stat blocks (signal sects 183/226 have
+    combat-skill mentions with no foe stats, so nothing to parse);
+    evade emission is already positional-correct against the engine
+    (allow_evasion values 0 x29 / 1 x5, after_rounds 0 x32 / 1 x1 /
+    2 x1) -- the after_rounds timeout conflation stands per ruling (d).
+    Compile after fixes: inklecate exit 0, 0 errors, 0 warnings.
+    TODO census total 101 -> 104: mech-item 47, mech-nobles 11,
+    trailing 10, temp-mods 9, mech-meal 8, nav-mech 7, 1-link-other 6,
+    hand-rnt 2, evade-rounds 2, evade-deferred 2, immunity 0.
+    (Only mech-meal changed, +3 above; all other tags unchanged.)
+    Handed to Phase 4 with counts: the TODO classes above (104), plus
+    non-TODO detector leftovers -- 16 discipline-name choices in sects
+    95, 116, 142, 159, 170, 172, 199, 305 not caught by the narrow
+    possession clause; meal-word sects 164, 252 (take/bare mentions,
+    no eat/restore/lose pattern); combat-skill-mention sects 183, 226.
+
+(f) Phase 4a structural enrichment (enrich_p1)
+    New idempotent pass book01/tools/enrich_p1.py (gs_common chunk
+    helpers), wired in book.json immediately after draft and before
+    fix_bold_cond. Every pass keys on its own TODO line, so a second
+    run changes nothing (chunk hashes identical). The mech-item (47),
+    mech-nobles (11) and mech-meal (8) TODOs are untouched (Phase 4b).
+    temp-mods 9 -> 0: engine/toolkit.ink gains VAR temp_cs_mod and
+    temp_cs_mod_rounds, consumed in combat() via eff_base (= gs_cs +
+    temp_cs_mod; a positive rounds value limits the modifier to that
+    many opening rounds; staff/dagger/evade branches derive from
+    eff_base). Enrich parses amount/duration from body text (incl. a
+    same-sentence further-N sum and a first-N-rounds limit), sets the
+    vars before the tunnel call with a loud apply line, and clears
+    them right after the call returns with a loud expire line.
+    Values: 99:+4, 189:+3, 203:+4, 205:+5, 243:+4, 281:-1, 308:+4
+    (whole combat); 309:+4 for the first 2 rounds; 259 is the
+    mental-total formula case, coded as entry total (WILLPOWER +
+    ENDURANCE at combat entry) minus gs_cs. All flagged cases are
+    Combat Skill modifiers; there is no END temp-mod case in Book 1,
+    so no temp_end_mod var was added.
+    evade-rounds 2 -> 0 and evade-deferred 2 -> 0: sect 133 coded
+    allow_evasion=1, after_rounds=2 and sect 154 allow_evasion=1,
+    after_rounds=1 (opening rounds from the section text; engine
+    offer/timeout semantics per toolkit.ink and ruling (d)); the
+    draft already emitted these values, enrich asserts/sets them
+    from its per-section table and drops the TODOs. Sects 266 and
+    331 have no combat tunnel call: evasion there is a choice-level
+    divert already present in the knot, verified structurally (no
+    combat call, evade-labelled choice present); no call invented.
+    nav-mech 7 -> 0: gates/spends coded on the flagged choices with
+    existing vars where they exist (has_dagger, has_magic(Sorcery),
+    gs_willpower >= 1 with a spend_willpower(1) choice body in sects
+    19/98, herb-pouch vars in sect 151). Where the gating item has
+    no var yet, book01/rules.ink gains minimal Phase 4a flags
+    (default 0 = not carried): has_medallion, has_pink_liquid,
+    has_torch, has_tinderbox, has_rope (sect 74 fallback gated
+    has_rope == 0), has_other_weapon, has_ezeran_acid,
+    has_ezeran_crystals. Phase 4b pickup/use coding sets/clears
+    these and may migrate them onto item LISTs.
+    trailing 10 -> 0: post-divert text dropped by the draft label
+    builder is recovered at runtime from the source sections via
+    the draft parser (no text embedded in the script). Parenthetical
+    note class (sects 23, 73, 114, 137, 214, 338) restructured as a
+    choice-body line under its choice with the divert below it;
+    continuation class (sects 95, 211) completed into the choice
+    label; single-divert cases (sects 236, 305) already carried the
+    post text as a pre-divert body line, verified in place.
+    1-link-other 6 -> 0: each flagged knot verified to hold exactly
+    one distinct sect divert target with its single-exit structure
+    already fully wired (combat-single and bare-single shapes);
+    TODO dropped, no destination invented or changed.
+    hand-rnt 2 -> 0: sect 49 coded as a silent roll_rnt() with
+    conditional modifiers (has_silver_charm +1, a Phase 4b-set flag;
+    gs_willpower > 10 gives +2), a loud total line, and the <= 6
+    range split preserved; prompt/modifier instruction sentences
+    stripped. Sect 286 coded as has_magic(Psychomancy) bypass, else
+    a silent parity roll (even set including 0) with loud parity
+    result lines. Choice targets unchanged in both.
+    Validation: TODO census 104 -> 66 (structural tags all 0);
+    350 sect knots preserved; sect-divert multiset unchanged
+    (540 -> 540, no section changed); draft --force -> enrich_p1 ->
+    enrich_p1 (hash-identical) -> fix_bold_cond all exit 0;
+    inklecate and inkcpp_cl exit 0; py_compile and the
+    no-local-paths gate exit 0. Non-TODO detector leftovers from
+    (e) above are unchanged and remain for later phases.
+
+(g) Phase 4b content enrichment (enrich_p2)
+    New idempotent pass book01/tools/enrich_p2.py, wired in book.json
+    immediately after enrich_p1 and before fix_bold_cond. The main
+    pass keys on the mech TODO lines (second run: no TODOs, chunk
+    hashes identical); the choice-body and discipline passes key on
+    their own markers/conditions. All three mech classes cleared:
+    mech-item 47 -> 0, mech-nobles 11 -> 0, mech-meal 8 -> 0
+    (total TODO census 66 -> 0).
+    Flag-vs-LIST decision: MIGRATED. The nine Phase 4a minimal gate
+    flags (medallion, pink liquid, torch, tinderbox, rope, other
+    weapon, ezeran acid, ezeran crystals, silver charm) are deleted
+    from rules.ink; enrich_p1 conditions now test LIST membership
+    (special_items: Medallion, SilverCharm, OtherWeapon;
+    backpack_items: PinkLiquid, Torch, Tinderbox, Rope;
+    herb_pouch_items: EzeranAcid, EzeranCrystals). Item LISTs are
+    the single source of truth; enrich_p2 writes membership on
+    pickup/use. has_laumspur likewise replaced by the LaumspurDose
+    member plus the laumspur_doses count var.
+    rules.ink LIST expansion: BackpackItems 1 -> 14 members
+    (PinkLiquid, Torch, Tinderbox, Rope, JadeStones, KazimStone,
+    PestleAndMortar, Naphtha, GraveweedEssence, Alether,
+    RendalimElixir, CalacenaMushrooms, AzawoodLeaves added);
+    HerbPouchItems 3 -> 6 (EzeranAcid, EzeranCrystals,
+    YabariOintment added); SpecialItems 2 -> 7 (GaolersKeys,
+    Medallion, SilverCharm, Amulet, OtherWeapon added; OtherWeapon
+    is the generic sword/dagger/broadsword class). New vars:
+    laumspur_doses, tarama_seeds (seeds take no room),
+    backpack_lost, and scratch vars p2_ate_meal / p2_paid_nobles
+    (inklecate rejects redeclaring one temp name per chunk file).
+    Every item has exactly one home LIST (a dual-list identifier is
+    ambiguous in membership tests); gift items the text allows in
+    either place are homed in the Backpack.
+    Capacity: backpack_count() = meals var + one per distinct
+    Backpack member; herb_pouch_count() likewise (EmptyVial counts
+    empty_vials times). Backpack/pouch maximum is 8; every coded
+    pickup checks the count and refuses loudly without adding when
+    full. LISTs are sets, so counts are distinct-type counts; dose
+    quantities live in laumspur_doses / tarama_seeds.
+    Item patterns (28 sects coded): cap-checked pickups; optional
+    takes coded as fall-through take/leave choice splits (no new
+    diverts: sects 37, 43, 71, 87, 125, 161, 164, 171, 183, 193,
+    209, 215, 221, 243); mandatory pickups (16 jade, 87 amulet);
+    removals/uses (51 stone stolen, 73 acid spent, 264 pink liquid
+    swallowed, 269 rope lost, 297 formula consumed saltpetre/
+    sulphur/crystals and gained acid); laumspur branch at 38/58
+    (Alchemy stores a dose, otherwise swallowed fresh for a capped
+    +4 ENDURANCE); sect 101 other weapon passed to Shan (+2 CS via
+    temp_cs_mod across the nine combats, expired after); sect 243
+    dagger kept only on combat_result win. Confiscation model:
+    capture sects 291/300/311 set staff_lost and backpack_lost
+    loudly (contents retained in state, Herb Pouch keeps working);
+    recovery sects 221/245 clear both loudly.
+    Verdicts (17 sects): pure flavour or no takeable item at 29,
+    39, 52, 74, 112, 151 (consumption coded at 297), 190, 194
+    (rope loss coded at 269), 207, 219, 284, 294, 349 (transfer
+    coded at 245); sect 21 is a companion's own purchase (no
+    player nobles change); sects 22/91 and 280 coded in their
+    choice bodies instead (torch-else-staff light spending 1
+    WILLPOWER; boat sale +20 Nobles feeding the sect 16 payment).
+    Nobles (no other currency identifier anywhere): mandatory
+    payments via take_nobles with loud paid/insufficient lines at
+    16 (20), 217 (5), 339 (1); gains at 37 (+3), 71 (+10), 164
+    (+10), 171 (+5); shop sect 183 coded as eight priced
+    take/leave splits (5/5/2/2/1/2/5/3 Nobles, one unit per offered
+    line, payment checked before each gain). Sect 252 nobles
+    mention is flavour (the noble-piece explanation); its meal
+    gain below is coded.
+    Meals: instructed eats via require_meal() with loud eaten /
+    no-meal-lost-3-END lines and a death check at 2 (x2), 3 (x1,
+    plus 2 Meals given to the companions, giving only what is
+    held), 59, 78, 168 (x2). Meal gains cap-checked per Meal at
+    43 (+3), 161 (+5), 215 (+5), 164 (+2), 252 (+5). No flagged
+    sect is an eat-to-restore form (the restore-word hits at 43/
+    161/215 are item lists; the capped restore is the fresh
+    Laumspur swallow at 38/58). Phase 3 leftovers adjudicated:
+    sect 164 (take-form) coded as above; sect 252 (bare mention)
+    coded as a +5 Meal gain with the jade mention logged flavour.
+    Discipline gates: 13 choices gated with has_magic (95, 142 x2,
+    159, 172 x7, 199 x2); 2 left ungated at sect 116 (entry from
+    175 is already Sorcery-gated, so an inner gate would be
+    redundant); sect 170 -> 159 was already gated by enrich_p1;
+    sect 305 holds no discipline choice (return divert to 172).
+    16 accounted. Combat-mention sects: 183 verified text-only
+    apart from its shop coding (no combat call, none invented);
+    226 verified text-only (a WILLPOWER+CS threshold choice pair,
+    no foe stats, no combat call invented).
+    Orphans: qa_config.py gains orphan_allow = [110, 342] (both
+    qa_full.py and qa_state_bfs.py read cfg.get("orphan_allow"));
+    knots unchanged, no links invented.
+    Validation: draft --force -> enrich_p1 -> enrich_p2 ->
+    enrich_p2 again (chunk sha256 identical) -> fix_bold_cond;
+    inklecate exit 0 and inkcpp_cl exit 0; 350 sect knots and the
+    540-divert multiset preserved with zero per-sect deltas;
+    py_compile (enrich_p1, enrich_p2, qa_config) and the
+    no-local-paths gate exit 0.
+    Residuals for Phase 5: body-text stat effects that carry no
+    TODO remain uncoded book-wide (travel/sleep restores and some
+    prose WILLPOWER spends / END losses; e.g. the restore lines in
+    sects 38/58/59/78, the staff spend in 101, the fatigue loss in
+    168) - the Phase 5 prose-mechanic scan decides code-vs-accept.
+    On-demand item use (drinking a carried dose/potion, spending a
+    Tarama seed) has no anytime menu; uses are coded only where a
+    sect instructs them.
+
+(h) Phase 5a QA wiring (qa_full + qa_state_bfs + qa_ink_harness)
+    book.json qa = [qa_full, qa_state_bfs, qa_ink_harness]; full
+    build (no --skip-qa) exit 0. Phase 5b gates are not wired here.
+    qa_config completion (data only; fingerprints measured from
+    the generated chunks, then encoded): expected_combat_knots=26,
+    expected_combat_blocks=34, expected_rnt_knots=2 with exact
+    expected lists (26 combat sects; RNT sects 49, 286);
+    expected_gated_count=26 (INFO-only warn in qa_full).
+    danger_choices/notice_texts stay absent (0 (Danger!) choices
+    measured in the chunks; gates are no-ops); nodigit_scan stays
+    off (no section_restore model in this series).
+    Allow-list entries added in Phase 5a (each with rationale):
+    - rnt_bespoke_skip=[286]: bespoke RNT shape (has_magic
+      Psychomancy bypass leg + parity even/odd split) that the
+      generic <= partition parser cannot express; targets unchanged.
+    - mech_untodoed_allow=[21]: digit+keyword prose hit only; the
+      sect's nobles amounts are a companion's own purchase price
+      with no player nobles change (Phase 4b verdict above).
+    label_digit_re narrowed from a bare-digit ban to
+    section-reference phrasing only: 10 sects (116, 191, 226, 242,
+    281, 289, 294, 314, 323, 332) carry legitimate stat-threshold /
+    WILLPOWER-spend numbers in printed choice labels; the gate
+    still fails any section-number reference in a label.
+    mech_code_re extended with tokens the Phase 4b/5a enrich
+    passes actually emit (item LISTs, laumspur_doses, tarama_seeds,
+    empty_vials, backpack/herb pouch counts, staff_lost,
+    backpack_lost, has_talisman, temp_cs_mod, p2 scratch vars).
+    Intro gate: tools/draft.py now falls back to the book.json
+    title for the bold first-page title when the title page has
+    no <h1> (measured: GS title pages carry none); qa_full intro
+    then passes with no gate change.
+    Body stat effects coded (new idempotent enrich_p2 Phase 5a
+    pass; decisions (g) residual class decided CODE): 67 sects -
+    WILLPOWER spends via spend_willpower, END losses with
+    check_death + dead divert, END gains capped at gs_end_max,
+    WILLPOWER gains. Includes the (g) residuals 38, 58, 59, 78,
+    101, 168 and the two-spend sect 88. Sect 323 END halving:
+    loss = gs_end/2 (integer division), remainder kept.
+    Choice stat conditions coded (same pass): 17 threshold gates
+    (226: 50-(WILLPOWER+CS) split; 242: END+WILLPOWER split; 281,
+    289, 294, 332, 150, 165, 314 complementary pairs) and 8
+    WILLPOWER-spend choices (116, 191 x3, 314 x2, 323 x2; gated
+    gs_willpower >= n with spend_willpower(n) body). book01/
+    rules.ink gains has_talisman (creation gift flag; gates the
+    sect 150 talisman choice). Sect divert multiset unchanged
+    (540). enrich_p2 second run: all Phase 5a counts 0, chunk
+    sha256 identical.
+    qa_state_bfs adaptations: presets are now all 21 choose-5-of-7
+    Lesser Magick combinations from _common.MAGICKS (C(7,5)=21;
+    no all-full shortcut fires). magicks added to the preset
+    vocabulary (LIST_VARS, listhas eval, LIST_COUNT, antitone
+    scan); qa_config gains toolkit_path so engine defs/VARs load.
+    Result: executed=21, capped=0, GRAPH_ONLY=0 (strict pass);
+    orphans 110/342 remain the only reachability allow-list.
+    Creation stat ranges (CS 10-19; WILLPOWER=ENDURANCE 20-29,
+    END capped at start) were implemented as modelled counters
+    (creation_stat_vars/corners + spend_willpower/require_meal
+    END modelling in the tool) but are NOT enabled for Book 1:
+    measured state explosion (WILLPOWER-only modelling capped at
+    6,000,000 expansions; 4-counter modelling capped at
+    1,000,000 with GRAPH_ONLY=88 incomplete). gs_* and GS item
+    LIST conditions therefore stay UNKNOWN/traversable (sound
+    may-reach blind spots, censused in the tool output). Residual
+    for a later phase: dominance/bucket redesign before enabling.
+    qa_ink_harness adaptations: ledger tracker mapped to GS state
+    (PU=backpack_count(), PC=8 printed maximum, HP=laumspur_doses,
+    LS=meals, WN=has_dagger, PN/SN=item LIST counts, DN/DI=
+    magicks, new WP=gs_willpower field; no invariant on WP since
+    WILLPOWER may go negative per ruling (a)). Default play PASS
+    and --ledger PASS (violations=0). Boundary: end_zero/end_over/
+    nobles_over EXPECTED; heal cases, weapons cases,
+    nobles_floor and nobles_gain_cap SKIP on GS (no healing
+    helper, no weapons LIST, add_nobles unclamped -- reasons in
+    code); variant-compile errors now report stdout bytes.
+    CRT verification DEFERRED (no evidence claimed): printed CRT
+    is image-only in the local source (crtpos.png, crtneg.png).
+    OCR attempted: tesseract not found (exit 127); no python OCR
+    modules present (checked 7 candidates). Cells pending visual
+    verification: 130 pairs / 260 scalar cells. engine/crt.ink vs
+    tools/gen_crt.py are internally consistent (260 assignments)
+    but that is not printed-table evidence. CRT values unchanged.
+    Validation: qa_full PASS (all gates ok); qa_state_bfs strict
+    pass (presets=21 executed, capped=0, graph_only=0);
+    qa_ink_harness default + ledger PASS; full build exit 0;
+    py_compile clean on touched .py; no-local-paths gate exit 0.
+
+(i) Phase 5b QA wiring part 2 (qa_fuzz, qa_montecarlo, exploit/gaps/
+    unvisited/detail/signals + prose scan + final proof)
+    book.json qa is now [qa_full, qa_state_bfs, qa_ink_harness,
+    qa_fuzz, qa_montecarlo, qa_exploit_cycles, qa_gaps,
+    qa_unvisited, qa_detail, qa_signals] (5a trio first, 5b gates
+    appended). Full build (no skip flags) exit 0; see final proof.
+    No gate was excluded: every 5b gate passes and is wired below.
+    qa_fuzz adaptations (tools/qa/qa_fuzz.py, cfg gs_combat_model /
+    fuzz_preset_pick=5 in book01/qa_config.py):
+    - Combat sim rewritten to the 6-arg Staff model: spend
+      min(5,WILLPOWER) per round while WILLPOWER>0 (CS unchanged,
+      enemy loss x spend, 999 unscaled, GS loss unscaled); at
+      WILLPOWER<=0, CS-6 x1; evade rounds resolve at base CS with GS
+      loss still applied (dead > evaded > win precedence per
+      toolkit.ink); after_rounds>0 timeout at that round. Legacy
+      LW bonuses (+2 spell / +2 Weapon Skill) no longer apply under
+      the GS flag. staff_lost/dagger/temp_cs_mod remain unmodelled
+      census approximations.
+    - Creation offsets now parse the temp-var roll form in
+      rules.ink (cs_off=10, end_off=20, will_off=20 measured);
+      WILLPOWER starts as an independent roll and entry
+      spend_willpower / gs_willpower assignments apply in walks.
+    - Walk presets are the 21 legal choose-5-of-7 Lesser Magick
+      sets only (mirrors the 5a qa_state_bfs adaptation): the old
+      empty/singleton presets are not legal characters and
+      softlocked 103 walks at fully-gated hub sect 172 (its 7
+      choices are one per magick, so every legal set has exits).
+    - RNT_UNIT sect 286: the bespoke skip was honoured only for
+      book 03; it now statically enumerates 0-9 for the GS shape
+      (has_magic bypass divert + parity even/odd split) and covers
+      all 3 targets. Result: total_runs=4200 (21x200), softlocks=0,
+      RNT_UNIT 2/2, visited 226/350, combat_sims=4885, PASS.
+    qa_montecarlo GS rewrite (tools/qa/qa_montecarlo.py GS branch,
+    cfg montecarlo_enabled=true + gs_combat_model=true): parses
+    the 34 combat calls (26 knots; foe arg ignored, never printed)
+    and CRT ratio bands + both loss tables from engine/crt.ink at
+    runtime (single source; the legacy retyped fallback table is
+    now unreachable for GS books). Creation offsets parsed from
+    rules.ink (10/20/20). Seeded trials via _common.stable_seed
+    (salt qa-montecarlo-gs-v1), N=2000 per cell, 68000 trials,
+    deterministic across runs. Baseline policy: fresh independent
+    creation rolls (END capped at its start by construction);
+    Staff spend-max per round, CS-6 at WILLPOWER<=0; evade at the
+    earliest allowed round when allow_evasion (that round still
+    applies GS loss); timeout counts as not-win. Temp CS mods,
+    dagger, staff_lost, magicks/items are outside the baseline.
+    Overall win=82%. Zero-win sects=[154, 205, 309, 321], all four
+    evaded=100% under the earliest-evade policy (policy outcome,
+    not unwinnable foes; sect 133 allow=1/after=2 wins 100% in
+    round 1 before evasion opens). Hardest fight-to-win cells:
+    sect 259 win=53%, sect 99 62%, sect 120 65%, sect 149 66%,
+    sect 189 68%. Exit convention adapted with rationale: exit 1
+    only on parse/CRT mismatch vs cfg expected_combat_blocks=34 /
+    expected_combat_knots=26; the legacy LW mid-low/sword/shield/
+    helm/waist advantage checks do not map to the Staff model and
+    a win% threshold gate would need invented allowances for the
+    evade-policy zeros, so win% is report data here. PASS, wired.
+    qa_exploit_cycles: PASS wired. cfg exploit_cycles_strict=true
+    makes the book01 run strict (build.py passes no extra args):
+    roll_knots=2, roll_cycles=0, flagged=0, stale=0, uncited=0.
+    qa_gaps: REWRITTEN live (was hardcoded LW lists + a
+    section_restore/Healing cross-check; GS has no such model).
+    Now: nobles signal=11 uncovered=[] (excused [21, 252] via cfg
+    signal_nocode_allow, both documented flavour in (g)), meal
+    signal=10 uncovered=[], rnt signal=2 uncovered=[], combat
+    true=26/signal=28 (signal_only=[183, 226] are the (g)
+    mention-only sects), TODO census=0. WILLPOWER/ENDURANCE
+    signal-no-code sects are INFO (17 / 21 sects).
+    qa_unvisited: REWRITTEN live and prose-free (was a hardcoded
+    LW list printing raw knot lines). Stateless BFS reachable
+    348/350, unreachable=[110, 342] == orphan_allow exactly;
+    zero-incoming=[1, 110, 342]; gated-only-incoming INFO=36.
+    qa_detail: prose-safety fix (the NOBLES/END sections printed
+    raw choice lines; they now print threshold/condition numbers
+    and tokens only), hardcoded sect180 section replaced by the
+    orphan_allow outgoing census, LW section_restore section
+    replaced by a GS census (count=0 by design), and the script
+    now exits 1 if any TODO remains (census=0). Combat stats for
+    all 34 calls, gated-disc census, RNT structure retained.
+    qa_signals: REWRITTEN live (was hardcoded LW summary lists).
+    Signal counts from signals.tsv (combat=28, willpower=99,
+    endurance=87, magic=64, meal=10, nobles=11, rnt=2 et al.);
+    true combat knots == cfg expected_combat_list (26);
+    allow_evasion sects=[133, 154, 205, 309, 321];
+    signal_only=[183, 226]; nobles/meal/rnt uncovered=[] with the
+    same cfg excusals; terminals=29. PASS.
+    Allow-list growth (Phase 5b, rationale in (g) above):
+    signal_nocode_allow={nobles:[21, 252]} in qa_config.py, used
+    only by qa_gaps/qa_signals. No other ALLOW changes.
+    Bounded residual prose-mechanic scan: two regex passes over
+    the generated chunks (pass 1: lose/gain/restore/spend stat
+    shapes; pass 2, supplementary: cost/add/subtract/CS-delta
+    shapes), flagging instruction lines whose knot carried no
+    matching coded effect token. 19 candidate sects examined:
+    13 from pass 1 [15, 43, 56, 66, 96, 109, 149, 161, 183, 215,
+    226, 272, 329] plus 6 new from pass 2 [5, 117, 120, 231, 265,
+    298]. Coded via enrich_p2 extension (idempotent; second run
+    counts 0, chunk hashes identical; sect-divert multiset still
+    540, TODO census still 0): BODY_EFFECTS +10 sects
+    [5, 56, 66, 96, 117, 120, 265, 272, 298, 329] (WILLPOWER
+    spends, one END loss at 272; full-build enrich_p2 now reports
+    body_effects=77) and a new pass_cs_mods (+2 sects: 120 CS+3,
+    231 CS-2, whole-combat temp mods mirroring the enrich_p1
+    before/after pattern; cs_mods=2). Logged accepted residuals
+    (not clear-cut single amounts): sect 15 (half-total restore
+    formula ambiguous: current vs starting totals), sect 109
+    (conflicting cumulative WILLPOWER amounts in narrative),
+    sect 149 (per-round special combat drain variant; needs a
+    combat variant, outside bounded scope). False positives
+    (already coded elsewhere): item-description restore amounts
+    [43, 161, 215], shop list [183], threshold arithmetic [226
+    already gated in 5a]. Pass-2 hits on already-coded sects
+    matched their coded amounts (validation of the 5a pass).
+    Final proof: two consecutive full builds
+    (python tools/build.py --book 01, compilers via env, NO skip
+    flags) with SOURCE_DATE_EPOCH pinned to the git HEAD commit
+    time (the designed determinism pin in
+    tools/package_media.py stamps header offset 104; unpinned
+    back-to-back builds were measured differing in exactly that
+    1 timestamp byte, everything else identical): both exit 0,
+    book01_full.bin sha256 identical across runs (prefix
+    4904d0b2), .ink/.json sha256 also identical run-to-run.
+    Bin size 397808 bytes < 3375000 (3.375MB firmware cache
+    limit). TODO census=0; no-local-paths gate exit 0;
+    py_compile clean on all touched .py.
+    Carried deferrals (unchanged): CRT printed-table verification
+    deferred (no OCR tool available; crtpos.png/crtneg.png
+    386x472, 130 pairs / 260 cells unverified); BFS stat counters
+    implemented-but-not-enabled (expansion explosion; gs_*
+    conditions UNKNOWN-traversable, sound may-reach); cover bytes
+    absent (media build out of scope).

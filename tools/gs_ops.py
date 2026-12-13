@@ -42,7 +42,7 @@ Op families (with cross-book call sites):
   ``(Danger!)`` choice-label suffix (book02 p10/p11 + book03 p9).
 - ``gate_first_ungated_choice``: prepend ``{cond}`` to the first ungated
   bold choice to a target (book02 p12 seal gates; kept generic for reuse).
-- ``take_gold_line`` / ``take_special_line`` / ``ADD_SPECIAL_RE``:
+- ``take_nobles_line`` / ``take_special_line`` / ``ADD_SPECIAL_RE``:
   Take/Swapped print-migration templates (books 01/02 p9).
 - ``assert_single_inbound_scan``: legacy file-scanning single-inbound
   guard (book01 p3/p4 shape; book02 p4 / book03 p4 already use the
@@ -335,7 +335,7 @@ def assert_single_inbound_scan(full_dir, chunks, target, expect_src, errors):
 
 #: ``require_meal`` + dead-guard block (byte-identical anchor in every book).
 MEAL_BLOCK_RE = re.compile(
-    r"~ require_meal\([01]\)\n~ check_death\(\)\n\{gs_dead:\n    -> game_over\n\}"
+    r"~ require_meal\(\)\n~ check_death\(\)\n\{gs_dead:\n    -> game_over\n\}"
 )
 
 
@@ -495,9 +495,9 @@ def gate_first_ungated_choice(knot, target, cond):
 ADD_SPECIAL_RE = re.compile(r"~ add_special\((\w+)\)")
 
 
-def take_gold_line(expr):
-    """Take-tunnel replacement lines for ``~ add_gold(<expr>)``."""
-    return f"// P9: feedback via take_gold\n-> take_gold({expr}) ->"
+def take_nobles_line(expr):
+    """Take-tunnel replacement lines for ``~ add_nobles(<expr>)``."""
+    return f"// P9: feedback via take_nobles\n-> take_nobles({expr}) ->"
 
 
 def take_special_line(arg):

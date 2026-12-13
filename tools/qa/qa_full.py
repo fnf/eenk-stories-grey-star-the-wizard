@@ -258,7 +258,7 @@ def main():
     for sid, lines in knots.items():
         for ln in lines:
             # P8: census all gate kinds (was has_magic only, missed rank/item).
-            # P6: +B5 tokens (mirror qa_config mech_code_re; INFO-only, B4 33->36 precedent). P10: +b6_ (gold skipped, would drift B2/B5 counts).
+            # P6: +B5 tokens (mirror qa_config mech_code_re; INFO-only, B4 33->36 precedent). P10: +b6_ (nobles skipped, would drift B2/B5 counts).
             if ln.strip().startswith("+") and any(
                 k in ln for k in (
                     "has_magic", "rank_", "has_torch", "has_firesphere",

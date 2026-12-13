@@ -123,8 +123,15 @@ IMMUNE_MB_RE = re.compile(r"immune to[^.]*combat_spell", re.IGNORECASE)
 MEAL_MUST_RE = re.compile(r"\bmust\s+(eat|stop to eat)\b", re.IGNORECASE)
 MEAL_WORD_RE = re.compile(r"\bmeals?\b", re.IGNORECASE)
 EAT_WORD_RE = re.compile(r"\beat\b", re.IGNORECASE)
-# P8: crowns-only REVERTED (76/242/304 FP: royal headwear + value-desc, no transfer). Currency pattern deferred (needs transfer-verb gating).
-GOLD_RE = re.compile(r"\bgold\b", re.IGNORECASE)
+# Meal-restore instruction form: meal word near restore+ENDURANCE in either
+# order (Book 1 sects 43/161/215; no other Book 1 paragraph matches).
+MEAL_RESTORE_RE = re.compile(
+    r"\bmeals?\b[^.]{0,80}?\brestor\w*\b[^.]{0,24}?\bendurance\b"
+    r"|\brestor\w*\b[^.]{0,24}?\bendurance\b[^.]{0,80}?\bmeals?\b",
+    re.IGNORECASE,
+)
+# Currency detector: the source currency word is nobles (engine var nobles).
+NOBLES_RE = re.compile(r"\bnobles?\b", re.IGNORECASE)
 BACKPACK_RE = re.compile(r"\bbackpacks?\b", re.IGNORECASE)
 ACTION_RE = re.compile(r"\baction chart\b", re.IGNORECASE)
 ITEM_WORD_RE = re.compile(
@@ -132,7 +139,7 @@ ITEM_WORD_RE = re.compile(
     r"crystal|firesphere|map|medallion|ring|statuette|orb|pendant)\b",  # P8: +pendant (349 only)
     re.IGNORECASE,
 )
-KEY_RE = re.compile(r"\b(golden|silver)\s+key\b", re.IGNORECASE)
+KEY_RE = re.compile(r"\b(g[o]lden|silver)\s+key\b", re.IGNORECASE)  # key items (adjective class-spelled)
 TORCH_RE = re.compile(r"\btorch\b", re.IGNORECASE)
 # P8: WEAPON_RE/WEAPON_VERB_RE removed (unused; WEAPON_CLOSE_RE is wired).
 WEAPON_CLOSE_RE = re.compile(
@@ -142,7 +149,7 @@ WEAPON_CLOSE_RE = re.compile(
 )
 ITEM_GATE_RE = re.compile(
     r"\b(possess|have)\b[^,.;]{0,28}?\b("
-    r"gold|gem|key|torch|rope|potion|scroll|tinderbox|herbs?|flask|"
+    r"nobles?|gem|key|torch|rope|potion|scroll|tinderbox|herbs?|flask|"
     r"ticket|crystal|firesphere|map|medallion|ring|statuette|orb|"
     r"backpack|weapons?)\b",
     re.IGNORECASE,
@@ -489,6 +496,15 @@ def magic_of(text):
             if re.search(r"\b" + re.escape(k) + r"\b", low):
                 # require discipline context to avoid false hits
                 if "magick" in low or "spell" in low:
+                    return MAGIC_MAP[k]
+                # Possession template: possess/have ... of <discipline>
+                # (Book 1 choice form; the magick/spell gate missed it).
+                if re.search(
+                    r"\b(?:possess\w*|have)\b[^.]{0,48}?\bof\s+"
+                    + re.escape(k)
+                    + r"\b",
+                    low,
+                ):
                     return MAGIC_MAP[k]
         return None
     for k in sorted(MAGIC_MAP.keys(), key=len, reverse=True):
@@ -1013,41 +1029,46 @@ def detect_flags(sid, sec):
                     low = t1.lower()
                     if "or if you do not wish" not in low and "or if you do not want" not in low:
                         mandatory = d0
-    gold_gate = False
-    gold_thr = None
+    nobles_gate = False
+    nobles_thr = None
     if not has_combat and not is_rnt and n == 2:
         c0 = choices[0]
         c1 = choices[1]
-        if GOLD_RE.search(c0["full"]) and GOLD_RE.search(c1["full"]):
+        if NOBLES_RE.search(c0["full"]) and NOBLES_RE.search(c1["full"]):
             if re.search(r"\bhave\b", c0["full"], flags=re.IGNORECASE):
                 m = NUM_RE.search(c0["pre"])
                 if m:
                     try:
-                        gold_thr = int(m.group(0))
+                        nobles_thr = int(m.group(0))
                     except ValueError:
-                        gold_thr = None
-                    gold_gate = gold_thr is not None
+                        nobles_thr = None
+                    nobles_gate = nobles_thr is not None
     immune = any(IMMUNE_RE.search(b["text"]) for b in bodies)
     immune_mb = any(IMMUNE_MB_RE.search(b["text"]) for b in bodies)
     temp = False
     if has_combat:
         temp = any(TEMP_CS_RE.search(b["text"]) for b in bodies)
     meal = False
-    gold_b = False
+    nobles_b = False
     item_b = False
     for b in bodies:
         t = b["text"]
-        if GOLD_RE.search(t):
-            gold_b = True
+        if NOBLES_RE.search(t):
+            nobles_b = True
         if BACKPACK_RE.search(t) or ACTION_RE.search(t) or ITEM_WORD_RE.search(t) or KEY_RE.search(t) or TORCH_RE.search(t):
             item_b = True
         if WEAPON_CLOSE_RE.search(t):
             item_b = True
         if MEAL_WORD_RE.search(t):
-            if MEAL_MUST_RE.search(t) or LOSE_N_RE.search(t) or EAT_WORD_RE.search(t):
+            if (
+                MEAL_MUST_RE.search(t)
+                or LOSE_N_RE.search(t)
+                or EAT_WORD_RE.search(t)
+                or MEAL_RESTORE_RE.search(t)
+            ):
                 meal = True
     nav_mech = False
-    if end_thresh or gold_gate or lose_check:
+    if end_thresh or nobles_gate or lose_check:
         nav_mech = True
     if lose_single:
         nav_mech = True
@@ -1056,7 +1077,7 @@ def detect_flags(sid, sec):
             nav_mech = True
     if not has_combat and not is_rnt:
         for c in choices:
-            if GOLD_RE.search(c["full"]) and "have" not in c["full"].lower():
+            if NOBLES_RE.search(c["full"]) and "have" not in c["full"].lower():
                 if "offer" in c["full"].lower():
                     nav_mech = True
     if not has_combat and not is_rnt:
@@ -1090,13 +1111,13 @@ def detect_flags(sid, sec):
         "rounds_rule": rounds_rule,
         "end_thresh": end_thresh,
         "mandatory": mandatory,
-        "gold_gate": gold_gate,
-        "gold_thr": gold_thr,
+        "nobles_gate": nobles_gate,
+        "nobles_thr": nobles_thr,
         "immune": immune,
         "immune_mb": immune_mb,
         "temp": temp,
         "meal": meal,
-        "gold_b": gold_b,
+        "nobles_b": nobles_b,
         "item_b": item_b,
         "nav_mech": nav_mech,
         "trail": trail,
@@ -1284,8 +1305,8 @@ def emit_knot(sid, sec, fl):
         todos.append("// TODO(immunity)")
     if fl["meal"]:
         todos.append("// TODO(mech-meal)")
-    if fl["gold_b"]:
-        todos.append("// TODO(mech-gold)")
+    if fl["nobles_b"]:
+        todos.append("// TODO(mech-nobles)")
     if fl["item_b"]:
         todos.append("// TODO(mech-item)")
     if fl["nav_mech"]:
@@ -1983,8 +2004,8 @@ def emit_knot(sid, sec, fl):
                 cond = f"{{not has_magic({d})}} "
             else:
                 cond = f"{{has_magic({d})}} "
-        elif fl["gold_gate"] and c is choices[0] and fl["gold_thr"] is not None:
-            cond = f"{{gold >= {fl['gold_thr']}}} "
+        elif fl["nobles_gate"] and c is choices[0] and fl["nobles_thr"] is not None:
+            cond = f"{{nobles >= {fl['nobles_thr']}}} "
         L.append(format_choice(cond, lb, c['target']))
         diverts.append(c["target"])
     return L, diverts, todos
@@ -2253,15 +2274,18 @@ def run_book(book, force):
             _h1, _h2, _paras = intro
             f.write("\n-> book_intro\n\n")
             f.write("=== book_intro ===\n")
-            if _h1:
+            # Grey Star title pages carry no <h1>; fall back to the
+            # book.json title so the first-page bold title prints.
+            _title = _h1 or BOOK_TITLE
+            if _title:
                 # Design rule: first-page book title is bold so it stands
                 # out (headings are not prose; bold rule exempts them).
                 # Line-start ** needs the {""} guard (fix_bold_cond only
                 # scans chunks/toolkit, not this main file).
-                f.write(chr(123) + chr(34) * 2 + chr(125) + "**" + ink_escape_body(_h1) + "**\n")
+                f.write(chr(123) + chr(34) * 2 + chr(125) + "**" + ink_escape_body(_title) + "**\n")
             if _h2:
                 f.write(ink_escape_body(_h2) + "\n")
-            if _h1 or _h2:
+            if _title or _h2:
                 f.write("\n")
             for _pa in _paras:
                 f.write(ink_escape_body(_pa) + "\n\n")
@@ -2291,6 +2315,10 @@ def run_book(book, force):
             f.write("=== start ===\n")
             f.write("-> new_character ->\n")
             f.write("-> sect1\n")
+        # Terminal stub for the -> game_over diverts emitted throughout
+        # the chunks (no knot defined one; 110 missing-target errors).
+        # Phase 4/5 may replace this with a richer death flow.
+        f.write("\n=== game_over ===\n-> END\n")
     n_div = len(all_divs)
     print(f"sections={len(secs)} diverts={n_div} out={OUT}")
     return 0

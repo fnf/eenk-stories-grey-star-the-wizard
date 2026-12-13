@@ -7,13 +7,13 @@ Exit 0 pass, 1 fail (softlocks, static RNT_UNIT miss, directed fail),
 
 MODELING ASSUMPTIONS:
 - STATEFUL walk (info-only reporting; gates unchanged): each walk rolls
-  creation CS/END/gold from the book's rules.ink offsets, then applies per-sect
-  indent-0 literal END losses/gains/full-restores, positive take/add_gold gains,
+  creation CS/END/nobles from the book's rules.ink offsets, then applies per-sect
+  indent-0 literal END losses/gains/full-restores, positive take/add_nobles gains,
   require_meal starvation (-3 when no meal),
   and CRT combat sims
   (engine/crt.ink tables parsed at runtime) with combat_result routing when
-  the outcome target is parseable. END<=0 ends the walk ("dead_end"); gold-gated
-  choices need gold (spend = requirement); gold-blocked walks end "no_gold".
+  the outcome target is parseable. END<=0 ends the walk ("dead_end"); nobles-gated
+  choices need nobles (spend = requirement); nobles-blocked walks end "no_nobles".
   The gated-reachability loop below stays legacy (stateful=False).
   Approximations (counted in the STATEFUL census line): variable END forms,
   variable combat stats, weapon/the Staff bonuses ignored (combat spell/
@@ -24,10 +24,19 @@ MODELING ASSUMPTIONS:
   present (else legacy random movement, preserving graph exploration);
   END losses from the sim apply either way.
 - Book 01 231/339 timeout overestimate + 21->312 rarity documented in output.
+- GS model (cfg gs_combat_model): 6-arg combat(foe,cs,end,allow_evasion,
+  after_rounds,immune); Staff rounds spend min(5,WILLPOWER) (enemy loss x
+  spend, CS unchanged, 999 unscaled), WILLPOWER<=0 fights at CS-6 x1;
+  evade rounds resolve at base CS with GS loss still applied and timeout
+  at after_rounds>0. Creation WILLPOWER is an independent roll.
+- GS walk presets (cfg fuzz_preset_pick=5): only legal choose-5-of-7
+  Lesser Magick sets (21 combos); empty/singleton sets are not legal
+  characters and softlock by construction at all-gated hub sects.
 Seeds are stable via hashlib: same seed set every run.
 """
 import argparse
 import collections
+import itertools
 import pathlib
 import random
 import re
@@ -59,6 +68,8 @@ def main():
     negation = bool(cfg.get("negation", False))
     extra_divs = bool(cfg.get("extra_divs_reachable", False))
     three_stage_21 = bool(cfg.get("rnt21_three_stage", False))
+    gs_model = bool(cfg.get("gs_combat_model", False))
+    fuzz_preset_pick = int(cfg.get("fuzz_preset_pick", 0) or 0)
 
     DIVERT_RE = _common.DIVERT_RE
     CHOICE_RE = _common.CHOICE_RE
@@ -81,22 +92,36 @@ def main():
         vals = [int(x) for x in re.findall(pat, _rules_txt)]
         return collections.Counter(vals).most_common(1)[0][0] if vals else default
 
-    cs_off = _mode_off(r"gs_cs\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", 10)
-    end_off = _mode_off(r"gs_end_max\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", 20)
-    _gold_vals = [int(x) for x in re.findall(
-        r"\bgold\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", _rules_txt)]
-    _gold_roll = bool(_gold_vals) or bool(
-        re.search(r"\bgold\s*=\s*roll_rnt\(\)", _rules_txt))
-    gold_off = (collections.Counter(_gold_vals).most_common(1)[0][0]
-                if _gold_vals else 0)
-    if not _gold_roll:
+    def _mode_off_var(var, default):
+        v = _mode_off(r"%s\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)" % re.escape(var), None)
+        if v is not None:
+            return v
+        # temp-var form: ~ temp r = roll_rnt() ... ~ gs_x = r + N
+        for tv in re.findall(r"(\w+)\s*=\s*roll_rnt\(\)", _rules_txt):
+            v = _mode_off(r"%s\s*=\s*%s\s*\+\s*(\d+)" % (re.escape(var), re.escape(tv)), None)
+            if v is not None:
+                return v
+        return default
+
+    cs_off = _mode_off_var("gs_cs", 10)
+    end_off = _mode_off_var("gs_end", 20)
+    if end_off == 20:
+        end_off = _mode_off(r"gs_end_max\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", 20)
+    will_off = _mode_off_var("gs_willpower", 20)
+    _nobles_vals = [int(x) for x in re.findall(
+        r"\bnobles\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", _rules_txt)]
+    _nobles_roll = bool(_nobles_vals) or bool(
+        re.search(r"\bnobles\s*=\s*roll_rnt\(\)", _rules_txt))
+    nobles_off = (collections.Counter(_nobles_vals).most_common(1)[0][0]
+                if _nobles_vals else 0)
+    if not _nobles_roll:
         _gv = [int(x) for x in re.findall(
-            r"(?:gain_gold|add_gold)\s*\(\s*roll_rnt\(\)\s*\+\s*(\d+)",
+            r"(?:gain_nobles|add_nobles)\s*\(\s*roll_rnt\(\)\s*\+\s*(\d+)",
             _rules_txt)]
         if _gv:
-            _gold_roll = True
-            gold_off = collections.Counter(_gv).most_common(1)[0][0]
-    gold_cap = max([int(x) for x in re.findall(r"\bgold\s*>\s*(\d+)", _rules_txt)] or [50])
+            _nobles_roll = True
+            nobles_off = collections.Counter(_gv).most_common(1)[0][0]
+    nobles_cap = max([int(x) for x in re.findall(r"\bnobles\s*>\s*(\d+)", _rules_txt)] or [50])
 
     # --- CRT tables + ratio bands parsed from engine/crt.ink ---
     crt_enemy = crt_gs = None
@@ -188,6 +213,7 @@ def main():
             calls.append({"variant": m.group(1), "ecs": _lit(1),
                           "eend": _lit(2), "allow_evade": _lit(3) or 0,
                           "evade_rounds": _lit(4) or 1,
+                          "after_rounds": _lit(4) or 0,
                           "immune": _lit(5) or 0,
                           "max_rounds": (_lit(6) if "capped" in m.group(1)
                                           else None)})
@@ -221,9 +247,9 @@ def main():
                     tgt = int(m.group(2))
                     dm = HASDISC_RE.search(cond_label)
                     disc = dm.group(1) if dm else None
-                    gm = re.search(r"gold\s*>=\s*(\d+)", cond_label)
-                    gold = int(gm.group(1)) if gm else None
-                    choices.append((tgt, disc, gold))
+                    gm = re.search(r"nobles\s*>=\s*(\d+)", cond_label)
+                    nobles = int(gm.group(1)) if gm else None
+                    choices.append((tgt, disc, nobles))
         else:
             for ln in lines:
                 m = CHOICE_ANY_RE.match(_strip(ln))
@@ -247,9 +273,9 @@ def main():
                             disc = dm.group(1)
                     else:
                         disc = None
-                    gm = re.search(r"gold\s*>=\s*(\d+)", cond_label)
-                    gold = int(gm.group(1)) if gm else None
-                    choices.append((tgt, disc, gold))
+                    gm = re.search(r"nobles\s*>=\s*(\d+)", cond_label)
+                    nobles = int(gm.group(1)) if gm else None
+                    choices.append((tgt, disc, nobles))
         div_targets = [int(m.group(1)) for ln in lines for m in DIVERT_RE.finditer(_strip(ln))]
         has_rnt = "roll_rnt()" in txt
         has_mandatory = False
@@ -282,11 +308,29 @@ def main():
                         end_gain += int(expr)
                 else:
                     end_var += 1
-        gold_gain = sum(int(x) for x in re.findall(
-            r"(?:take_gold|add_gold|gain_gold|_gain_gold)\s*\(\s*(\d+)\s*\)",
+        will_loss = will_gain = will_var = 0
+        for ln in lines:
+            if ln[:1].isspace():
+                continue
+            s = _strip(ln).strip()
+            m = re.search(r"spend_willpower\s*\(\s*(\d+)\s*\)", s)
+            if m:
+                will_loss += int(m.group(1))
+                continue
+            m = re.match(r"~?\s*gs_willpower\s*=\s*gs_willpower\s*([+-])\s*(.+)$", s)
+            if m:
+                expr = m.group(2).strip()
+                if re.fullmatch(r"\d+", expr):
+                    if m.group(1) == "-":
+                        will_loss += int(expr)
+                    else:
+                        will_gain += int(expr)
+                else:
+                    will_var += 1
+        nobles_gain = sum(int(x) for x in re.findall(
+            r"(?:take_nobles|add_nobles|gain_nobles|_gain_nobles)\s*\(\s*(\d+)\s*\)",
             _stxt))
-        meals_req = [int(x) for x in re.findall(
-            r"require_meal\s*\(\s*(\d+)\s*\)", _stxt)]
+        meals_req = re.findall(r"require_meal\s*\(\s*\)", _stxt)
         heal0 = bool(re.search(r"section_restore\s*\(\s*0\s*\)", _stxt))
         combats = _parse_combat_calls(_stxt)
         route = {}
@@ -302,7 +346,9 @@ def main():
                 "txt_has_gameover": "-> game_over" in txt,
                 "end_loss": end_loss, "end_gain": end_gain,
                 "end_full": end_full, "end_var": end_var,
-                "gold_gain": gold_gain, "meals_req": meals_req,
+                "will_loss": will_loss, "will_gain": will_gain,
+                "will_var": will_var,
+                "nobles_gain": nobles_gain, "meals_req": meals_req,
                 "heal0": heal0, "combats": combats, "route": route}
 
     info = {s: parse_knot(s) for s in knots}
@@ -311,8 +357,8 @@ def main():
     _cb_var = sum(1 for v in info.values() for c in v["combats"]
                   if c["ecs"] is None or c["eend"] is None)
     _ev_var = sum(v["end_var"] for v in info.values())
-    print(f"STATEFUL census (info only): cs_off={cs_off} end_off={end_off} "
-          f"gold_roll={_gold_roll} gold_off={gold_off} gold_cap={gold_cap} "
+    print(f"STATEFUL census (info only): cs_off={cs_off} end_off={end_off} will_off={will_off} gs_model={gs_model} "
+          f"nobles_roll={_nobles_roll} nobles_off={nobles_off} nobles_cap={nobles_cap} "
           f"crt={'ok' if crt_enemy else 'MISSING'} combats={_cb_total} "
           f"combat_var={_cb_var} end_var_lines={_ev_var}")
 
@@ -336,7 +382,7 @@ def main():
     discs = list(_common.DISCS)
 
     state_stats = {"record": True, "dead_by_sect": collections.Counter(),
-                   "no_gold": 0, "end_at_terminal": [], "combat_sims": 0,
+                   "no_nobles": 0, "end_at_terminal": [], "combat_sims": 0,
                    "combat_var_eend": 0, "combat_var_ecs": 0}
 
     def _sim_combat(cb, discs_set, rng, st):
@@ -353,6 +399,43 @@ def main():
             if cb["eend"] is None:
                 state_stats["combat_var_eend"] += 1
         foe_end = cb["eend"] if cb["eend"] is not None else 24
+        if gs_model:
+            # Grey Star Staff model (engine/toolkit.ink combat()):
+            # spend min(5,WILLPOWER) while WILLPOWER>0 (CS unchanged,
+            # enemy loss x spend, 999 sentinel unscaled; GS loss
+            # unscaled); WILLPOWER<=0 fights at CS-6 x1 (staff_lost and
+            # dagger/temp_cs_mod not modelled: census approximations).
+            # Evade rounds resolve at base CS (GS loss applies, enemy
+            # loss ignored); after_rounds>0 times out at that round.
+            after = cb.get("after_rounds", 0) or 0
+            for rnd in range(1, 201):
+                evading = bool(cb["allow_evade"]) and rnd >= (cb["evade_rounds"] or 1) and rng.random() < 0.5
+                spend = 0
+                eff = st["cs"]
+                if not evading and st.get("willpower", 0) > 0:
+                    spend = min(5, st["willpower"])
+                elif not evading:
+                    eff = st["cs"] - 6
+                col = _ratio_to_col(eff - cb["ecs"])
+                rnt = rng.randint(0, 9)
+                el_base = crt_enemy[col][rnt]
+                ll = crt_gs[col][rnt]
+                if spend:
+                    st["willpower"] -= spend
+                if ll >= 999:
+                    st["end"] = 0
+                    return "dead"
+                st["end"] -= ll
+                if st["end"] <= 0:
+                    return "dead"
+                if evading:
+                    return "evaded"
+                foe_end = 0 if el_base >= 999 else max(0, foe_end - el_base * (spend if spend else 1))
+                if foe_end <= 0:
+                    return "win"
+                if after > 0 and rnd >= after:
+                    return "timeout"
+            return "timeout"
         eff = st["cs"]
         if "combat spell" in discs_set and not cb["immune"]:
             eff += 2
@@ -387,15 +470,19 @@ def main():
             st["end"] = min(st["end_max"], st["end"] + v["end_gain"])
         if v["end_loss"]:
             st["end"] -= v["end_loss"]
-        if v["gold_gain"]:
-            st["gold"] = min(gold_cap, st["gold"] + v["gold_gain"])
+        if v["nobles_gain"]:
+            st["nobles"] = min(nobles_cap, st["nobles"] + v["nobles_gain"])
+        if gs_model:
+            # WILLPOWER may go negative (ruling (a)); no clamp either way.
+            if v.get("will_gain"):
+                st["willpower"] = st.get("willpower", 0) + v["will_gain"]
+            if v.get("will_loss"):
+                st["willpower"] = st.get("willpower", 0) - v["will_loss"]
         if st["end"] <= 0:
             return True, None
-        for warg in v["meals_req"]:
+        for _req in v["meals_req"]:
             if st["meals"] > 0:
                 st["meals"] -= 1
-            elif warg == 1 and "Hunting" in discs_set:
-                pass
             else:
                 st["end"] -= 3
             if st["end"] <= 0:
@@ -421,12 +508,13 @@ def main():
         cur = start
         if stateful:
             st = {"cs": cs_off + rng.randint(0, 9),
+                  "willpower": will_off + rng.randint(0, 9),
                   "end_max": end_off + rng.randint(0, 9),
-                  "gold": (gold_off + rng.randint(0, 9)) if _gold_roll else 0,
+                  "nobles": (nobles_off + rng.randint(0, 9)) if _nobles_roll else 0,
                   "meals": 1}
             st["end"] = st["end_max"]
         else:
-            st = {"cs": 0, "end_max": 0, "end": 0, "gold": 0, "meals": 0}
+            st = {"cs": 0, "willpower": 0, "end_max": 0, "end": 0, "nobles": 0, "meals": 0}
         for _ in range(max_steps):
             v = info[cur]
             if stateful:
@@ -447,19 +535,19 @@ def main():
                 avail = []
                 _disc_ok = []
                 _req_map = {}
-                for tgt, disc, gold in v["choices"]:
+                for tgt, disc, nobles in v["choices"]:
                     if disc is not None:
                         if negation and disc.startswith("!"):
                             if disc[1:] in discs_set:
                                 continue
                         elif disc not in discs_set:
                             continue
-                    _disc_ok.append((tgt, gold))
-                for tgt, gold in _disc_ok:
-                    if stateful and gold is not None and st["gold"] < gold:
+                    _disc_ok.append((tgt, nobles))
+                for tgt, nobles in _disc_ok:
+                    if stateful and nobles is not None and st["nobles"] < nobles:
                         continue
                     avail.append(tgt)
-                    _req_map.setdefault(tgt, gold)
+                    _req_map.setdefault(tgt, nobles)
                 if extra_divs:
                     for d in set(v["divs"]):
                         if d not in set(t for t, _, _ in v["choices"]):
@@ -467,13 +555,13 @@ def main():
                 if not avail:
                     if _disc_ok:
                         if state_stats["record"]:
-                            state_stats["no_gold"] += 1
-                        return path, "no_gold"
+                            state_stats["no_nobles"] += 1
+                        return path, "no_nobles"
                     return path, "softlock_no_choice"
                 cur = rng.choice(avail)
                 _req = _req_map.get(cur)
                 if _req and stateful:
-                    st["gold"] = max(0, st["gold"] - _req)
+                    st["nobles"] = max(0, st["nobles"] - _req)
                 path.append(cur)
                 continue
             if v["has_rnt"]:
@@ -557,14 +645,22 @@ def main():
         return path, "max_steps"
 
     configs = []
-    configs.append(("all-empty", set()))
-    configs.append(("all-full", set(discs)))
-    for d in discs:
-        configs.append(("single-" + d, {d}))
-    rng_master = random.Random(12345)
-    for i in range(5):
-        s = set(rng_master.sample(discs, 5))
-        configs.append(("random5-%d" % i, s))
+    if gs_model and fuzz_preset_pick:
+        # Legal Grey Star characters only: every choose-5-of-7 Lesser
+        # Magick set (21). Empty/singleton presets are not legal and
+        # softlock by construction at fully-gated hub sects (cf.
+        # qa_state_bfs Phase 5a preset adaptation).
+        for combo in itertools.combinations(discs, fuzz_preset_pick):
+            configs.append(("choose%d-%s" % (fuzz_preset_pick, "+".join(combo)), set(combo)))
+    else:
+        configs.append(("all-empty", set()))
+        configs.append(("all-full", set(discs)))
+        for d in discs:
+            configs.append(("single-" + d, {d}))
+        rng_master = random.Random(12345)
+        for i in range(5):
+            s = set(rng_master.sample(discs, 5))
+            configs.append(("random5-%d" % i, s))
 
     total_runs = 0
     visit_counts = collections.Counter()
@@ -616,7 +712,7 @@ def main():
     _eat_low = sum(1 for x in _eat if x <= 5)
     _dead_top = sorted(_ss["dead_by_sect"].items(), key=lambda kv: -kv[1])[:10]
     print(f"STATEFUL (info only): dead_end_runs={sum(_ss['dead_by_sect'].values())} "
-          f"dead_top={_dead_top} no_gold_runs={_ss['no_gold']} "
+          f"dead_top={_dead_top} no_nobles_runs={_ss['no_nobles']} "
           f"terminal_end_min={_eat_min} terminal_end_median={_eat_med} "
           f"terminal_end_le5={_eat_low}/{len(_eat)} combat_sims={_ss['combat_sims']} "
           f"combat_var_ecs={_ss['combat_var_ecs']} combat_var_eend={_ss['combat_var_eend']}")
@@ -648,8 +744,11 @@ def main():
                     vc.add(s)
         per_cfg[cfg_name] = vc
         print(f"  {cfg_name}: visited={len(vc)}")
-    gated_only = sorted(per_cfg["all-full"] - per_cfg["all-empty"])
-    print(f"GATED_ONLY (full but not empty): count={len(gated_only)} list={gated_only}")
+    if "all-full" in per_cfg and "all-empty" in per_cfg:
+        gated_only = sorted(per_cfg["all-full"] - per_cfg["all-empty"])
+        print(f"GATED_ONLY (full but not empty): count={len(gated_only)} list={gated_only}")
+    else:
+        print(f"GATED_ONLY (legal-preset mode): presets={len(per_cfg)} (info only)")
     print("\nCOMBAT branch coverage (evade vs win targets, info only):")
     for s in sorted([x for x in knots if info[x]['has_evade']]):
         print(f"  sect{s}: divs={info[s]['divs']} visited={visit_counts.get(s, 0)}")
@@ -670,6 +769,41 @@ def main():
             if sid in mix_skip:
                 print(f"  sect{sid} mixed 1-gated+2-way RNT (manually verified) OK (by-design skip)")
                 passed += 1
+                continue
+            if sid in bespoke and book != "03":
+                # GS bespoke shape (cfg rnt_bespoke_skip): a has_magic
+                # bypass divert plus a parity (even/odd) roll_rnt split.
+                # Enumerate 0-9 statically: evens/odds must partition the
+                # range and {bypass, even_tgt, odd_tgt} == divs set.
+                bypass_tgt = None
+                bm = re.search(r"has_magic\(\w+\):\s*\n\s*->\s*sect(\d+)", txt)
+
+                if bm:
+                    bypass_tgt = int(bm.group(1))
+                evens = {int(v) for op, v in conds if op == "=="}
+                even_tgt = odd_tgt = None
+                cm = re.search(r"\{roll[^\n]*:\s*\n(?:[^\n]*\n){0,3}?[^\n]*->\s*sect(\d+)", txt)
+
+
+
+
+
+                if cm:
+                    even_tgt = int(cm.group(1))
+                dm2 = re.findall(r"->\s*sect(\d+)", txt)
+                if dm2:
+                    odd_tgt = int(dm2[-1])
+                hit = set()
+                if bypass_tgt is not None:
+                    hit.add(bypass_tgt)
+                if even_tgt is not None and odd_tgt is not None and evens:
+                    for r in range(10):
+                        hit.add(even_tgt if r in evens else odd_tgt)
+                ok = (hit == set(divs) and bool(evens) and evens <= set(range(10))
+                      and 0 < len([r for r in range(10) if r not in evens]))
+                if ok:
+                    passed += 1
+                print(f"  sect{sid} bespoke parity+bypass: divs={divs} bypass={bypass_tgt} even={even_tgt} odd={odd_tgt} evens={sorted(evens)} {'OK' if ok else 'MISS'}")
                 continue
             if sid in bespoke and book == "03":
                 ok = False

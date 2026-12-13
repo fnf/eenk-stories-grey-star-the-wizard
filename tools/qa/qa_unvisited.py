@@ -1,5 +1,22 @@
 #!/usr/bin/env python3
-"""Book-01 diagnostic: unvisited-knot incoming analysis. No prose."""
+"""Book-01 diagnostic gate: live unreachable-knot census. No prose.
+
+Phase 5b rewrite: the Phase 1 version carried a hardcoded
+Lone-Wolf unvisited sect list and printed raw knot lines (prose) to
+stdout. This version derives everything live from the generated
+chunks and prints sect numbers/counts/types only:
+
+- stateless BFS from sect1 over all diverts: unreachable knots must
+  be exactly cfg orphan_allow (measured [110, 342]); anything else
+  fails;
+- per-unreachable incoming sources (sect numbers) + outgoing
+  targets (sect numbers);
+- INFO census: knots whose every incoming divert sits on a gated
+  line (has_magic / nobles>= / gs_* condition on a choice line);
+- INFO census: knots with zero incoming diverts overall.
+
+Exit 0 pass, 1 fail, 2 usage/env error.
+"""
 import argparse
 import collections
 import pathlib
@@ -13,97 +30,53 @@ ap = argparse.ArgumentParser(description="book01 diagnostic qa_unvisited")
 _common.add_book_args(ap)
 args = ap.parse_args()
 BOOK_DIR = _common.resolve_book_dir(args, __file__)
-_cfg = _common.load_qa_config(BOOK_DIR)
-if _cfg.get("book") != "01":
+cfg = _common.load_qa_config(BOOK_DIR)
+if cfg.get("book") != "01":
     print("ERROR qa_unvisited is a book01-only diagnostic; use --book 01", file=sys.stderr)
     sys.exit(2)
-print(f"BOOK 01 dir={BOOK_DIR.name} (diagnostic, info only)")
+print(f"BOOK 01 dir={BOOK_DIR.name} (diagnostic gate)")
 
-DIVERT_RE = _common.DIVERT_RE
-CHOICE_RE = _common.CHOICE_RE
 knots, _ = _common.load_knots(BOOK_DIR)
+DIVERT_RE = _common.DIVERT_RE
+GATED_LINE_RE = re.compile(r"has_magic\(|nobles\s*>=|gs_end\s*(>=|<=|>|<)|gs_willpower\s*(>=|<=|>|<)|gs_cs\s*(>=|<=|>|<)")
 
-incoming = collections.defaultdict(list)
+incoming = collections.defaultdict(list)  # tgt -> [(src, gated_bool)]
+outgoing = {}
 for sid, lines in knots.items():
+    tgts = []
     for ln in lines:
-        for m in DIVERT_RE.finditer(ln):
-            tgt = int(m.group(1))
-            s = ln.strip()
-            typ = "divert"
-            if s.startswith("+"):
-                typ = "choice"
-                if "has_magic" in s:
-                    typ = "choice-gated"
-                elif "gold" in s:
-                    typ = "choice-gold"
-            elif "roll" in s or "{roll" in s:
-                typ = "rnt-branch"
-            elif "has_magic" in s:
-                typ = "mandatory?"
-            elif "lost" in s:
-                typ = "lose_check"
-            elif "gs_end" in s:
-                typ = "end_gate"
-            elif "combat_result" in s:
-                typ = "combat-branch"
-            elif "{0 ==" in s or "{0==" in s:
-                typ = "unreachable-placeholder-OBSOLETE"
-            incoming[tgt].append((sid, typ, s[:120]))
+        clean = _common.strip_ink_comment(ln)
+        gated = bool(GATED_LINE_RE.search(clean))
+        for m in DIVERT_RE.finditer(clean):
+            t = int(m.group(1))
+            tgts.append(t)
+            incoming[t].append((sid, gated))
+    outgoing[sid] = tgts
 
-unvis = [5, 57, 93, 109, 122, 164, 227, 244, 271, 348]
-for t in unvis:
-    print(f"\nsect{t} incoming ({len(incoming[t])}):")
-    for src, typ, ln in incoming[t]:
-        print(f"  from sect{src} [{typ}] :: {ln[:100]}")
-    divs = [int(m.group(1)) for ln in knots[t] for m in DIVERT_RE.finditer(ln)]
-    print(f"  outgoing: {divs}")
-    print("  code lines:")
-    for ln in knots[t]:
-        s = ln.strip()
-        if s.startswith(("~", "{", "}", "-", "+", "#", "/", "->")) or "TODO" in s or "combat" in s or "roll_rnt" in s:
-            if s.startswith("+"):
-                m = CHOICE_RE.match(ln)
-                if m:
-                    lab = re.sub(r"^\{[^}]*\}\s*", "", m.group(1).strip())
-                    bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*\s*$", lab.strip())
-                    if bm:
-                        lab = bm.group(1).strip()
-                    print(f"    + [len={len(lab)} gated={'has_magic' in s} gold={'gold' in s}] -> sect{m.group(2)}")
-                else:
-                    print("    + ???")
-            else:
-                if "combat" in s:
-                    s = re.sub(r'combat(?:_capped)?\(".*?",', 'combat("[NAME]",', s)
-                print(f"    {s[:120]}")
+seen = set()
+stack = [1] if 1 in knots else []
+while stack:
+    x = stack.pop()
+    if x in seen or x not in knots:
+        continue
+    seen.add(x)
+    stack.extend(outgoing.get(x, []))
+unreachable = sorted(set(knots) - seen)
+orphan_allow = sorted(cfg.get("orphan_allow", []))
+print(f"reachable={len(seen)}/{len(knots)} unreachable={unreachable} orphan_allow={orphan_allow}")
+for sid in unreachable:
+    srcs = sorted({s for s, _g in incoming.get(sid, [])})
+    print(f"  sect{sid} incoming_from={srcs} outgoing={outgoing.get(sid, [])}")
 
-print("\n--- link_graph.tsv incoming for unvisited ---")
-try:
-    lg = (BOOK_DIR / "ingest_output" / "link_graph.tsv").read_text(encoding="utf-8").splitlines()
-    print(f"header: {lg[0]}")
-    for line in lg[:5]:
-        print(line[:200])
-    for line in lg[1:]:
-        for u in unvis:
-            if f"sect{u}.htm" in line or f"\t{u}\t" in line or f" {u} " in line:
-                print(line[:300])
-                break
-except Exception as e:
-    print(f"link_graph read err: {e}")
+zero_incoming = sorted(s for s in knots if not incoming.get(s))
+print(f"INFO zero_incoming count={len(zero_incoming)} sects={zero_incoming}")
 
-print("\n--- sect231/339 structure (evade+rounds?) ---")
-for sid in [231, 339, 203]:
-    print(f"\nsect{sid}:")
-    for ln in knots[sid]:
-        s = ln.strip()
-        if s.startswith(("~", "{", "}", "-", "+", "#", "/", "->")) or "TODO" in s or "combat" in s or "roll_rnt" in s:
-            if s.startswith("+"):
-                m = CHOICE_RE.match(ln)
-                if m:
-                    lab = re.sub(r"^\{[^}]*\}\s*", "", m.group(1).strip())
-                    bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*\s*$", lab.strip())
-                    if bm:
-                        lab = bm.group(1).strip()
-                    print(f"    + [len={len(lab)}] -> sect{m.group(2)}")
-            else:
-                s2 = re.sub(r'combat(?:_capped)?\(".*?",', 'combat("[NAME]",', s)
-                print(f"    {s2[:140]}")
+gated_only = sorted(
+    s for s in knots
+    if s != 1 and incoming.get(s) and all(g for _src, g in incoming[s])
+)
+print(f"INFO gated_only_incoming count={len(gated_only)} sects={gated_only}")
+
+bad = [s for s in unreachable if s not in orphan_allow]
+print(f"QA_UNVISITED book=01 {'PASS' if not bad else 'FAIL:unreachable=' + str(bad)}")
+sys.exit(1 if bad else 0)

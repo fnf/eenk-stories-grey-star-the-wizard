@@ -9,13 +9,19 @@
 //   CS = RNT + 10, ENDURANCE = RNT + 20, WILLPOWER = RNT + 20
 //   (War of the Wizards: WILLPOWER fixed 50, ENDURANCE 30)
 //   choose 5 of 7 Lesser Magicks; Wizard's Staff is automatic (only weapon)
-//   combat ratio = CS - enemy CS; each Staff round spends >= 1 WILLPOWER;
-//   enemy ENDURANCE loss = CRT table value x WILLPOWER spent that round
-//   no Healing discipline (potions/magic restore); uneaten Meal = -3 END
+//   Staff combat: each round choose a WILLPOWER spend (menu capped at 5,
+//   see the combat tunnel below); enemy ENDURANCE loss = CRT table value
+//   x WILLPOWER spent that round; Grey Star loss is the unscaled value
+//   no Staff magic (WILLPOWER <= 0 or Staff lost): CS - 6, unscaled loss
+//   Jewelled Dagger (when carried): an extra per-round weapon choice,
+//   CS + 1, no WILLPOWER spend, unscaled loss (see decisions.log (b))
+//   no Healing discipline (potions/magic restore); uneaten Meal = -3 END,
+//   with no wilderness exemption in Book 1 (see require_meal below)
+//   currency is Nobles (see decisions.log (c))
 //   WILLPOWER may exceed its starting value and may go negative;
-//   at <= 0 no magic can be cast. TODO(GS-COMBAT-01): confirm the exact
-//   mandated-spell shortfall rule (summary: 2 END per WILLPOWER lacking)
-//   against Book 1 and encode it in spend_willpower before gating.
+//   at <= 0 no magic can be cast. Mandated-spell shortfall uses the plain
+//   spend path: simply subtract (may go negative), no ENDURANCE penalty
+//   (decided ruling (a); see spend_willpower below).
 
 // ---------- State ----------
 VAR gs_cs = 0
@@ -27,10 +33,24 @@ VAR gs_dead = 0
 LIST LesserMagicks = Sorcery, Enchantment, Elementalism, Alchemy, Prophecy, Psychomancy, Evocation
 VAR magicks = ()
 
-VAR gold = 0
+VAR nobles = 0
 VAR meals = 0
 VAR combat_result = "" // "win" | "dead" | "evaded" | "timeout"
 VAR last_rnt = 0
+
+// Shared combat state. staff_lost is set by sections that take the Staff;
+// has_dagger is set by character creation (book01/rules.ink gift choice,
+// which keeps setting the flag here; it is declared only here).
+VAR staff_lost = 0
+VAR has_dagger = 0
+
+// Temporary Combat Skill modifier for the current combat only
+// (Phase 4a enrich_p1): set before a combat tunnel call and cleared
+// right after it returns. temp_cs_mod_rounds = 0 means the modifier
+// applies for the whole combat; a positive value limits it to that
+// many opening rounds. Consumed in combat() below (eff_base).
+VAR temp_cs_mod = 0
+VAR temp_cs_mod_rounds = 0
 
 // Per-book gear/items lists live in bookXX/rules.ink (series has no
 // fixed backpack/special-item lists equivalent to draft-era defaults).
@@ -49,70 +69,197 @@ VAR last_rnt = 0
 
 === function spend_willpower(n) ===
 // Deduct n WILLPOWER (may go negative; <= 0 blocks further casting).
-// TODO(GS-COMBAT-01): mandated-spell shortfall handling (see header).
+// Mandated spells use this same plain path (ruling (a), decisions.log):
+// when a mandated cast exceeds current WILLPOWER, simply subtract the
+// full amount, even below zero. There is no ENDURANCE penalty for the
+// shortfall. No separate mandated-cast helper exists: no caller emits
+// one yet (draft gates mandated choices on has_magic only), so enrich
+// passes call spend_willpower directly.
 ~ gs_willpower = gs_willpower - n
 
-// ---------- Death / meals / gold ----------
+// ---------- Death / meals / nobles ----------
 === function check_death() ===
 { gs_end <= 0:
     ~ gs_dead = 1
 }
 
-=== function require_meal(wilderness) ===
-// Eating consumes 1 meal; going without costs 3 END (outside wilderness).
+=== function require_meal() ===
+// Eating consumes 1 meal; going without costs 3 END. Book 1 gives no
+// wilderness exemption: being instructed to eat with no meal costs the
+// same 3 END anywhere, so this takes no wilderness argument.
 { meals > 0:
     ~ meals = meals - 1
 - else:
-    { not wilderness:
-        ~ gs_end = gs_end - 3
-    }
+    ~ gs_end = gs_end - 3
 }
 ~ check_death()
 
-=== function add_gold(n) ===
-~ gold = gold + n
+=== function add_nobles(n) ===
+~ nobles = nobles + n
 
-=== function take_gold(n) ===
-{ gold >= n:
-    ~ gold = gold - n
+=== function take_nobles(n) ===
+{ nobles >= n:
+    ~ nobles = nobles - n
     ~ return 1
 - else:
     ~ return 0
 }
 
 // ---------- Combat (Wizard's Staff) ----------
-=== combat(enemy_cs, enemy_end) ===
-// Skeleton tunnel knot: one RNT per round, auto-spends the 1-WILLPOWER
-// minimum. Call as a tunnel: -> combat(enemy_cs, enemy_end) ->
-// Outcome on return is in combat_result. TODO(GS-COMBAT-01): player
-// WILLPOWER-spend choice UX, evasion, per-book variants; enemy loss must
-// be table value x WILLPOWER spent once the choice lands.
+=== combat(foe_name, enemy_cs, enemy_end, allow_evasion, after_rounds, immune_mb) ===
+// Tunnel knot. Call exactly as draft emits (6 positional args):
+//   -> combat("Name", enemy_cs, enemy_end, allow, rounds, immune) ->
+// Param notes:
+//   foe_name is used only in the loud entry header below.
+//   allow_evasion: draft marks 1 when the section allows evasion.
+//   after_rounds: the draft evade_rounds value (0 = anytime/no cap).
+//     Evasion is offered once combat_round >= after_rounds (or every
+//     round when after_rounds <= 0); if after_rounds > 0 and the enemy
+//     is still alive at the end of that round, the tunnel returns with
+//     combat_result "timeout" (win/dead/evaded take precedence).
+//   immune_mb: legacy param kept for draft-call compatibility. There is
+//     no Mindblast in Grey Star (the draft regex that fills this yields
+//     0), so it is accepted and ignored.
+//   Temporary modifiers: eff_base = gs_cs + temp_cs_mod (whole combat,
+//     or opening temp_cs_mod_rounds rounds when > 0). Enrich sets and
+//     clears these around the tunnel call; they never persist past it.
+// Per-round weapon choices (never more than 7 visible, bound is 8):
+//   Staff magic spends 1..5 (only spends <= current WILLPOWER; the cap
+//   of 5 keeps the per-round menu inside the bound, and repeat spending
+//   across rounds covers larger total spends) - CS unchanged, enemy
+//   loss x spend, Grey Star loss unscaled.
+//   Staff normal (WILLPOWER <= 0 or staff_lost) - CS - 6, no spend, x1.
+//   Jewelled Dagger (has_dagger) - CS + 1, no spend, x1. This is an
+//   additional per-round choice next to the Staff choices, per the
+//   finalized dagger ruling (decisions.log (b)); it does not stack a
+//   bonus onto Staff-spend rounds.
+//   Evade (allow_evasion, from after_rounds as above) - that round is
+//   calculated at base CS with no spend; enemy loss is ignored, Grey
+//   Star loss still applies (Book 1 evasion rule).
+// CRT sentinel 999 (either column) is handled before any scaling:
+// enemy 999 = instant kill, Grey Star 999 = death (see crt.ink header).
+// Outcome on return is in combat_result: "win" | "dead" | "evaded" |
+// "timeout".
 ~ temp foe_end = enemy_end
+~ temp combat_round = 0
 ~ combat_result = ""
-- (round)
+{""}**Combat: {foe_name}.**
+- (round_loop)
 { foe_end <= 0:
     ~ combat_result = "win"
     ->->
 }
-{ gs_dead:
+{ gs_end <= 0:
+    ~ combat_result = "dead"
+    ~ gs_dead = 1
+    ->->
+}
+~ combat_round = combat_round + 1
+~ temp eff_base = gs_cs
+{ temp_cs_mod_rounds <= 0 or combat_round <= temp_cs_mod_rounds:
+    ~ eff_base = gs_cs + temp_cs_mod
+}
+~ temp eff_cs = gs_cs
+~ temp willpower_spend = 0
+~ temp foe_multiplier = 1
+~ temp evading = 0
+Choose how to fight this round.
++ {not staff_lost and gs_willpower >= 1} [Spend 1 WILLPOWER on the Staff.] **Spend 1 WILLPOWER on the Staff.**
+    ~ eff_cs = eff_base
+    ~ willpower_spend = 1
+    ~ foe_multiplier = 1
++ {not staff_lost and gs_willpower >= 2} [Spend 2 WILLPOWER on the Staff.] **Spend 2 WILLPOWER on the Staff.**
+    ~ eff_cs = eff_base
+    ~ willpower_spend = 2
+    ~ foe_multiplier = 2
++ {not staff_lost and gs_willpower >= 3} [Spend 3 WILLPOWER on the Staff.] **Spend 3 WILLPOWER on the Staff.**
+    ~ eff_cs = eff_base
+    ~ willpower_spend = 3
+    ~ foe_multiplier = 3
++ {not staff_lost and gs_willpower >= 4} [Spend 4 WILLPOWER on the Staff.] **Spend 4 WILLPOWER on the Staff.**
+    ~ eff_cs = eff_base
+    ~ willpower_spend = 4
+    ~ foe_multiplier = 4
++ {not staff_lost and gs_willpower >= 5} [Spend 5 WILLPOWER on the Staff.] **Spend 5 WILLPOWER on the Staff.**
+    ~ eff_cs = eff_base
+    ~ willpower_spend = 5
+    ~ foe_multiplier = 5
++ {staff_lost or gs_willpower <= 0} [Fight without Staff magic.] **Fight without Staff magic.**
+    ~ eff_cs = eff_base - 6
+    ~ willpower_spend = 0
+    ~ foe_multiplier = 1
++ {has_dagger != 0} [Fight with the Jewelled Dagger.] **Fight with the Jewelled Dagger.**
+    ~ eff_cs = eff_base + 1
+    ~ willpower_spend = 0
+    ~ foe_multiplier = 1
++ {allow_evasion != 0 and (after_rounds <= 0 or combat_round >= after_rounds)} [Evade combat.] **Evade combat.**
+    ~ eff_cs = eff_base
+    ~ willpower_spend = 0
+    ~ foe_multiplier = 1
+    ~ evading = 1
+- (resolve_round)
+{ willpower_spend > 0:
+    ~ spend_willpower(willpower_spend)
+}
+~ temp rnt = roll_rnt()
+~ last_rnt = rnt
+~ temp col = ratio_to_col(eff_cs - enemy_cs)
+~ temp eloss_base = crt_enemy_loss(col, rnt)
+~ temp eloss_scaled = 0
+{ eloss_base >= 999:
+    ~ eloss_scaled = 999
+- else:
+    ~ eloss_scaled = eloss_base * foe_multiplier
+}
+~ temp gloss_raw = crt_gs_loss(col, rnt)
+{ gloss_raw >= 999:
+    ~ gs_end = 0
+- else:
+    ~ gs_end = gs_end - gloss_raw
+}
+{ not evading:
+    { eloss_base >= 999:
+        ~ foe_end = 0
+    - else:
+        ~ foe_end = foe_end - eloss_scaled
+    }
+    { foe_end < 0:
+        ~ foe_end = 0
+    }
+}
+~ check_death()
+{""}**Round {combat_round} result.** RNT {rnt}. Combat Skill used: {eff_cs}.
+{ willpower_spend > 0:
+    {""}**WILLPOWER spent: {willpower_spend}. WILLPOWER remaining: {gs_willpower}.**
+}
+{ evading:
+    Enemy END loss: ignored this round. Enemy END remaining: {foe_end}.
+- else:
+    { eloss_base >= 999:
+        Enemy END loss: instant kill. Enemy END remaining: 0.
+    - else:
+        Enemy END loss: {eloss_scaled}. Enemy END remaining: {foe_end}.
+    }
+}
+{ gloss_raw >= 999:
+    ENDURANCE loss: fatal. ENDURANCE remaining: 0.
+- else:
+    ENDURANCE loss: {gloss_raw}. ENDURANCE remaining: {gs_end}.
+}
+{ gs_end <= 0:
     ~ combat_result = "dead"
     ->->
 }
-~ spend_willpower(1)
-~ temp rnt = roll_rnt()
-~ last_rnt = rnt
-~ temp col = ratio_to_col(gs_cs - enemy_cs)
-~ temp eloss = crt_enemy_loss(col, rnt)
-~ temp gloss = crt_gs_loss(col, rnt)
-{ eloss >= 999:
-    ~ foe_end = 0
-- else:
-    ~ foe_end = foe_end - eloss
+{ evading:
+    ~ combat_result = "evaded"
+    ->->
 }
-{ gloss >= 999:
-    ~ gs_end = 0
-- else:
-    ~ gs_end = gs_end - gloss
+{ foe_end <= 0:
+    ~ combat_result = "win"
+    ->->
 }
-~ check_death()
--> round
+{ after_rounds > 0 and combat_round >= after_rounds:
+    ~ combat_result = "timeout"
+    ->->
+}
+-> round_loop
