@@ -16,10 +16,11 @@ Grey Star mechanics differ from Lone Wolf (Combat Skill / Endurance /
 Willpower, 5 of 7 Lesser Magicks, Wizard's Staff combat spending
 Willpower); see `TOOLCHAIN.md` and each book's `rules.ink`.
 
-Status: Books 1–2 (*Grey Star the Wizard* / *The Forbidden City*) are
-complete and built by `python tools/build.py --book 01` /
-`python tools/build.py --book 02` (all QA gates wired in their
-pipelines). Books 3–4 not yet started; each is scaffolded fresh from
+Status: Books 1–3 (*Grey Star the Wizard* / *The Forbidden City* /
+*Beyond the Nightmare Gate*) are complete and built by
+`python tools/build.py --book 01` / `python tools/build.py --book 02` /
+`python tools/build.py --book 03` (all QA gates wired in their
+pipelines). Book 4 not yet started; it is scaffolded fresh from
 the shared pipeline when its turn comes.
 
 Layout:
@@ -37,8 +38,8 @@ materials into the gitignored `./Materials/` directory (or set
 
 `eenk-converter.json` (repo root) is the eenky converter manifest:
 eenky reads it to list and build the available books directly from
-this repo. It lists only completed books (Books 1–2; Books 3–4
-will be added as each port lands). Each item's `lastUpdateTime` is
+this repo. It lists only completed books (Books 1–3; Book 4
+will be added as its port lands). Each item's `lastUpdateTime` is
 the committer time (UTC) of the last commit that changed that book's
 output-determining files (`bookNN/rules.ink`, `bookNN/tools/`,
 `bookNN/book.json`) — never a shared/cloned timestamp. After

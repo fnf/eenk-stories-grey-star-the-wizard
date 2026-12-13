@@ -239,13 +239,18 @@ def main():
                 break
     print(f"CHOICES total_knots_with_choices={sum(1 for v in choice_counts.values() if v > 0)} total_choices={sum(choice_counts.values())}")
     print(f"CHOICES per-knot histogram: {dict(sorted(collections.Counter(choice_counts.values()).items()))}")
-    print(f"CHOICE_AUDIT viol_many(>8)={viol_many}")
+    # Config opt-out (mirrors mech_untodoed_allow): a book may pin
+    # source-true hubs with more than 8 printed options in
+    # "choice_many_allow"; default [] preserves prior behaviour.
+    choice_many_allow = set(cfg.get("choice_many_allow", []))
+    viol_many_eff = sorted(set(viol_many) - choice_many_allow)
+    print(f"CHOICE_AUDIT viol_many(>8)={viol_many} allow={sorted(choice_many_allow)} effective={viol_many_eff}")
     print(f"CHOICE_AUDIT viol_dup(distinct)={viol_dup}")
     print(f"CHOICE_AUDIT viol_long(>85)={viol_long}")
     print(f"CHOICE_AUDIT viol_digits(section-nums)={viol_digits}")
     mx = max(choice_counts.values())
     print(f"CHOICE max_per_knot={mx} at={[s for s, c in choice_counts.items() if c == mx]}")
-    for nm, lst in (("choice_many", viol_many), ("choice_dup", viol_dup),
+    for nm, lst in (("choice_many", viol_many_eff), ("choice_dup", viol_dup),
                     ("choice_long", viol_long), ("choice_digits", viol_digits)):
         print(f"GATE {nm} {fail_tag(nm, bool(lst))} list={lst}")
     # LOOP_STATIC (INFO): raw '+' counts incl stitch targets (shops/gambles

@@ -1,0 +1,327 @@
+Grey Star Book 3 - decisions log
+Plain-text rulings for the Book 3 port. Short rule facts only; no book prose.
+
+(a) Combat Results Table byte-identity [Phase 1]
+    Book 3 crtneg.png/crtpos.png are byte-identical to the Book 1/2
+    OCR-verified pair (MD5 neg a54a501624d2fa07059f895307abf8fa,
+    pos f793e921ef0c4b3e0bbc1eed6a15d3e6, re-verified Phase 1 in
+    both the loose source files and the EPUB entries for all three
+    books). engine/crt.ink (sha256
+    016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1)
+    is therefore reused unchanged; no new OCR for this book.
+    Source sect files verified Phase 1: 350 files, ids 1-350 with
+    no missing or extra ids.
+
+(b) Veteran carryover: HYBRID both-paths ruling [Phase 1, owner ruling 2026-12-13]
+    The menu offers BOTH score readings: (a) retain the previous
+    COMBAT SKILL and ENDURANCE, entered by steppers (tightened
+    ranges as the Book 2 veteran: CS 10-19 default 15, END 1-29
+    default 20; ENDURANCE maximum = transferred current
+    ENDURANCE), or (b) re-roll all scores fresh (CS RNT+10,
+    ENDURANCE RNT+20). On either path, WILLPOWER is always
+    re-picked as RNT plus a tier bonus chosen from the earlier
+    books completed: +20 first adventure / no prior book, +25
+    Book 1-only or Book 2-only completed, +30 both books
+    completed. Magicks: keep the prior five and choose one
+    additional (6 total). If the sixth choice is Alchemy, grant
+    the Herb Pouch with starting contents (the only new-equipment
+    exception). Equipment: everything starts on a fresh chart and
+    kept items are taken onto it by take/leave toggles with the
+    full keep-all scope, Backpack and Herb Pouch contents
+    included, backpack/pouch caps (8 each) enforced at the
+    toggles; no new issue of Staff, Map or Meals on this path
+    (Staff and Map are keep toggles, Meals is a kept-amount
+    stepper). Herb Pouch keeps are offered only when Alchemy was
+    among the prior five; a sixth-Magick Alchemy pouch is granted
+    fresh instead and is not also toggled. Nobles reset to 0 on
+    the fresh chart (Book 2 veteran precedent): whether the
+    keep-all scope should also carry pocket currency is flagged
+    for a later-phase ruling if the parent adjudicates it.
+    Side-weapon toggles set has_dagger/gs_side_weapon as in
+    Book 2; the printed two-weapon maximum is not enforced at
+    transfer (Book 2 precedent).
+
+(c) Fresh creation has no gift [Phase 1]
+    New characters roll CS=RNT+10, WILLPOWER=RNT+20,
+    ENDURANCE=RNT+20 (in that order; gs_end_max = starting
+    ENDURANCE), choose 5 of 7 Lesser Magicks, and start with
+    Staff + Map + 4 Meals + 0 Nobles (+ Herb Pouch starting
+    contents iff Alchemy: 2 empty Vials, Saltpetre, Sulphur;
+    pouch maximum 8). No creation gift choice exists in this
+    book.
+
+(d) Signal census and adjustments vs Books 1-2 [Phase 1]
+    Phase 1 census over the 350 section files (sections carrying
+    each signal, counts only): death (word boundary) 10, combat
+    18, magic umbrella 100, sorcery 10, enchantment 15,
+    elementalism 10, alchemy 2, prophecy 38, psychomancy 17,
+    willpower 80, endurance 40, rnt 14, gold (word boundary) 9,
+    evasion (word boundary) 3, meal 0, evocation 0, nobles 1
+    (sect 163). Adjustments: meal and evocation signals dropped
+    (0 sections), and evocation is also removed from the magic
+    umbrella keywords. Nobles is RETAINED although the prior
+    investigation reported 0 sections: the census found 1 sect
+    (163), so census-truth wins and Phase 3 adjudicates that
+    sect as flavour mention vs player currency; Phase 4 may
+    need a signal_nocode_allow entry for it. Death/gold/evasion
+    stay word-boundary (Book 2 fix); gold is flavour/item-name
+    only (no gold var; currency stays Nobles). The words
+    "magick" and "ratio" are never signalled.
+
+(e) Orphan allow-list [Phase 1]
+    Sects 190, 144 and 160 are allow-listed in qa_config.py
+    ("orphan_allow": [190, 144, 160]): an unreachable chain
+    190 -> 144 -> 160 in the source graph, kept as-is with no
+    links invented (Book 1 sects 110/342 precedent; qa_unvisited
+    requires the unreachable set to equal this list exactly).
+    Phase 1 graph census for this book: 701 edges, 30 terminals
+    (the exact terminal list is pinned in Phase 4).
+
+(f) Item LIST census (Phase 1, mechanics nouns only) [Phase 1]
+    Fresh Book 3 LISTs (same names as Book 2 where the engine
+    expects): BackpackItems (14): LaumspurDose (also counted per
+    dose in laumspur_doses; pouch doses in pouch_laumspur_doses),
+    PinkLiquid, Torch, Tinderbox, Rope, JadeStones, KazimStone,
+    PestleAndMortar, Naphtha, GraveweedEssence, Alether,
+    RendalimElixir, CalacenaMushrooms, ShiantiTome.
+    HerbPouchItems (8): EmptyVial (counted in empty_vials),
+    Saltpetre, Sulphur, AzawoodLeaf (counted in azawood_leaves),
+    KarmoPotion, EzeranAcid, EzeranCrystals, YabariOintment.
+    SpecialItems (14): Map, JewelledDagger, GaolersKeys,
+    Medallion, SilverCharm, Amulet, OtherWeapon, SilverKnife,
+    BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath,
+    MagicTalisman. Scope rationale: the veteran keep-all toggles
+    must cover every item obtainable in the earlier books, so the
+    lists are the union of the Book 1/Book 2 obtainable sets plus
+    the starting gear; Phase 2/3 re-censuses Book 3 pickups and
+    extends the lists where the sections introduce new carryable
+    items. The Book 1 backpack plural AzawoodLeaves is folded
+    into the single pouch identifier AzawoodLeaf (one home LIST
+    per identifier). Tarama seeds have no LIST home and measured
+    0 sections in Book 3, so no seed counter is carried; Phase 3
+    revisits if its census disagrees.
+
+(g) Phase 1 scaffold scope [Phase 1]
+    Created fresh: book.json, rules.ink, qa_config.py, build.sh,
+    README.md, decisions.log. Title/author handling mirrors
+    Book 2 (title tag and author credit verified against
+    title.htm in Phase 1; values are the series title/author
+    fields only). qa_config.py expected_* fingerprints are None
+    placeholders until Phase 4 measures them (expected_crt_sha256
+    is final: the shared engine file is unchanged). No enrich
+    passes, no ingest/draft/enrich/build run, no converter edit
+    and no commit are part of this phase. Shared tools already
+    list books 01-04 generically (verified Phase 1 in
+    tools/build.py, tools/draft.py, tools/ingest.py,
+    tools/gen_crt.py, tools/package_media.py and
+    tools/download_materials.py); no shared-list edit needed.
+
+(h) Phase 2 enrich passes (enrich_p1 + enrich_p2) [Phase 2]
+    Fresh idempotent passes book03/tools/enrich_p1.py and
+    book03/tools/enrich_p2.py (gs_common chunk helpers), run
+    order draft -> enrich_p1 -> enrich_p2 -> fix_bold_cond.
+    Standalone ingest + draft --force TODO census (105 sects):
+    mech-item 68, nav-mech 15, hand-rnt 13, 1-link-other 5,
+    temp-mods 2, evade-deferred 1, mech-nobles 1 (sect 163;
+    also mech-item). After enrich_p1 + enrich_p2 the census is
+    0; a second enrich run leaves all three chunk sha256
+    hashes identical (idempotence proof in the Phase 2 report).
+    No trailing TODOs were emitted (pass retained, count 0).
+    Rules additions (Phase 2 block in rules.ink, reset in
+    new_character): BackpackItems += PotionOfHealing, Parchment,
+    GlassRod, CrystalTowerKeys, ElessinPipe; HerbPouchItems +=
+    SenaraBud, SenaraPotion; SpecialItems += Gyronome, Prism,
+    BunchOfKeys, EagleKey, WolfKey, DragonKey, SpiderKey,
+    EmeraldMedallion, CopperCoin, SilverCoin, GoldCoin, Spear.
+    Counters/flags: elessin_pipes, emerald_medallions (Backpack
+    held count, max 2 after the Special first medallion),
+    copper_coins, senara_buds, senara_potions, backpack_lost,
+    gs_gyronome_blessed, gs_door_opened, gs_key_eagle/wolf/
+    dragon/spider, gs_weapon_confiscated. New identifiers are
+    Book-3-only pickups/gates: no veteran toggle is added for
+    them (earlier-book keep scope unchanged). qa_config.py:
+    mech_code_re extended with the new vars/identifiers;
+    signal_nocode_allow = {"nobles": [163]}.
+    Adjudications (sect -> verdict class):
+    163 nobles: flavour (adjective mention only; no gain/loss;
+    signal allow-listed above). Gold (word-boundary sects 79,
+    95, 170, 196, 208, 254, 305, 333, 348): 79 flavour
+    adjective; the rest are the Gold Coin item identifier
+    (coded at 305); no gold var, currency stays Nobles.
+    Evocation 0 sects: no evocation costs invented (creation
+    choice only). Meal 0 sects: no meal mechanics invented;
+    no mech-meal TODOs were emitted. Orphans 190/144/160
+    untouched, no links invented.
+    Item codes (cap-checked pickups; optional = fall-through
+    take/leave splits, targets unchanged): 12 Map (Special,
+    already-carried guard), 58 Rope removal, 116 Gyronome
+    mandatory (Special) + offered-item splits (OtherWeapon+
+    Sheath, Rope, PotionOfHealing, Spear), 125 BunchOfKeys
+    optional, 150 EagleKey optional, 177 Senara buds-or-potions
+    split (footnote: buds XOR potions; buds pouch-counter x5
+    cap-checked; potions vial-conversion x5 conditional on
+    PestleAndMortar + empty vial), 197/242 DragonKey optional,
+    198 Prism optional, 240 remaining Keys as the single
+    Backpack item CrystalTowerKeys (key flags set) or left
+    with Tanith (key flags set), 244 Rope removal, 273 Map,
+    287 WolfKey optional, 305 loot splits (ElessinPipe counter
+    x3 Backpack, EmeraldMedallion Special x1 + Backpack
+    counter x2, Parchment/GlassRod Backpack, SilverCoin/
+    GoldCoin Special, CopperCoin Special counter x2), 344
+    Backpack left in the Ethetron (backpack_lost suspension,
+    contents preserved; recovered at 278), 319 Ezeran Acid
+    preparation (guarded ingredient removals EzeranCrystals/
+    Sulphur/Saltpetre, conditional WILLPOWER-1 heating spend
+    when no Tinderbox, optional empty-vial conversion to
+    EzeranAcid pouch stock).
+    Confiscation arc: 57/322 staff_lost set in enrich_p1
+    temp-mod block, recovered at 107; 191 Staff + other-weapon
+    confiscation (staff_lost=1, gs_side_weapon=0,
+    gs_weapon_confiscated=1, LIST membership preserved),
+    returned at 182 (Gyronome blessing flag also set at 182,
+    gated partition at 278).
+    Item verdicts - no state change (TODO dropped): 17 combat
+    (evade assert), 19 Gyronome use-in-action (hand-RNT in
+    enrich_p1), 37/179 MindGem use, gem retained, 45/50/167/
+    200/206/211/250/259 flavour navigation or dialogue, 56/
+    106/186/229 key-choice hubs (keys present at the door, not
+    carried inventory), 59/140 Gyronome scenery, 63/71/81/126
+    terminal leaves, 79 gold flavour, 91/172/217 Rope haul/
+    hand-over use (Rope retained; removals only at 58/244
+    where print deletes it), 100/274/332 navigation, 105
+    dialogue (Gyronome pickup coded at 116), 122 flavour,
+    127 MindGem gate in enrich_p1, 141 key-summon scene,
+    163 (above), 175 navigation, 212 draft-coded END-2, 303
+    transition, 314 Gyronome adjusted (already held), 315/320
+    MindGem gates in enrich_p1. Body-effect sects (3, 5, 36,
+    102, 112, 276, 293, 339, 347) drop the TODO with the spend/
+    gain coded in the body pass below.
+    Body effects (marker-keyed entry blocks; WILLPOWER spends
+    via spend_willpower, END losses + check_death guard, END
+    gains capped at gs_end_max): WILLPOWER spend-N entry at
+    3:2, 5:1, 9:1, 15:1, 21:3, 24:1, 25:2, 31:2, 34:1, 36:1,
+    39:1, 41:1, 49:3, 54:1, 55:1, 64:2, 73:1, 78:1 (footnote),
+    96:1, 101:1, 102:1, 103:2, 111:1, 112:2, 120:2, 138:1,
+    146:1, 147:1, 148:2 (footnote), 149:1, 152:1, 154:2,
+    161:1, 169:1, 173:2, 193:1, 207:1, 213:1, 219:1, 220:3,
+    224:1, 236:1, 237:1, 248:3, 261:2, 268:1, 276:1, 294:2,
+    299:1, 301:1, 313:1, 317:1, 326:3, 334:2, 337:1, 339:1,
+    340:2, 345:1, 347:1. Gains: WILLPOWER +1 at 46, END+2/
+    WILLPOWER+1 at 324, END+4 at 293, END+2 at 216, END+4/
+    WILLPOWER+2 at 338, END-1 (with WILLPOWER-1) at 276,
+    END-6 at 296, END halved rounded up at 192. Door-opened
+    flag set at 173/261/312; sect 118 revisit choices gated
+    on it (step through / go back, else the drafted options).
+    Draft-coded END losses verified, not duplicated: 13:2,
+    39:1, 60:2, 74:2, 155:2, 212:2, 252:8, 284:6, 313:6.
+    Gates: possession partitions at 16/30/48/127/131/205/207/
+    264/280/309/315/320 (enrich_p1), 118 (EzeranAcid; Alchemy
+    ingredients gate frozen to drafted possession form in the
+    pass cond), 121/231/278/280/315/320 (enrich_p2); stat
+    partitions at 21/32/171/202/219/220/247/248/326; printed
+    WILLPOWER floors at 66/85/162/176/185/226/334. Voluntary
+    Magick/Staff legs floored at target-entry cost wherever an
+    ungated fallback exists in the gather (enrich_p2 gate
+    table); choice-stated spends coded in the choice body at
+    113->185:2, 162->185:2, 176->185:2, 213->253:1,
+    345->288:1. Stated "another/further" amounts that land at
+    the target entry are charged once at the target (96->138,
+    207->237, 253->276, 299->317, 339->112) with only the hub
+    floor coded. NOFLOOR verdicts (no ungated fallback in the
+    gather; entry spend stays plain): 88->96, 88->101,
+    27->41, 27->54, 27->73. Mandated-shortfall audit: no
+    footnote-forced Power hub and no forced Staff entry
+    without a preceding voluntary choice exists in this book,
+    so no ruling-(a2) split sites are coded; every entry spend
+    is either the target-entry cost of a voluntary choice
+    (hub floored above) or an unconditional scene drain coded
+    plain (may go negative). Guard item hubs (95/136/170/196/
+    208/254/333/348): item-show choices stay ungated (no
+    ungated fallback in those gathers; zero-choice avoidance).
+    Combat: evasion asserts all (0,0) at the 14 combat sects;
+    conditional temp modifiers at 57/322 (JewelledDagger -6,
+    else -8, whole combat); round limits at 57/322 (3, win->
+    107 / survived->99), 87 (3, ->150), 123 (3, ->117), 296
+    (3, win->106 / survived->287), win-at-limit at 57/322/296.
+    Pre-combat exits restructured at 97 (cease->61 before the
+    tunnel, continue gated on win) and 243 (stop->218 before
+    the tunnel, win gated on win, dead branches divert to the
+    printed ending target 350). Pagination: sects 12/105/116/
+    250 split at 1150 prose chars/page (Continue choices to
+    page knots), clearing the >40-wrapped-lines measure.
+    Judgements left for Phase 3/4: sect 97 printed
+    disregard-END-losses rule has no engine hook (combat coded
+    standard); sect 57/322 higher-ENDURANCE cease
+    condition is untestable after the round-limit tunnel
+    (survived routes to the cease scene); sect 133 optional
+    bird-combat CS bonus is bird-specific/permanent with no
+    engine hook (not coded); sect 324 "may restore" coded as
+    an unconditional entry gain; Senara mixing converts up to
+    five potions (one per vial, capped by the five-bud pick);
+    PotionOfHealing/Senara stock use-in-action stays out of
+    the model (no drinking sect; series precedent).
+
+(i) Phase 3 full build: measured fingerprints and gate fixes [Phase 3]
+    One full pipeline build (gen_crt -> ingest -> draft ->
+    enrich_p1 -> enrich_p2 -> fix_bold_cond -> compile -> qa)
+    run with the eenky inklecate/inkcpp_cl toolchain and
+    SOURCE_DATE_EPOCH pinned to the HEAD commit time.
+    Fingerprints pinned in qa_config.py from the final chunks
+    (no None placeholders remain): combat knots/blocks 14/14,
+    combat list (17, 57, 64, 87, 97, 108, 123, 137, 178, 188,
+    194, 243, 296, 322), RNT knots 14, RNT list (4, 6, 19, 22,
+    44, 78, 121, 172, 174, 217, 235, 246, 290, 310), combat
+    params per sect (CS/END as in qa_config; all allow_evasion
+    0, after_rounds 0, immune 0), gated census 84,
+    expected_crt_sha256 re-verified unchanged. Directed pins
+    added: 77 knot asserts, 125 choice asserts (84 WILLPOWER
+    floor choices extracted from the final chunks), 6 ordered
+    asserts, covering the Phase 2 mechanics listed in
+    qa_config.py. State BFS strict: 58,444 expansions over 21
+    presets, graph-only 0, softlock risk 0; cap kept at
+    4,000,000 (earlier-books headroom).
+    Corrections to Phase 1 census claims, on measured source
+    graph truth (ingest link_graph.tsv, regenerated in-build):
+    terminals are 29, not 30 as stated in (e) -- the pinned
+    29-sect list is identical in the source graph and the final
+    chunks. Orphan allow is [190, 144], not [190, 144, 160]:
+    sect 160 is reachable (inbound from 183 and 201 as well as
+    the 190 chain), so its Phase 1 listing was stale; removing
+    a stale allow is not allow growth, and qa_unvisited
+    requires exact equality with the unreachable set.
+    RNT partition skips: 8 sects in rnt_mix_skip, each verified
+    against its source section (thresholds and targets
+    unchanged, compensated by directed asserts): stat-total
+    shapes at 4/6/22/44/78/290, Magick-bypass plus stat-total
+    at 174, mixed gated-plus-roll gather at 121. No bespoke
+    shape exists in this book. Sect 288 mech_untodoed allow:
+    its digit+keyword line restates the 2 WILLPOWER points
+    already coded inbound at 345 (entry spend plus the gated
+    further-point choice spend); no in-knot charge.
+    Shared QA tool change: tools/qa/qa_full.py gained a
+    config-driven "choice_many_allow" opt-out (default empty,
+    Books 1-2 behaviour unchanged), mirroring the existing
+    mech_untodoed_allow pattern. Book 3 sects 56/143 are
+    source-true 9-choice door hubs (five Keys, inscription,
+    strike the door, two Magick uses; verified in the source
+    sections) and are pinned in qa_config.py; no choice was
+    merged, dropped or paginated away to fit the >8 audit.
+    Enrich fixes revealed by the gates (book03/tools/
+    enrich_p2.py): (1) body-effects now run before
+    spend-choices -- at sects 213/345 the entry WILLPOWER
+    spend was inserted inside the first (spend) choice block,
+    so the give-up/do-not exits skipped the entry cost; BFS
+    DEAD_CHOICE [213, 345] cleared after the fix, and ordered
+    asserts pin the entry block before the first choice.
+    (2) Sect 231 key choices widened to also accept the
+    collective CrystalTowerKeys backpack item (sect 205 admits
+    that item): a flags-unset holder can no longer face a
+    zero-choice gather; no targets changed.
+    Deferred judgements from (h) reaffirmed and pinned, not
+    buried: sect 97 stays standard combat (params 30/45,
+    pre-combat cease exit pinned); sects 57/322 cease routing
+    is the survived leg to 99 (higher-ENDURANCE condition
+    untestable after the round-limit tunnel); sect 133 bird
+    bonus remains uncoded (no combat knot at 133); sect 324
+    gain stays unconditional (asserts); Senara conversion
+    stays capped at five (five repeated blocks, asserts).

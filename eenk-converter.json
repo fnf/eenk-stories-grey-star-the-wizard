@@ -61,6 +61,24 @@
           "extractTo": "02 - The Forbidden City/xhtml"
         }
       ]
+    },
+    {
+      "id": "03",
+      "title": "Book 3: Beyond the Nightmare Gate",
+      "lastUpdateTime": "2026-12-13T20:34:43Z",
+      "outputInk": "book03/build/full/book03_full.ink",
+      "outputName": "greystar03",
+      "downloads": [
+        {
+          "url": "https://www.projectaon.org/en/epub/gs/03btng.epub",
+          "dest": "03 - Beyond the Nightmare Gate/03btng.epub"
+        },
+        {
+          "url": "https://www.projectaon.org/en/xhtml/gs/03btng/03btng.zip",
+          "dest": "03 - Beyond the Nightmare Gate/03btng.xhtml.zip",
+          "extractTo": "03 - Beyond the Nightmare Gate/xhtml"
+        }
+      ]
     }
   ]
 }

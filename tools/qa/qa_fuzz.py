@@ -776,7 +776,7 @@ def main():
                 print(f"  sect{sid} mixed 1-gated+2-way RNT (manually verified) OK (by-design skip)")
                 passed += 1
                 continue
-            if sid in bespoke and book != "03":
+            if sid in bespoke:
                 # GS bespoke shape (cfg rnt_bespoke_skip): a has_magic
                 # bypass divert plus a parity (even/odd) roll_rnt split.
                 # Enumerate 0-9 statically: evens/odds must partition the
@@ -810,25 +810,6 @@ def main():
                 if ok:
                     passed += 1
                 print(f"  sect{sid} bespoke parity+bypass: divs={divs} bypass={bypass_tgt} even={even_tgt} odd={odd_tgt} evens={sorted(evens)} {'OK' if ok else 'MISS'}")
-                continue
-            if sid in bespoke and book == "03":
-                ok = False
-                label = "bespoke"
-                if sid in (29, 146):
-                    ok = (set(divs) == {43, 121, 312, 226, 266} and ("==', '0'" in str(conds) or "('==', '0')" in str(conds)))
-                    label = "sword+MoM+RNT bespoke"
-                elif sid == 152:
-                    ok = (set(divs) == {181, 319} and "face152" in txt and "stake152" in txt)
-                    label = "wager bespoke"
-                elif sid == 158:
-                    ok = (set(divs) == {165, 271, 337} and "r1_eloss" in txt and "r1_lloss" in txt)
-                    label = "single-round bespoke"
-                elif sid == 272:
-                    ok = (set(divs) == {213, 143, 58} and conds == [('<=', '3')])
-                    label = "sword+RNT bespoke"
-                if ok:
-                    passed += 1
-                print(f"  sect{sid} {label}: divs={divs} conds={conds} {'OK' if ok else 'MISS'}")
                 continue
             if three_stage_21 and sid == 21:
                 outs = set()
