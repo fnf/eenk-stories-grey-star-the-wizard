@@ -32,6 +32,19 @@ Quickstart: `./download_books.sh` fetches the Project Aon source
 materials into the gitignored `./Materials/` directory (or set
 `GREYSTAR_MATERIALS` / pass `--dest`); then see `TOOLCHAIN.md`.
 
+## Converter manifest (`eenk-converter.json`)
+
+`eenk-converter.json` (repo root) is the eenky converter manifest:
+eenky reads it to list and build the available books directly from
+this repo. It lists only completed books (Book 1 for now; Books 2–4
+will be added as each port lands). Each item's `lastUpdateTime` is
+the committer time (UTC) of the last commit that changed that book's
+output-determining files (`bookNN/rules.ink`, `bookNN/tools/`,
+`bookNN/book.json`) — never a shared/cloned timestamp. After
+committing a book change, run
+`python tools/update_last_update_times.py`, commit the
+converter-only follow-up, and `--check` will list any stale entries.
+
 This is a single public-safe repo: no private/public sync pair, and no
 local-machine details (absolute paths, toolchain or materials locations)
 in any tracked file — local values go in environment variables only.

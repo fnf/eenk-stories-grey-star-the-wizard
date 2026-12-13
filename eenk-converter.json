@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/t0mg/eenky/master/docs/eenk-converter.schema.json",
+  "schemaVersion": 1,
+  "id": "grey-star-the-wizard-project-aon",
+  "name": "Grey Star the Wizard (Project Aon)",
+  "description": "Playable Ink ports of Ian Page's Grey Star the Wizard (World of Lone Wolf) gamebooks from Project Aon.",
+  "author": "fnf (port) / Ian Page (original)",
+  "homepage": "https://github.com/fnf/eenk-stories-grey-star-the-wizard",
+  "notes": "Rebuilding a book after an update produces a new Ink binary; existing in-progress saves on device will need to restart from the beginning.",
+  "licenseNotice": {
+    "title": "Project Aon License (2019-12-02)",
+    "summary": "PERSONAL USE ONLY. Book text and illustrations are downloaded directly from projectaon.org onto your computer and converted locally. DO NOT REDISTRIBUTE compiled .eenk or .ink FILES.",
+    "url": "https://www.projectaon.org/en/Main/License"
+  },
+  "runtime": {
+    "type": "pyodide",
+    "entrypoint": "tools/build.py",
+    "args": [
+      "--book",
+      "{item.id}",
+      "--skip-compile",
+      "--skip-qa"
+    ],
+    "env": {
+      "GREYSTAR_MATERIALS": "{materialsDir}"
+    }
+  },
+  "items": [
+    {
+      "id": "01",
+      "title": "Book 1: Grey Star the Wizard",
+      "lastUpdateTime": "2026-12-13T16:59:32Z",
+      "outputInk": "book01/build/full/book01_full.ink",
+      "outputName": "greystar01",
+      "downloads": [
+        {
+          "url": "https://www.projectaon.org/en/epub/gs/01gstw.epub",
+          "dest": "01 - Grey Star the Wizard/01gstw.epub"
+        },
+        {
+          "url": "https://www.projectaon.org/en/xhtml/gs/01gstw/01gstw.zip",
+          "dest": "01 - Grey Star the Wizard/01gstw.xhtml.zip",
+          "extractTo": "01 - Grey Star the Wizard/xhtml"
+        }
+      ]
+    }
+  ]
+}
