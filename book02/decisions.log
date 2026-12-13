@@ -963,3 +963,21 @@ Plain-text rulings for the Book 2 port. Short rule facts only; no book prose.
     cover.jpg in build/full verified 480x800; final chunks hold
     exactly 41 '# IMAGE:' lines, every referenced PNG present
     beside the chunks.
+
+(r) Cover round: real front cover replaces the ill1-derived cover
+    Supersedes the ill1-derived cover in (q). No cover for this
+    book exists on English Wikipedia (The Forbidden City (Grey
+    Star) redirects to List of Lone Wolf media, which has no
+    images) or Commons. The gamebooks.org gallery American front
+    wolw2a.jpg (624x1014, 98566 bytes fetched into Materials as
+    cover.jpg by tools/download_materials.py, IA US tile as
+    fallback) is the source; its British twin wolw2b.jpg and the
+    matching IA/Open Library scans are the same paintings at lower
+    resolution. Shared draft.py change removes the ill1.png cover
+    fallback for all books. Census unchanged (41 markers / 30
+    files). Validation: two plain builds exit 0, all 10 QA gates
+    PASS, deterministic .bin 411584 bytes sha256 9c84b0e1...
+    identical; shipping build (--with-media --with-eenk) exit 0,
+    package_media --check passes (30 inline + cover), .media
+    750668 bytes, .eenk 501130 bytes, build cover.jpg 480x800,
+    154538 bytes.
