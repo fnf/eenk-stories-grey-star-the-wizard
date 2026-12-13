@@ -499,6 +499,11 @@ QA = {
     # partition gates are outside the qa_full token list and do
     # not count). INFO-only warn in qa_full, kept accurate.
     "expected_gated_count": 105,
+    # Media round (m): inline illustration census from the
+    # source (39 IMAGE markers, 30 unique files: 20 ill + 10
+    # small; qa_full images_census/images_missing gates).
+    "expected_image_markers": 39,
+    "expected_image_files": 30,
     "readability_fail": True,
     # --- qa_state_bfs ---
     # Strict mode wired, mirroring Books 1-2: the pipeline run

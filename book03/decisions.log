@@ -620,3 +620,30 @@ Plain-text rulings for the Book 3 port. Short rule facts only; no book prose.
     fuzz visited 233/350, MC 81% unchanged) and Book 2 PASS
     (BFS 31694 identical, gated 85, fuzz visited 277/310,
     MC 95% unchanged).
+(m) Media round: cover and illustrations [media round (m)]
+    Source census verified for this book: 39 IMAGE markers,
+    30 unique files (20 ill + 10 small, all source art files
+    referenced). Shared draft support captures div.illustration
+    ill/small art at source position, copies the small*.png files
+    beside the chunks, and derives cover.jpg from ill1.png when
+    no EPUB/loose raster cover exists; this book-local round
+    only pins the census and verifies the builds.
+    QA pins: expected_image_markers = 39 and
+    expected_image_files = 30 in book03/qa_config.py, in the
+    existing expected_* style, driving the qa_full
+    images_census/images_missing gates. Gated census unchanged
+    at 105.
+    Verification: two consecutive plain builds exit 0, all 10
+    QA gates PASS including IMAGE_CENSUS markers=39
+    unique_files=30 missing=[]; plain .bin 413376 B, sha256
+    e41db1abc0ab79e76c3cbc01fe6b27b32096e79cc30fe045788b7acab9953f6a
+    identical across both runs (compared only between the
+    plain builds: header flags differ in the media build).
+    Shipping build (--with-media --with-eenk) exits 0,
+    package_media --check passes, .media 744739 B with 32
+    ENKM entries (30 inline + cover + thumbnail), .eenk
+    465462 B, and cover.jpg in build/full is 480x800.
+    Final chunks contain exactly 39 '# IMAGE:' lines and
+    every referenced PNG exists beside the chunks
+    (missing=[]). No shared-code change in this round, no
+    commit (root integrates).
