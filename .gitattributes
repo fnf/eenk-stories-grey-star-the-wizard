@@ -1,0 +1,23 @@
+# Normalize line endings for cross-platform collaboration.
+# Scripts and Ink sources must be LF so they run on Linux/macOS and in Git Bash.
+*.sh text eol=lf
+*.py text eol=lf
+*.ink text eol=lf
+*.tsv text eol=lf
+*.md text eol=lf
+*.log text eol=lf
+*.txt text eol=lf
+*.ps1 text eol=lf
+*.json text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+LICENSE text eol=lf
+# Binary outputs (gitignored, but guard against accidental commit)
+*.bin binary
+*.eenk binary
+*.media binary
+*.epdfont binary
+*.epub binary
+*.pdf binary
+*.png binary
+*.jpg binary

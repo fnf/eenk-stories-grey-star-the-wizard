@@ -1,0 +1,36 @@
+# Project Aon copyrighted raw materials - personal use only, NEVER commit book text.
+# Raw materials live outside this repo; point GREYSTAR_MATERIALS at them (see TOOLCHAIN.md).
+Materials/
+*.epub
+*.pdf
+*.xhtml.zip
+xhtml/
+# loose source dumps at repo/book roots (no tracked *.png/*.xhtml anywhere;
+# needed art lives in Materials and ignored book*/build/ only)
+*.png
+*.xhtml
+book*/*.png
+book*/*.xhtml
+# eenk build outputs (may contain book text)
+*.bin
+*.eenk
+*.media
+*.epdfont
+/.eenk_saves/
+# book port workspaces - prose-bearing files stay local-only
+book*/book??.ink
+book*/ingest_output/
+book*/build/
+book*/*.json
+# Per-book build config (data only, no prose) -- must be committed.
+!book*/book.json
+# local toolchain binaries (downloaded, large)
+book*/tools/bin/
+# contributor hygiene
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+.page_*.html
+*.tmp
+.env

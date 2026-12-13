@@ -1,0 +1,34 @@
+# Grey Star the Wizard — eenk (X4) port
+
+Playable ports of the *World of Lone Wolf* Grey Star books for the custom
+eenk firmware on the USB-locked Xteink X4, written in Ink.
+
+Books (Project Aon, in order):
+
+1. [Grey Star the Wizard](https://www.projectaon.org/en/Main/GreyStarTheWizard)
+2. [The Forbidden City](https://www.projectaon.org/en/Main/TheForbiddenCity)
+3. [Beyond the Nightmare Gate](https://www.projectaon.org/en/Main/BeyondTheNightmareGate)
+4. [War of the Wizards](https://www.projectaon.org/en/Main/WarOfTheWizards)
+
+Rules: [Readers' Handbook — World of Lone Wolf](https://www.projectaon.org/en/ReadersHandbook/WorldofLoneWolf)
+and [combat rules](https://www.projectaon.org/en/ReadersHandbook/WorldofLoneWolfCombat).
+Grey Star mechanics differ from Lone Wolf (Combat Skill / Endurance /
+Willpower, 5 of 7 Lesser Magicks, Wizard's Staff combat spending
+Willpower); see `TOOLCHAIN.md` and per-book `rules.ink` once scaffolded.
+
+Status: scaffolding only — shared pipeline in place, book 1 not yet started.
+
+Layout:
+
+- `tools/` — shared build pipeline (`build.py`, `package_media.py`, …)
+- `engine/` — shared Ink engine (lands with book 1)
+- `bookNN/` — per-book port workspaces (created per book, from the shared pipeline)
+
+This is a single public-safe repo: no private/public sync pair, and no
+local-machine details (absolute paths, toolchain or materials locations)
+in any tracked file — local values go in environment variables only.
+Book text and raw materials are never committed (see `.gitignore`).
+
+Original code in this repo is MIT (see `LICENSE`). Book material itself
+remains under the Project Aon license (personal use only, no
+redistribution) and is not included here.
