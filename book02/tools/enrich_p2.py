@@ -395,16 +395,23 @@ def pass_karmo45(data, sids):
     if todo_i is None or roll_i is None or roll_i + 1 >= len(lines):
         warn(sid, "karmo45 anchors not found")
         return 0
+    # Review round (p): already-carried guard -- re-entering sect 45
+    # via the 194->2 loop with a potion kept and a spare vial must
+    # not consume the vial for a second (LIST no-op) potion.
     body = [
-        "{empty_vials > 0:",
-        "    ~ empty_vials = empty_vials - 1",
-        "    {empty_vials == 0:",
-        "        ~ herb_pouch_items -= EmptyVial",
-        "    }",
-        "    ~ herb_pouch_items += KarmoPotion",
-        "    **Karmo potion made:** carried in your Herb Pouch. Pouch: {herb_pouch_count()}/8.",
+        "{herb_pouch_items ? KarmoPotion:",
+        "    **Karmo potion already carried:** no Vial is used.",
         "- else:",
-        "    **No empty Vial: Karmo potion cannot be made.**",
+        "    {empty_vials > 0:",
+        "        ~ empty_vials = empty_vials - 1",
+        "        {empty_vials == 0:",
+        "            ~ herb_pouch_items -= EmptyVial",
+        "        }",
+        "        ~ herb_pouch_items += KarmoPotion",
+        "        **Karmo potion made:** carried in your Herb Pouch. Pouch: {herb_pouch_count()}/8.",
+        "    - else:",
+        "        **No empty Vial: Karmo potion cannot be made.**",
+        "    }",
         "}",
     ]
     block = [KARMO_MAKE_MARKER] + split_take(
@@ -512,7 +519,7 @@ def pass_choice_pickups(data, sids):
 
 CHOICE_GATES = {
     # Discipline-name choices left ungated by the draft.
-    (65, 165): "has_magic(Prophecy)",
+    (65, 165): "has_magic(Prophecy) and gs_willpower >= 4",
     (67, 79): "has_magic(Prophecy) and gs_willpower >= 4",
     (143, 122): "has_magic(Sorcery)",
     (170, 279): "has_magic(Sorcery) and gs_willpower >= 3",
@@ -525,7 +532,7 @@ CHOICE_GATES = {
     # Possession conditions printed in the choice text.
     (59, 138): "has_magic(Alchemy) and azawood_leaves > 0",
     (113, 143): "has_magic(Sorcery) and (special_items ? MindGem)",
-    (272, 143): "has_magic(Sorcery) and (special_items ? MindGem)",
+    (272, 143): "has_magic(Sorcery) and (special_items ? MindGem) and gs_willpower >= 2",
     (145, 120): "azawood_leaves > 0",
     (145, 162): "azawood_leaves == 0",
     (224, 96): "(special_items ? BlackRod)",
@@ -554,6 +561,55 @@ CHOICE_GATES = {
     (219, 114): "gs_willpower <= 11",
     (286, 48): "gs_willpower >= 12",
     (286, 189): "gs_willpower <= 11",
+    # Review round (p): voluntary wish-form Power/Staff legs whose
+    # stated cost lands at the target entry (BODY_EFFECTS totals).
+    # Printed rule (gamerulz fn3): never choose a Power or the Staff
+    # without sufficient WILLPOWER. Every site has an unconditional
+    # fallback leg in the same gather, so flooring cannot hide every
+    # choice. Mandated/no-choice spends, footnote shortfall splits
+    # (91/207/287/206/262) and NOFLOOR partitions stand unchanged.
+    (16, 35): "has_magic(Prophecy) and gs_willpower >= 1",
+    (37, 64): "has_magic(Prophecy) and gs_willpower >= 1",
+    (43, 201): "has_magic(Prophecy) and gs_willpower >= 1",
+    (43, 117): "gs_willpower >= 2",
+    (47, 139): "has_magic(Enchantment) and gs_willpower >= 4",
+    (59, 137): "has_magic(Evocation) and gs_willpower >= 3",
+    (68, 147): "has_magic(Prophecy) and gs_willpower >= 1",
+    (68, 223): "gs_willpower >= 2",
+    (68, 258): "gs_willpower >= 2",
+    (69, 139): "has_magic(Enchantment) and gs_willpower >= 4",
+    (73, 231): "has_magic(Prophecy) and gs_willpower >= 1",
+    (76, 281): "has_magic(Prophecy) and gs_willpower >= 1",
+    (95, 210): "has_magic(Elementalism) and gs_willpower >= 3",
+    (103, 170): "has_magic(Psychomancy) and gs_willpower >= 1",
+    (111, 256): "has_magic(Elementalism) and gs_willpower >= 2",
+    (111, 269): "has_magic(Enchantment) and gs_willpower >= 2",
+    (111, 295): "has_magic(Evocation) and gs_willpower >= 3",
+    (111, 132): "gs_willpower >= 2",
+    (125, 181): "has_magic(Sorcery) and gs_willpower >= 2",
+    (125, 230): "has_magic(Elementalism) and gs_willpower >= 2",
+    (135, 178): "has_magic(Enchantment) and gs_willpower >= 1",
+    (140, 105): "gs_willpower >= 2",
+    (144, 266): "has_magic(Sorcery) and gs_willpower >= 1",
+    (144, 196): "gs_willpower >= 2",
+    (168, 201): "has_magic(Prophecy) and gs_willpower >= 1",
+    (168, 117): "gs_willpower >= 2",
+    (175, 119): "has_magic(Prophecy) and gs_willpower >= 1",
+    (187, 201): "has_magic(Prophecy) and gs_willpower >= 1",
+    (187, 117): "gs_willpower >= 2",
+    (203, 159): "gs_willpower >= 2",
+    (215, 170): "has_magic(Psychomancy) and gs_willpower >= 1",
+    (231, 241): "gs_willpower >= 2",
+    (235, 105): "gs_willpower >= 2",
+    (237, 170): "has_magic(Psychomancy) and gs_willpower >= 1",
+    (238, 198): "has_magic(Psychomancy) and gs_willpower >= 3",
+    (257, 278): "has_magic(Sorcery) and gs_willpower >= 2",
+    (257, 188): "gs_willpower >= 2",
+    (267, 64): "has_magic(Prophecy) and gs_willpower >= 1",
+    (272, 122): "has_magic(Sorcery) and gs_willpower >= 2",
+    (278, 160): "gs_willpower >= 2",
+    (278, 192): "gs_willpower >= 4",
+    (288, 170): "has_magic(Psychomancy) and gs_willpower >= 1",
 }
 
 
@@ -1482,6 +1538,88 @@ def pass_pagination(data, sids):
     return done
 
 
+# --- Review round (p): truncated choice labels + sect 162 prose ---
+# Sect 41's ->307 choice label is a cost-only fragment; sect 166
+# prints the same choice in full (derived at runtime). Sect 278's
+# ->192 label drops its bird-inclusion clause. Sect 162's footnote
+# rationale sentence was dropped by the draft; restore it ahead of
+# the coded spend.
+
+LABEL41_OLD = "At the cost of 1 WILLPOWER point."
+LABEL278_OLD = "At a still greater cost of WILLPOWER points."
+LABEL278_NEW = "Also include the Ooslo bird behind your Shield."
+SECT162_MARKER = "// P2: sect162 footnote rationale (enrich_p2)"
+SECT162_LINE = (
+    "As you have used your Power of Evocation against the "
+    "Deathgaunts, you must deduct 3 WILLPOWER points."
+)
+
+
+def _choice_label_before(lines, target):
+    for i, ln in enumerate(lines):
+        if not ln.lstrip().startswith("+"):
+            continue
+        for j in range(i, min(len(lines), i + 8)):
+            if "-> sect%d" % target in lines[j]:
+                m = re.search(r"\[([^\]]*)\]", ln)
+                return m.group(1) if m else None
+            if j > i and lines[j].lstrip().startswith("+"):
+                break
+    return None
+
+
+def _relabel(lines, old, new):
+    done = 0
+    out = []
+    for ln in lines:
+        if ("[%s]" % old) in ln and ("**%s**" % old) in ln:
+            ln = ln.replace("[%s]" % old, "[%s]" % new)
+            ln = ln.replace("**%s**" % old, "**%s**" % new)
+            done += 1
+        out.append(ln)
+    return out, done
+
+
+def pass_labels_p(data, sids):
+    done = 0
+    if 166 in sids and 41 in sids:
+        l166, _suf = get_lines(data, 166)
+        full = _choice_label_before(l166, 307) if l166 else None
+        if full and full != LABEL41_OLD:
+            lines, suffix = get_lines(data, 41)
+            if lines:
+                lines, n = _relabel(lines, LABEL41_OLD, full)
+                if n:
+                    put_lines(data, 41, lines, suffix)
+                    done += n
+    if 278 in sids:
+        lines, suffix = get_lines(data, 278)
+        if lines:
+            lines, n = _relabel(lines, LABEL278_OLD, LABEL278_NEW)
+            if n:
+                put_lines(data, 278, lines, suffix)
+                done += n
+    return done
+
+
+def pass_sect162_p(data, sids):
+    sid = 162
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(SECT162_MARKER in ln for ln in lines):
+        return 0
+    idx = next(
+        (i for i, ln in enumerate(lines) if BODY_MARKER in ln), None
+    )
+    if idx is None:
+        warn(sid, "sect162 body marker not found")
+        return 0
+    new_lines = lines[:idx] + [SECT162_MARKER, SECT162_LINE] + lines[idx:]
+    put_lines(data, sid, new_lines, suffix)
+    return 1
+
+
 def main():
     try:
         data = load_chunks(FULL, CHUNKS)
@@ -1509,15 +1647,17 @@ def main():
     trance67 = pass_trance67(data, sids)
     evade163 = pass_evoke163(data, sids)
     rodloss = pass_rod_loss(data, sids)
+    labels_p = pass_labels_p(data, sids)
+    sect162_p = pass_sect162_p(data, sids)
     pages = pass_pagination(data, sids)
     save_chunks(FULL, data)
     print(
-        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d karmo45=%d pickups=%d gates=%d disc227=%d branches=%d body_effects=%d entry=%d spends=%d hub_shortfall=%d entry_shortfall=%d limits=%d karmo_hook=%d ignore_first=%d avoid254=%d enter119=%d wish51=%d trance67=%d evade163=%d rodloss=%d pages=%d"
+        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d karmo45=%d pickups=%d gates=%d disc227=%d branches=%d body_effects=%d entry=%d spends=%d hub_shortfall=%d entry_shortfall=%d limits=%d karmo_hook=%d ignore_first=%d avoid254=%d enter119=%d wish51=%d trance67=%d evade163=%d rodloss=%d labels_p=%d sect162_p=%d pages=%d"
         % (
             counts["meal"], counts["nobles"], counts["item"], counts["verdict"],
             karmo45, pickups, gates, disc227, branches, body5, entry, spends,
             hub_sf, entry_sf, limits, karmo, ignfirst, avoid254, enter119,
-            wish51, trance67, evade163, rodloss, pages,
+            wish51, trance67, evade163, rodloss, labels_p, sect162_p, pages,
         )
     )
     return 0

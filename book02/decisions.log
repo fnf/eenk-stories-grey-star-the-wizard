@@ -858,3 +858,76 @@ Plain-text rulings for the Book 2 port. Short rule facts only; no book prose.
     expansions 2388747 and montecarlo win=85% unchanged (the
     Book 1 build also exercises the shared QA tools; no engine
     or shared-tool code changed this round).
+(p) Review round 3: three-slice re-audit + fixes [2026-12-13, after (o)]
+    Fresh three-slice audit (END/death/meals, prose fidelity,
+    inventory caps/choice gating) over all 310 sects, each
+    candidate re-verified in source and final Ink before editing.
+    Clean as found: all 25 printed END losses, 3 gains (capped),
+    2 instructed meals, 5 thresholds and the Karmo model match in
+    amount/condition with death guards at every site; footnote
+    markers/entities zero in Ink; tables are image frames only
+    (no data rows to lose); no truncations/duplications/draft
+    artifacts beyond the two labels below; gain sites other than
+    sect 45 are all capacity/already-held guarded; largest
+    gather is the combat tunnel (<=8 visible choices).
+    Fixes below; each pinned by directed asserts in qa_config.py.
+    No divert target changed.
+    WILLPOWER floors on voluntary Power/Staff legs (printed
+    rule: never choose a Power or the Staff without sufficient
+    WILLPOWER; gamerulz fn3): 44 hub choices gated has_magic only
+    (or ungated for Staff legs) whose stated cost lands at the
+    target entry now also require gs_willpower >= cost, coded in
+    CHOICE_GATES with the BODY_EFFECTS target totals -- same
+    shape as the (o) floors at sects 51/67/183/199, which this
+    generalises. Every site was verified to carry an
+    unconditional fallback leg in the same gather (page knots
+    111_2/125_2/140_4/257_5 included), so no zero-choice state is
+    reachable. Costs: mostly 1 (16/37/43/68/73/76/103/135/
+    144/168/175/187/215/237/267/288 legs), 2 (Staff legs 43/68/
+    111/140/144/168/187/203/231/235/257/278 and Power legs
+    111/125/257/272), 3 (59/95/111/238), 4 (47/65/69/278->192).
+    Sect 103's print-defined insufficient-WILLPOWER fallback
+    (242) confirms the hub model. Mandated/no-choice spends,
+    the footnote shortfall splits (91/207/287/206/262) and the
+    NOFLOOR sites (29/136/174 legs, 227, Kleasa hubs 113/122/
+    143, 125->274 which has no unconditional fallback) stand.
+    Truncated choice labels restored: sect 41's ->307 label was
+    a cost-only fragment (now derived at runtime from sect
+    166's identical choice, as in print); sect 278's ->192
+    label dropped its bird-inclusion clause (restored in
+    <=85-char gate form).
+    Sect 45 Karmo make: already-carried guard -- re-entering
+    via the 194->2 loop with a potion kept and a spare vial no
+    longer consumes the vial for a second LIST no-op potion
+    (loud already-carried line; cap was never at risk).
+    Sect 162: footnote rationale restored as prose ahead of
+    the coded 3-WILLPOWER spend (the draft had dropped the
+    FN14 sentence, leaving a bare spend line).
+    Reviewed, no change: 41 illustration sects carry no Ink
+    image markers (draft emits markers only for <figure>;
+    Grey Star source uses illustration divs; source captions
+    are generic alt text only, so no text is lost -- the
+    media programme is deferred identically in Book 1, and
+    emitting markers without packaged media was rejected);
+    italic spans flattened in 20 sects (text retained; the
+    port's markup convention is bold-only); indeterminate hub
+    routes 91->290/208, 207->6, 287->21; sect 227 NOFLOOR;
+    FN19/FN6 models; veteran steppers.
+    QA: 44 new choice asserts (one per floored leg) + knot
+    pins for the 41/278 labels, sect 162 rationale and the
+    sect 45 guard. Gated census re-measured 85 (sects 140/
+    203/231/235/278 newly gated; the other 39 floors landed
+    in already-gated knots).
+    Validation: enrich chain double-run idempotent (chunk
+    sha256 identical, (p) counters zero on re-run; the
+    enrich_p1 sect-163 assert-only WARN is the documented
+    two-stage form from (o)). Two full Book 2 builds exit 0,
+    all 10 gates PASS, deterministic (SOURCE_DATE_EPOCH
+    pinned to the HEAD commit time): .bin 409968 bytes,
+    sha256 fcea68b2..., chunk hashes ac45c710... /
+    a9e189f0... / 3976fe55...; TODO 0; BFS strict expansions
+    31694, graph_only 0, softlock_risk 0; fuzz visited
+    277/310 (INFO); montecarlo win=95% unchanged. Book 1
+    regression full build exit 0, all gates PASS, BFS
+    expansions 2388747 and montecarlo win=85% unchanged (no
+    engine or shared-tool code changed this round).

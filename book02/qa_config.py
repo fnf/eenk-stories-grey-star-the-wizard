@@ -132,6 +132,11 @@ QA = {
         [163, "-> sect30"],
         [172, "special_items -= BlackRod"],
         [218, "special_items -= BlackRod"],
+        # Review round (p) pins.
+        [41, "Make a light from your Staff at the cost of 1 WILLPOWER point."],
+        [278, "Also include the Ooslo bird behind your Shield"],
+        [162, "Power of Evocation against the Deathgaunts"],
+        [45, "Karmo potion already carried"],
     ],
     # Ordered pins (qa_full knot_asserts_ordered): first substring
     # must occur before the second in the knot. Sect 254: the avoid
@@ -173,6 +178,51 @@ QA = {
         [67, 79, "spend_willpower(4)"],
         [183, 68, "gs_willpower >= 1"],
         [199, 68, "gs_willpower >= 1"],
+        # Review round (p) pins: voluntary Power/Staff floors.
+        [16, 35, "gs_willpower >= 1"],
+        [37, 64, "gs_willpower >= 1"],
+        [43, 201, "gs_willpower >= 1"],
+        [43, 117, "gs_willpower >= 2"],
+        [47, 139, "gs_willpower >= 4"],
+        [59, 137, "gs_willpower >= 3"],
+        [65, 165, "gs_willpower >= 4"],
+        [68, 147, "gs_willpower >= 1"],
+        [68, 223, "gs_willpower >= 2"],
+        [68, 258, "gs_willpower >= 2"],
+        [69, 139, "gs_willpower >= 4"],
+        [73, 231, "gs_willpower >= 1"],
+        [76, 281, "gs_willpower >= 1"],
+        [95, 210, "gs_willpower >= 3"],
+        [103, 170, "gs_willpower >= 1"],
+        [111, 256, "gs_willpower >= 2"],
+        [111, 269, "gs_willpower >= 2"],
+        [111, 295, "gs_willpower >= 3"],
+        [111, 132, "gs_willpower >= 2"],
+        [125, 181, "gs_willpower >= 2"],
+        [125, 230, "gs_willpower >= 2"],
+        [135, 178, "gs_willpower >= 1"],
+        [140, 105, "gs_willpower >= 2"],
+        [144, 266, "gs_willpower >= 1"],
+        [144, 196, "gs_willpower >= 2"],
+        [168, 201, "gs_willpower >= 1"],
+        [168, 117, "gs_willpower >= 2"],
+        [175, 119, "gs_willpower >= 1"],
+        [187, 201, "gs_willpower >= 1"],
+        [187, 117, "gs_willpower >= 2"],
+        [203, 159, "gs_willpower >= 2"],
+        [215, 170, "gs_willpower >= 1"],
+        [231, 241, "gs_willpower >= 2"],
+        [235, 105, "gs_willpower >= 2"],
+        [237, 170, "gs_willpower >= 1"],
+        [238, 198, "gs_willpower >= 3"],
+        [257, 278, "gs_willpower >= 2"],
+        [257, 188, "gs_willpower >= 2"],
+        [267, 64, "gs_willpower >= 1"],
+        [272, 122, "gs_willpower >= 2"],
+        [272, 143, "gs_willpower >= 2"],
+        [278, 160, "gs_willpower >= 2"],
+        [278, 192, "gs_willpower >= 4"],
+        [288, 170, "gs_willpower >= 1"],
     ],
     # RNT shapes the generic partition parser cannot express
     # (measured Phase 4: the 6 rnt_partition violations). All are
@@ -210,7 +260,10 @@ QA = {
     # Review round (o): 80 - sect 51's new floored Shield choice
     # makes sect 51 the 80th gated knot (sects 67/163/183/199 were
     # already gated knots).
-    "expected_gated_count": 80,
+    # Review round (p): 85 - the 44 voluntary Power/Staff floors
+    # add sects 140/203/231/235/278 as gated knots (the other 39
+    # floors landed in already-gated knots).
+    "expected_gated_count": 85,
     "readability_fail": True,
     # --- qa_state_bfs (Phase 4) ---
     # Strict mode wired, mirroring Book 1: the pipeline run exits
