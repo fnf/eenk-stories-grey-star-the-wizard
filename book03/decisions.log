@@ -647,3 +647,21 @@ Plain-text rulings for the Book 3 port. Short rule facts only; no book prose.
     every referenced PNG exists beside the chunks
     (missing=[]). No shared-code change in this round, no
     commit (root integrates).
+
+(n) Cover round: real front cover replaces the ill1-derived cover
+    Supersedes the ill1-derived cover in (m). No cover for this
+    book exists on English Wikipedia (Beyond the Nightmare Gate
+    redirects to List of Lone Wolf media, which has no images),
+    Commons, Internet Archive (0 items), or Open Library (ISBN
+    cover lookup returns a 1x1 placeholder for both editions).
+    The gamebooks.org gallery American front wolw3a.jpg (624x1014,
+    71943 bytes fetched into Materials as cover.jpg by
+    tools/download_materials.py) is the only located raster;
+    the British twin wolw3b.jpg is at the same gallery. Shared
+    draft.py change removes the ill1.png cover fallback for all
+    books. Census unchanged (39 markers / 30 files). Validation:
+    two plain builds exit 0, all 10 QA gates PASS, deterministic
+    .bin 413376 bytes sha256 413e0b2f... identical; shipping
+    build (--with-media --with-eenk) exit 0, package_media
+    --check passes (30 inline + cover), .media 744739 bytes,
+    .eenk 490518 bytes, build cover.jpg 480x800, 140476 bytes.
