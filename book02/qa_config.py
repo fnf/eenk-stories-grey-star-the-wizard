@@ -264,6 +264,12 @@ QA = {
     # add sects 140/203/231/235/278 as gated knots (the other 39
     # floors landed in already-gated knots).
     "expected_gated_count": 85,
+    # Image census (media round): 41 '# IMAGE:' markers referencing
+    # 30 unique PNGs (20 ill + 10 small; small4.png exists in source
+    # but is unused in sects, so only referenced files pack). Cover
+    # is derived from ill1.png (no EPUB/loose raster cover exists).
+    "expected_image_markers": 41,
+    "expected_image_files": 30,
     "readability_fail": True,
     # --- qa_state_bfs (Phase 4) ---
     # Strict mode wired, mirroring Book 1: the pipeline run exits

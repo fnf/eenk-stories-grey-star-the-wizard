@@ -931,3 +931,35 @@ Plain-text rulings for the Book 2 port. Short rule facts only; no book prose.
     regression full build exit 0, all gates PASS, BFS
     expansions 2388747 and montecarlo win=85% unchanged (no
     engine or shared-tool code changed this round).
+(q) Media round: cover + illustrations [2026-12-13, after (p)]
+    Supersedes the deferred-media verdict in (p) (41 illustration
+    sects carried no Ink image markers and the media programme
+    was deferred identically in Book 1). Shared media support now
+    captures div.illustration ill/small art at source position in
+    the draft, copies the PNGs beside the chunks, and derives
+    cover.jpg from ill1.png when no EPUB/loose raster cover
+    exists; the Book 2 landing below pins and verifies that
+    support for this book only (no shared file changed here).
+    Census: 41 '# IMAGE:' markers referencing 30 unique PNGs
+    (20 ill + 10 small; small4.png exists in the source art set
+    but is unused in sects, so only the 30 referenced files
+    pack). Cover derived from ill1.png, 480x800. QA pins:
+    expected_image_markers=41 and expected_image_files=30 in
+    qa_config.py (expected_* style, beside expected_gated_count
+    85, unchanged); qa_full IMAGE_CENSUS reports markers=41
+    unique_files=30 missing=[] with images_census and
+    images_missing both ok. book02/README.md makes no
+    deferred-media claim and is unchanged.
+    Validation: two plain builds (tools/build.py --book 02) exit
+    0, all 10 QA gates PASS (BFS strict expansions 31694,
+    graph_only 0, softlock_risk 0; TODO 0; gated census 85
+    unchanged), deterministic: .bin (plain flags=2) 411584
+    bytes, sha256 f10978d7... identical across both runs, chunk
+    hashes 1f010653... / 18656fb1... / a0669488.... Shipping
+    build (--with-media --with-eenk) exit 0, all gates PASS:
+    package_media --check passes (30 inline + cover.jpg as
+    cover/thumbnail), .media 750668 bytes with 32 ENKM entries
+    (30 inline + cover + thumbnail), .eenk 481363 bytes;
+    cover.jpg in build/full verified 480x800; final chunks hold
+    exactly 41 '# IMAGE:' lines, every referenced PNG present
+    beside the chunks.
