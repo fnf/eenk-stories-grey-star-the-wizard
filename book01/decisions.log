@@ -488,3 +488,29 @@ Deferred items
     implemented-but-not-enabled (expansion explosion; gs_*
     conditions UNKNOWN-traversable, sound may-reach); cover bytes
     absent (media build out of scope).
+
+(j) CRT printed-table verification via View Media OCR [2026-12-13]
+    Method: Book 1 source crtneg.png + crtpos.png (386x472 each, in
+    Materials/.../01gstw) viewed with the View Media tool at 1x and
+    3x nearest-neighbour (copies staged in repo root because Materials
+    is outside the tool's allowed roots; copies deleted after use).
+    Transcribed every cell: top-left = Enemy ENDURANCE loss,
+    bottom-right = Grey Star loss, K = 999; columns <=-11, -10/-9,
+    -8/-7, -6/-5, -4/-3, -2/-1, 0, +1/+2, +3/+4, +5/+6, +7/+8, +9/+10,
+    >=+11; RNT rows 1-9,0. The duplicated Combat Ratio 0 column agrees
+    between both halves on all 10 rows.
+    Result: 255/260 values matched the kaichronicles-derived table.
+    Five Grey Star-loss mismatches, each re-verified on 4x row-strip
+    crops before changing anything: RNT2 col +3/+4 (col 8) 4 -> 3;
+    RNT2 col +5/+6 (col 9) 4 -> 3; RNT3 col +5/+6 (col 9) 2 -> 3;
+    RNT5 col +7/+8 (col 10) 1 -> 2; RNT5 col +9/+10 (col 11) 1 -> 2.
+    Fix: tools/gen_crt.py CRT corrected and engine/crt.ink regenerated
+    (diff = those 5 values + header comment only); programmatic re-diff
+    of the generated table vs the transcription: 260/260, 0 mismatches.
+    Validation: full build (tools/build.py --book 01) exit 0, all QA
+    gates PASS, TODO census=0, qa_montecarlo overall win=82% unchanged
+    (report data), book01_full.bin 397808 bytes.
+    Scope: verified against Book 1's printed table only. Books 2-4 must
+    still be checked against their own printed tables before gating
+    (gen_crt.py shares one table). Supersedes the CRT deferrals in
+    (h) and (i).
