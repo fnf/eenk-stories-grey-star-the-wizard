@@ -29,7 +29,7 @@
     {
       "id": "01",
       "title": "Book 1: Grey Star the Wizard",
-      "lastUpdateTime": "2026-12-13T18:06:17Z",
+      "lastUpdateTime": "2026-12-13T19:24:50Z",
       "outputInk": "book01/build/full/book01_full.ink",
       "outputName": "greystar01",
       "downloads": [
@@ -47,7 +47,7 @@
     {
       "id": "02",
       "title": "Book 2: The Forbidden City",
-      "lastUpdateTime": "2026-12-13T18:06:17Z",
+      "lastUpdateTime": "2026-12-13T19:24:50Z",
       "outputInk": "book02/build/full/book02_full.ink",
       "outputName": "greystar02",
       "downloads": [
