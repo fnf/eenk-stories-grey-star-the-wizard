@@ -1,6 +1,7 @@
 # Project Aon copyrighted raw materials - personal use only, NEVER commit book text.
 # Raw materials are downloaded locally (see TOOLCHAIN.md) into ./Materials/
 # (ignored here) or an outside dir pointed to by GREYSTAR_MATERIALS.
+Materials
 Materials/
 *.epub
 *.pdf
