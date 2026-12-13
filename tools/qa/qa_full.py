@@ -264,7 +264,12 @@ def main():
           f"(info only; includes stitch targets)")
     # Book02 P13 stepper guard: sect266 must keep the Top/Buy/Sell stepper
     # (re-flattening to an 18-choice loop recompiles to a 12MB .bin).
-    if book == "02" and 266 in knots:
+    # Config opt-out (Phase 4, Grey Star Book 2): that sect-266 shop
+    # shape belongs to another series' book 02; a book config may set
+    # "shop266_stepper": False when its sect 266 is not that shop
+    # (Grey Star Book 2 sect 266 is a Mind Gem take/leave knot, pinned
+    # by directed asserts instead). Default preserves prior behavior.
+    if cfg.get("shop266_stepper", book == "02") and 266 in knots:
         t266 = "\n".join(knots[266])
         stepper_ok = ("buy266_step" in t266 and "sell266_step" in t266
                       and "P13-DONE" in t266)

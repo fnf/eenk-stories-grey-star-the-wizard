@@ -1,0 +1,682 @@
+Grey Star Book 2 - decisions log
+Plain-text rulings for the Book 2 port. Short rule facts only; no book prose.
+
+(a2) Mandated-magic shortfall, both choices (series-wide) [Phase 1]
+    Where print offers subtract-WILLPOWER (may go negative) OR lose
+    2 ENDURANCE per WILLPOWER lacking, the player gets BOTH choices.
+    Amendment to the clamp: an ENDURANCE payment never takes gs_end
+    below 1. Implemented as engine/toolkit.ink
+    pay_shortfall_with_end(cost) (mutation only; loud lines at the
+    call site). Book 1 ruling (a) is superseded accordingly; see
+    book01/decisions.log (a2) for the Book 1 site audit/conversion.
+
+(b) Veteran carryover: FULL printed transfer [Phase 1, owner ruling R1]
+    Source verdicts (Book 2 game-rules opener + footnotes 1-2,
+    re-read in Phase 1): a veteran keeps Book 1 CS/ENDURANCE/
+    Magicks, adds +10 WILLPOWER, chooses one more Magick, and enters
+    all weapons + Special Items held at Book 1 end on a fresh chart.
+    WILLPOWER menu implemented exactly as footnoted: (i) final
+    Book 1 WILLPOWER + 10, (ii) new roll RNT+20 with an optional
+    +10 bonus choice, (iii) original Book 1 starting WILLPOWER + 10.
+    ENDURANCE maximum: source silent for veterans, so the default
+    ruling applies - gs_end_max = transferred current ENDURANCE,
+    gs_end = same value. Entry is by button steppers on gs_vet_*
+    scratch vars (CS 1-40 default 15, END 1-40 default 20, final
+    WILLPOWER -20..40 default 0, starting WILLPOWER 1-40 default 20).
+    Magicks: choose the Book 1 five, then one additional distinct
+    Magick (6 total). If Alchemy is among the six, a fresh Herb
+    Pouch with starting contents is granted (printed footnote 2
+    covers the new-Alchemy case; ruling extends it to any veteran
+    with Alchemy, since pouch contents are not transferred).
+    Transfer scope: fresh-chart resets (Staff, Map, 4 Meals,
+    0 Nobles), then a take/leave toggle for every SpecialItems
+    member except Map. Backpack and Herb Pouch contents are NOT
+    transferred. Takeover consistency: JewelledDagger sets
+    has_dagger=1 and gs_side_weapon=1; OtherWeapon and SilverKnife
+    set gs_side_weapon=1 (SilverKnife side-weapon treatment is
+    census-uncertain; Phase 3 combat coding adjudicates). The
+    printed two-weapon maximum is not enforced at transfer.
+
+(c) Fresh creation has no gift [Phase 1]
+    New characters roll CS=RNT+10, WILLPOWER=RNT+20,
+    ENDURANCE=RNT+20 (gs_end_max = starting ENDURANCE), choose
+    5 of 7 Lesser Magicks, and start with Staff + Map + 4 Meals
+    + 0 Nobles (+ Herb Pouch starting contents iff Alchemy).
+    No Book 1-style creation gift choice exists in this book.
+
+(d) Combat Results Table byte-identity [Phase 1]
+    Book 2 crtneg.png/crtpos.png are byte-identical to the Book 1
+    OCR-verified pair (MD5 neg a54a501624d2fa07059f895307abf8fa,
+    pos f793e921ef0c4b3e0bbc1eed6a15d3e6, re-verified Phase 1).
+    engine/crt.ink is therefore reused unchanged in this phase.
+
+(e) Gold mentions deferred [Phase 1]
+    Currency in the rules/equipment pages is Nobles. The token
+    "gold" occurs in sects 103, 111, 233; book.json carries a gold
+    signal only, and the currency ruling for those sects is
+    deferred to the Phase 3 enrich passes. No gold var exists.
+
+(f) Signal adjustments vs Book 1 [Phase 1]
+    Base set = Book 1's 15 signals, with death word_boundary=true
+    (avoids substring pollution from the Deathgaunt name), plus
+    gold (keyword gold, word boundary) and evasion (keywords
+    evade/evasion, word boundary). Magic stays substring. Verified
+    Phase 1: ingest.py treats signal names/keywords generically
+    from book.json, and draft.py does not consume signals.tsv
+    names, so the new signal names are harmless.
+
+(g) Item LIST census (Phase 1, mechanics nouns only) [Phase 1]
+    BackpackItems (3): LaumspurDose (also counted per dose in
+    laumspur_doses; pouch doses in pouch_laumspur_doses), Rope,
+    ShiantiTome (sect 103 backpack-marked book; identifier name
+    provisional). HerbPouchItems (5): EmptyVial (counted in
+    empty_vials), Saltpetre, Sulphur, AzawoodLeaf (counted in
+    azawood_leaves), KarmoPotion (uncertain: made and taken in
+    sect 45; Phase 3 adjudicates carried vs immediate use).
+    SpecialItems (11): Map, JewelledDagger, OtherWeapon,
+    SilverKnife, BlackRod, GoldTooth, ChaksuPipes, MindGem,
+    Sheath (sect 133 footnote), MagicTalisman, SilverCharm (the
+    last two enter this book only via veteran transfer; Book 2
+    section census shows possession tests, no pickups).
+    Excluded as not player-carried on census: KazimStone (enemy-
+    held in this book), YabariOintment (sect 121 made/applied on
+    the spot), Moonstone (quest object, no carry marking found).
+    Phase 3 must re-census pickups/uses against these LISTs and
+    extend the transfer menu if a new Special Item appears.
+
+(h) Phase 2 standalone ingest + draft [2026-12-13]
+    Standalone runs (not tools/build.py): gen_crt, ingest, draft --force,
+    fix_bold_cond all exit 0. engine/crt.ink sha256
+    016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1
+    unchanged by gen_crt --book 02 (git diff empty); EPUB CRT PNG MD5s
+    re-verified: neg a54a501624d2fa07059f895307abf8fa, pos
+    f793e921ef0c4b3e0bbc1eed6a15d3e6 in both book EPUBs (see (d)).
+    Ingest: 310 sections (ids 1-310), 487 edges, 0 unresolved, 27
+    terminals: 3, 33, 56, 70, 90, 98, 102, 110, 127, 128, 152, 167,
+    179, 193, 202, 213, 220, 236, 239, 242, 244, 260, 261, 263, 277,
+    280, 310. Orphans raw 1 (start 1); filtered 0. Reachable from
+    sect 1: 310/310 (unreachable 0).
+    Draft: 310 sections, diverts reported 487, chunks 001-110 /
+    111-220 / 221-310, 20 illustration files copied (ill1-ill20).
+    Chunk -> sectN count is 486; sole graph/draft diff is the
+    footnote-area edge 162->120 (not emitted; see leftovers below).
+    game_over stub present in main (-> END). fix_bold_cond: 20
+    sections fixed, 20 markers: 4, 10, 11, 20, 39, 45, 61, 82, 83, 99,
+    116, 123, 134, 163, 176, 251, 254, 273, 301, 310.
+    Cover: absent (no cover-named EPUB entry, no loose cover file);
+    draft WARN missing-cover, exit 0, writes @cover/@thumbnail
+    headers, emits no cover bytes. Book.json cover values unchanged.
+    Compile: inklecate exit 0, 0 errors, 0 warnings on the raw draft;
+    no compile-blocking defects, no draft.py emitter fix needed.
+    Detector audit vs ingest signals.tsv:
+    - nobles: TODO flags 3/3 signal sects (1, 220, 233); emitted
+      nobles>= gates 0.
+    - gold: signal sects 103, 111, 233; no gold TODO tag exists.
+      Per (e) deferred to Phase 3 enrich (103 mech-item; 233
+      mech-nobles + mech-item; 111 untagged).
+    - meal: TODO flags 150, 214 (eat-or-lose form). Signal sects
+      2, 12, 106, 133, 173, 217 have the meal word with none of the
+      must-eat / lose-N / eat / restore subpatterns -> Phase 3.
+    - combat: 18 of 19 combat-signal sects parse to combat() calls.
+      Sect 119 has no stat block and no call (1 prose COMBAT SKILL
+      mention) -> Phase 3. Combat knots (sect: enemy CS/END;
+      allow_evasion/after_rounds/immune_mb are 0/0/0 except sect
+      163 allow_evasion=1): 4:16/30, 10:16/30, 11:18/24, 20:20/30,
+      39:14/20, 61:20/30, 82:20/30, 83:15/25, 99:17/20, 116:15/25,
+      123:25/35, 134:18/23, 163:18/25 (+evade), 176:18/25,
+      251:20/25, 254:10/28, 273:18/22, 301:14/20. 18 calls total.
+    - temp-mods: TODO flags sect 83 only (+2 CS). Subtract form
+      missed book-wide: sects 20, 61, 82, 116, 123 (each -2 CS for
+      the combat/fight duration) carry no TODO; TEMP_CS_RE verbs
+      are deduct|reduce|add|increase (no subtract). Broad fix tried
+      (add subtract verb): Book 1 draft then flags sect 231, enrich
+      double-codes it, and book01 sections_121_240 sha256 changes
+      (9fa44d4d... -> 8d05b4f5...) -> reverted per non-regression
+      rule. tools/draft.py therefore unchanged. Phase 3 codes the
+      five subtract sects in its enrich table (Book 1 sect 231
+      precedent: coded in enrich_p2, no draft TODO).
+    - magic gates: 54 choices gated by regex ^\+ \{has_magic\( plus
+      8 mandatory {has_magic(X):} branches (sects 2, 17, 51, 71, 72,
+      126, 131, 165). Ungated discipline-name choices (9, no gate):
+      sects 65, 67, 143, 170, 183, 199, 223, 227, 258 -> Phase 3.
+    - rnt: signal sects 5, 32, 45, 89, 146, 153, 160, 188, 268.
+      roll_rnt() coded in 32, 45, 89, 146, 160, 188, 268;
+      hand-rnt TODO in 5, 45, 89, 146, 153 (all 9 covered).
+    - evasion: signal sects 20, 23, 61, 83, 105, 115, 123, 140, 163,
+      231, 241, 245. evade-deferred TODO: 23, 105, 115, 140, 231,
+      245 (non-combat evade choices). Combat sects 20, 61, 123 are
+      cannot-evade mentions (allow_evasion=0 correct); 83, 241 are
+      noun mentions with no evade exit -> Phase 3 leftovers.
+      evade-rounds 0; immunity 0 (no immune-to text in Book 2).
+    - footnote/sup: source <sup> sects 45, 91, 112, 133, 136, 148,
+      162, 206, 207, 262, 287, 299; draft drops sup markers (0 <sup>
+      remain in chunks) and footnote-area text is not in the draft.
+      Verified instance: sect 162 footnote carries a WILLPOWER -3
+      cost and the cf. 162->120 link above. All 12 -> Phase 3
+      re-audit.
+    TODO census total 74: mech-item 40 (1, 2, 6, 12, 37, 45, 49, 51,
+    95, 103, 117, 120, 125, 126, 133, 138, 140, 143, 144, 149, 157,
+    164, 173, 174, 191, 196, 198, 200, 205, 216, 233, 238, 247, 266,
+    277, 282, 292, 297, 299, 305), nav-mech 10 (6, 18, 85, 122, 164,
+    169, 171, 186, 214, 227), evade-deferred 6 (23, 105, 115, 140,
+    231, 245), hand-rnt 5 (5, 45, 89, 146, 153), 1-link-other 5
+    (55, 114, 134, 189, 205), mech-nobles 3 (1, 220, 233),
+    trailing 2 (47, 69), mech-meal 2 (150, 214), temp-mods 1 (83);
+    immunity 0, evade-rounds 0, gold-tag 0 (no such tag).
+    Handed to Phase 3: the 74 TODOs above, plus non-TODO leftovers:
+    subtract temp-CS sects 20, 61, 82, 116, 123; sect 119 CS
+    mention; ungated discipline choices in 65, 67, 143, 170, 183,
+    199, 223, 227, 258; meal-word sects 2, 12, 106, 133, 173, 217;
+    gold sects 103, 111, 233; evasion-noun sects 83, 241;
+    footnote/sup sects 45, 91, 112, 133, 136, 148, 162, 206, 207,
+    262, 287, 299 (incl. the 162->120 footnote-area edge).
+    Book 1 non-regression: pre-edit rebuild and post-revert rebuild
+    of book01 (draft --force + build.py --book 01 --skip-qa, exit 0)
+    reproduce identical chunk sha256s: 001_120 2632c535..., 121_240
+    9fa44d4d..., 241_350 b64d54ed... (combined cat 42e4fd40...);
+    draft stage 350 sections / 540 diverts in both runs.
+
+(i) Phase 3a structural enrichment (enrich_p1) [2026-12-13]
+    New idempotent pass book02/tools/enrich_p1.py (gs_common chunk
+    helpers), run order draft -> enrich_p1 -> enrich_p2 ->
+    fix_bold_cond per book02/book.json. Every pass keys on its own
+    TODO line or inserted marker; second run changes nothing.
+    mech-item 40 / mech-nobles 3 / mech-meal 2 TODOs untouched (45
+    TODOs remain, all mech-*). No rules.ink LIST additions (all
+    gated identifiers already homed: MindGem, Rope, MagicTalisman,
+    SilverCharm, ChaksuPipes).
+    trailing 2 -> 0: sects 47, 69 continuation class completed
+    into the ->290 choice label (post text recovered at runtime
+    via the draft parser; nothing embedded).
+    nav-mech 10 -> 0: complementary possession partitions gated
+    both branches (6: MindGem ->238 / not ->55; 85: Rope ->157 /
+    not ->304; 186: Rope ->164 / not ->294); single item gates
+    122->143 and 227->63 on MindGem (Black Rod wish choices stay
+    ungated as at hubs 113/143/272); sect 227 spends coded in
+    choice bodies spend_willpower(2)->107 and spend_willpower(3)
+    ->24 with loud lines and no willpower floor (no fallback
+    choice exists there; spend may go negative). END threshold
+    blocks rewritten from reversed draft form to printed
+    directions: 18 gs_end>=15 (62/70), 164 >=12 (191/277),
+    169 >=10 (232/202), 171 >=10 (66/202). Sect 214 verify-dropped
+    (targets 32/195; no numeric food threshold printed, none
+    invented; its mech-meal TODO remains).
+    temp-mods 1 -> 0 plus subtract table 5: 83:+2 and
+    20/61/82/116/123:-2 CS, whole combat
+    (temp_cs_mod_rounds=0), loud apply before and expire after
+    the combat tunnel, amounts parsed from body text and asserted
+    against the per-section table.
+    1-link-other 5 -> 0: 55(141), 114(8), 134(153 combat-single),
+    189(133), 205(114) each verified single-target; TODO dropped.
+    hand-rnt 5 -> 0: 5 silent roll, MagicTalisman+2 and
+    SilverCharm+1, loud total, split <=7 (236/74); 89
+    MagicTalisman+2 split <=4 (110/100) and 146 ChaksuPipes+3
+    split <=5 (42/289), replacing draft unconditional modifiers;
+    153 gs_end>=10 ->19 else silent roll split <=5 (27/33);
+    45 draft roll verified in place (single ->71). Prompt
+    instruction sentences stripped; choice targets unchanged.
+    evade: evade-rounds assert passes 18/18 combat calls (163
+    allow_evasion=1 after_rounds=0; all others 0/0, including
+    noun-only 83 and cannot-evade 20/61/123); evade-deferred
+    6 -> 0 verified choice-level with no combat call invented
+    (23->243, 105->185, 115->283, 140->25, 231->84, 245->243);
+    sect 241 noun-only single exit, nothing coded.
+    Footnote link 162->120 NOT coded: link_graph.tsv sole
+    footnote-area edge is a cf. cross-reference in the sect 162
+    footnote, and sect 145 partitions Azawood-leaf holders to
+    120 vs non-holders to 162, so 120 is not a player choice
+    from 162 (a marker line in knot 162 records the verdict).
+    Validation: enrich_p1 twice, chunk sha256 identical;
+    fix_bold_cond exit 0 (18 prefixes; new markers 5, 89, 146,
+    153, 227); inklecate exit 0; py_compile and
+    check_no_local_paths exit 0. TODO 74 -> 45 (mech-* only);
+    310 sect knots preserved; sect-divert multiset unchanged
+    (486 -> 486, no delta).
+    Handed to Phase 3b: the 45 mech-* TODOs; gold sects
+    103/111/233; ungated discipline choices 65, 67, 143, 170,
+    183, 199, 223, 227 (sect 227 Shield-of-Sorcery discipline
+    gate only; its spend is coded above), 258; meal-word sects
+    2, 12, 106, 133, 173, 217; sect 119 (no stat block, verify
+    text-only); sup sects 45, 91, 112, 133, 136, 148, 162, 206,
+    207, 262, 287, 299 with footnote costs uncoded (162
+    WILLPOWER-3, 262 WILLPOWER-1, sect 45 halving footnote,
+    shortfall-rule references at 91/206/207/262/287); body
+    effects noted: 169 END-8 (code before its >=10 block),
+    189 END-4, 205 WILLPOWER-4 (END-5 already coded), 122/143
+    WILLPOWER-2 prose, 45 END loss = roll; sect 145 Azawood
+    partition is ungated with no TODO (gate on azawood_leaves
+    in 3b; bundle-portion semantics TBD there).
+
+(j) Phase 3b content enrichment (enrich_p2) [2026-12-13]
+    New idempotent pass book02/tools/enrich_p2.py (gs_common chunk
+    helpers), run order draft -> enrich_p1 -> enrich_p2 ->
+    fix_bold_cond. Every pass keys on its TODO line, its inserted
+    marker, or the choice condition it establishes; second run
+    changes nothing (chunk sha256 identical, see Validation).
+    TODO census 45 -> 0. No rules.ink LIST additions/renames:
+    every coded identifier was already homed (BackpackItems:
+    Rope, ShiantiTome, LaumspurDose; HerbPouchItems: EmptyVial,
+    AzawoodLeaf, KarmoPotion; SpecialItems: SilverKnife,
+    BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath,
+    OtherWeapon). No veteran-transfer change (no new Special
+    member). New global scratch vars in rules.ink (Phase 3b
+    block, reset in new_character): gs_sf_short, gs_sf_end_loss,
+    gs_sf_prepaid, gs_karmo_roll, gs_karmo_active, backpack_lost,
+    gs_meal_room, gs_ate_meal. qa_config mech_code_re extended
+    with the same tokens.
+    Items coded (cap-checked pickups; optional = fall-through
+    take/leave splits, divert targets unchanged):
+    2: Meals+3 mandatory. 12: Meals+3 mandatory. 37: optional
+    SilverKnife (Special; sets gs_side_weapon=1; no CS bonus
+    printed in this book - possession/side-weapon only).
+    103: optional ShiantiTome (Backpack) + optional BlackRod
+    (Special), separate splits. 120: AzawoodLeaf-1 conditional
+    use. 133: gift splits - Meals+5, OtherWeapon+Sheath
+    (Special x2, one split), LaumspurDose+2, Rope (Backpack);
+    Backpack gift-list entry = already-carried, no state change.
+    138: AzawoodLeaf-1 conditional use. 149: confiscate
+    (staff_lost=1, backpack_lost=1; contents preserved in vars).
+    191: Rope removal conditional (cut). 196: choice->131 body
+    pickup MindGem (Special). 200: recover (staff_lost=0,
+    backpack_lost=0). 216: optional AzawoodLeaf+3 (Herb Pouch,
+    per-leaf cap check, has_herb_pouch required). 233:
+    GoldTooth optional (Special) + Nobles+5 mandatory (below).
+    247: ChaksuPipes mandatory (Special). 266: optional MindGem
+    (Special). 297: Backpack discarded (backpack_items=(),
+    laumspur_doses=0, meals=0; Herb Pouch/pouch doses unaffected;
+    no backpack_lost set - permanent contents loss, not the
+    149/200 suspension arc). 299: AzawoodLeaf-1 conditional use.
+    Non-TODO entry codes: 106: Meals+4; 217: Meals+6; 148:
+    BlackRod conditional pickup (footnote 13 marking; already-
+    carried guard covers the already-marked case).
+    Item verdicts - no state change (TODO dropped):
+    1: creation-only (rules.ink), no double grant; item/noble
+    words are narrative/quest mentions. 6: MindGem possession
+    partition already gated by enrich_p1; use deferred to 238.
+    51: WILLPOWER-2 body-coded; Sorcery branch ->226 verified
+    (targets 226: WILLPOWER-4 entry coded below; 56: no cost).
+    95: Shield weakening, use-in-action, no amount/state.
+    117: WILLPOWER-2 body-coded. 125: Backpack/Staff scenery,
+    no gain/loss. 126: Backpack/Staff take-up = already carried;
+    Alchemy branch ->216 verified. 140: END-3 draft-coded;
+    Staff attack choice = use-in-action (Staff already held).
+    143: WILLPOWER-2 body-coded; MindGem retained (no consume
+    instruction at any gem-use sect). 144: enemy-held gem/sword,
+    no take here. 157: Rope tied/feed use-in-action, retained
+    (no delete instruction). 164: Rope tied/snatch use, retained
+    here; removal coded at 191 (cut); END>=12 block (enrich_p1)
+    unchanged. 174: WILLPOWER-1 entry + voluntary exert choices
+    (below); gem retained. 198: WILLPOWER-1+2 entry; gem
+    retained. 205: WILLPOWER-4 body-coded (END-5 draft-coded);
+    enemy Kazim Stone quench, no player item. 238: MindGem drawn
+    = already held (gate at sect 6); no gain/consume. 277:
+    terminal; Rope still tied, no removal coded. 282: gem
+    retained (pickup coded at 196 choice); Staff shear
+    WILLPOWER-1 body-coded. 292: WILLPOWER-1 body-coded; gem
+    retained. 305: gem retained, no cost printed. 220:
+    nobles-as-people noun only.
+    Phase 1 uncertain items adjudicated: KarmoPotion = carried
+    Herb Pouch stock (sect 45 conversion below; taken at first
+    combat). ShiantiTome = Backpack item, sect 103 only (sect 54
+    tomes scenery, no pickup). SilverKnife = sect 37 only;
+    side-weapon mirror only, no printed CS bonus. MagicTalisman
+    / SilverCharm = possession-test only (hand-RNT modifiers at
+    sects 5/89 coded by enrich_p1; no B2 pickup sect; transfer
+    menu unchanged). AzawoodLeaf counting = counter per leaf
+    (gain sect 216 only: +3; uses 120/138/299: -1 each).
+    Excluded candidates confirmed excluded: KazimStone (20
+    mentions, all enemy-held/light; no player pickup sect, no
+    LIST member). YabariOintment (sect 121 made/applied on the
+    spot by the party, no numeric effect, no carry marking).
+    Moonstone (sects 1/250 quest-object mentions only; no gain/
+    carry sect). Herb Pouch starting Saltpetre/Sulphur: no B2
+    use/gain sect (creation contents only). Laumspur use:
+    dose pickup only at 133 (on-demand swallow stays out of the
+    model, Book 1 (g) precedent; gift-list parenthetical is an
+    item description, not an immediate-swallow instruction).
+    Sect 45 Karmo (custom pass): optional make split - if
+    empty_vials>0: empty_vials-1 (EmptyVial LIST removed at 0),
+    KarmoPotion added to Herb Pouch (net pouch count unchanged:
+    vial count-1 + potion+1, so no cap check can refuse a legal
+    make); else loud no-vial line. Draft pick roll removed from
+    sect 45. Deferred take hook inserted at all 18 combat sects
+    (marker-keyed, 1 combat call asserted each): if KarmoPotion
+    held: remove it, gs_karmo_roll=roll_rnt(), END x2, WILLPOWER
+    x2 (uncapped for the combat duration), gs_karmo_active=1;
+    after the tunnel: END-=roll, then halve END and WILLPOWER
+    (footnote 8 former/discretion option: roll penalty before
+    halving), check_death + game_over guard, flag cleared.
+    No-combat-after-making = potion never taken, no loss/halving.
+    Nobles/gold verdicts (currency var stays nobles; no gold
+    var): 1: flavour (noble adjective). 220: flavour (people).
+    233: Nobles+5 mandatory gain coded; gold token = GoldTooth
+    item identifier, not currency. 103: flavour (search finds
+    nothing; no gain). 111: flavour (interest-lost mention; no
+    gain/loss amount).
+    Meal verdicts: gain - 2:+3, 12:+3, 106:+4, 133:+5 split,
+    217:+6, 173: fill-to-capacity (gs_meal_room=8-
+    backpack_count(); no printed count at 173, judgement logged
+    Phase 4). Instructed eat - 150 and 214: require_meal() entry
+    block (eat-or-lose-3; gs_ate_meal loud scratch, dead guard).
+    Sect 214 nav choices 32/195 stay ungated self-assessed food
+    sufficiency (enrich_p1 verdict stands; no numeric threshold
+    invented).
+    Body effects coded (76 sects, marker-keyed entry insert at
+    first top-level choice/divert/conditional block; WILLPOWER
+    spends via spend_willpower, END losses + check_death +
+    game_over guard, END gains capped at gs_end_max):
+    WILLPOWER spend-N entry: 7:2, 29:1, 34:3, 35:1, 36:3, 42:2,
+    43:1, 47:2, 51:2, 55:1, 58:2, 63:2, 64:1, 66:1, 67:4, 68:1,
+    69:2, 86:2, 96:1, 105:2, 112:1, 117:2, 119:1, 122:2, 132:2,
+    137:3, 143:2, 147:1, 155:2, 159:2, 160:2, 163:1, 165:4,
+    170:1, 174:1, 178:1, 181:2, 187:1, 188:2, 192:4, 196:2,
+    198:1+2 (two ops), 201:1, 205:4, 210:3, 223:2, 226:4, 230:2,
+    231:1, 234:2, 241:2, 256:2, 258:2, 266:1, 269:2, 274:2,
+    278:2, 281:1, 282:1, 285:2, 289:2, 292:1, 295:3, 298:1.
+    Footnote WILLPOWER-3: 162:3 (footnote 14). END loss-N entry:
+    4:2, 62:2, 71:1, 165:1 (with WILLPOWER-4 above), 169:8
+    (inserted BEFORE the enrich_p1 gs_end>=10 block - ordering
+    verified in knot), 189:4. Gains: 133: END+1/WILLPOWER+1,
+    200: END+2/WILLPOWER+1, 249: END+1 ("may restore" coded as
+    entry gain, single-exit sect). Prepaid-conditional spends
+    (skip if gs_sf_prepaid, else spend): 139:4, 203:2 (see
+    shortfall hubs). Excluded from plain body coding: 206/262
+    (entry shortfall splits), 45 (Karmo custom), 307 (choice-
+    coded light spend). Draft-coded END losses verified, not
+    duplicated: 28:2, 55:8, 78:2, 80:4, 114:8, 129:2, 140:3,
+    149:3, 166:1, 171:4, 205:5, 221:1, 228:2, 283:3, 291:2,
+    297:1, 298:1, 304:1, 309:2.
+    Voluntary spend choices stated in choice texts (spend in
+    choice body, loud line): floor-gated gs_willpower>=N (fallback
+    exists): 41->307:1, 166->307:1, 112->190:+1 add (entry base-1
+    at 112 covers the total-1 choice ->286, no add spend),
+    112->253:+2 add, 279->288:2, 279->237:3, 279->215:4.
+    No-floor (no fallback choice at hub; spend may go negative,
+    sect 227 precedent): 29->112:+2 add (entry base-1 at 29),
+    29->136:+3 add, 29->219:+4 add, 136->286:1, 136->253:2,
+    174->14:2, 174->142:3. Sect 227 spends (enrich_p1) unchanged.
+    Discipline gates added (has_magic): 65->165 Prophecy (target
+    entry WILLPOWER-4/END-1 at 165 coded above), 67->79 Prophecy
+    (trance WILLPOWER-4 at 67 entry coded above; charged before
+    the continue/decline choice per text order), 143->122
+    Sorcery (entry WILLPOWER-2 at 143 coded above), 170->279
+    Sorcery+WILLPOWER>=3 (entry WILLPOWER-1 at 170 coded above),
+    183->68 Sorcery (shield cost-1 at 68 entry coded above),
+    199->68 Sorcery, 223->152 Sorcery (entry WILLPOWER-2 at 223
+    coded above), 227->107 Sorcery + 227->24 Sorcery (multi-line
+    headers; enrich_p1 spends kept, no willpower floor - no
+    fallback beyond the MindGem choice), 258->263 Sorcery (entry
+    WILLPOWER-2 at 258 coded above). Black Rod wish choices
+    (113/122/143/170/272 ->229, 170->148) stay ungated per the
+    enrich_p1 wish-form verdict (possession-form partition at
+    224 gated below).
+    Possession/threshold gates added (authoritative): 59->138
+    Alchemy+azawood_leaves>0 (fallback ->129 exists), 113->143
+    and 272->143 Sorcery+MindGem, 145->120 azawood_leaves>0 /
+    145->162 azawood_leaves==0 (sect 145 verdict below), 224->96
+    BlackRod / 224->170 not-BlackRod complementary partition,
+    250->101 ChaksuPipes (->53 stays ungated: not-have OR
+    decline), 287->3 ChaksuPipes (fallbacks exist), 103->279
+    Sorcery+WILLPOWER>=3 (printed floor; fallback ->242),
+    49: (END+WILL)<=25->280 / >=26->205, 141: same partition,
+    219: WILLPOWER>=15->48, 12-14->189, <=11->114, 286:
+    >=12->48 / <=11->189. Branch condition updates: 17/72
+    {has_magic(Alchemy) and azawood_leaves>0} ->299 else ->265.
+    Mandatory-branch audit (no branch changed except 17/72 leaf
+    condition): 2 Alchemy->45 else71 (no WILLPOWER cost at
+    branch; 45 Karmo custom), 17/72 as above (299 leaf-use
+    coded; 265 no cost), 51 Sorcery->226 else56 (costs at 51
+    entry-2 and 226 entry-4 coded; elemental-fail judgement
+    remains the drafted branch), 71/165 Alchemy->121 else28
+    (71 END-1, 165 WILLPOWER-4+END-1 coded; 28 END-2 draft;
+    121 no numeric effect), 126 Alchemy->216 else257 (216 leaf
+    split coded; 257 shield cost at 278 entry-2 coded),
+    131 Sorcery->282 else305 (282 WILLPOWER-1 coded; 305 none).
+    Round-limit combats (printed stop-after-N routes): 20:
+    limit 4, win+rounds<=4->97 / survived->149. 61: limit 5,
+    win+rounds<=5->271 / survived->149. 273: limit 3,
+    win+rounds<=3->85 / survived->182. combat_round_limit set
+    before/after the tunnel (marker-keyed); choices gated on
+    combat_result/combat_rounds. Note: engine survived takes
+    precedence over a same-round win at the limit round (Book 1
+    round-limit precedent; logged Phase 4).
+    Mandated shortfall (ruling (a2)) sites split - 3 choices,
+    same target, printed cost preserved; shortfall scratch =
+    globals gs_sf_short/gs_sf_end_loss; clamp note computed in
+    Ink ({gs_end-gs_sf_end_loss<1} loud line) before
+    pay_shortfall_with_end(cost); prepaid flag set on both
+    shortfall branches (hubs):
+    91 Enchantment->139 cost4 (footnote 9 forced Power choice;
+    cost = 139 entry exertion; target entry is now prepaid-
+    conditional). 287 Enchantment->203 cost2 (footnote 18;
+    cost = 203 entry; prepaid-conditional). 206 Staff entry
+    cost1 (footnote 15 forced use; payment-choice split to
+    internal gather pay206_done, then ->85). 262 Staff entry
+    cost1 (footnote 17 forced use; gather pay262_done, then
+    ->85).
+    Mandated-vs-voluntary verdicts: voluntary = every other
+    has_magic-gated choice (printed wish/prefer wording; sects:
+    12,16,37,43,47,59,68,69,73,76,91-Elemental/Alchemy routes,
+    95,103,111,113,125,135,144,155,168,175,180,187,207,215,234,
+    237,238,257,265,267,272,287-Elemental route,288,291,292) -
+    no END option; their costs are target-entry plain spends
+    coded above (or no printed amount: gate has_magic only).
+    Entry/body unconditional costs stay plain per ruling (a2)
+    (162 footnote-3 included; 206/262 are the footnote-explicit
+    forced-use exceptions above).
+    Indeterminate mandated routes (no split; no number invented;
+    gate has_magic only as drafted; unresolved for owner/Phase
+    4): 91 Elementalism->290 + Alchemy->208 (no WILLPOWER amount
+    at hub or immediate target entry), 207 Sorcery->6 +
+    Enchantment->146 (footnote 16 forced choice; no amount at
+    hub/immediate target - 146 is hand-RNT, 6 is the gem
+    partition; 207 Staff->234 cost2 is target-entry plain, a
+    non-Power fallback), 287 Elementalism->21 (no amount).
+    Sect 145 verdict: gated on azawood_leaves counter (>0->120,
+    ==0->162). Bundle-portion semantics: a bundle portion
+    counts as leaves in azawood_leaves (no separate Bundle LIST
+    member - no sect gains a bundle as a distinct item; the
+    only gain sect 216 credits +3 leaves). Footnote 19 bundle
+    wording at 299 is not reconciled to a distinct bundle
+    stock; 299 consumes 1 from the counter (logged Phase 4).
+    Sect 119 verdict: text-only for the COMBAT SKILL mention -
+    no stat block, no combat call invented (exits ->39/->116
+    are combat sects with their own calls); WILLPOWER-1 entry
+    coded (Prophecy arrival cost).
+    Footnote/sup audit: 45 (FN8 Karmo above), 91 (FN9 hub
+    split), 112 (FN10: entry WILLPOWER-1 + choice add-spends
+    code the round totals 1/2/3), 133 (FN11 Sheath special in
+    gift split; sleep gains END+1/WILLPOWER+1 coded), 136
+    (FN12: choice spends 1/2 code the round totals; no entry
+    amount printed), 148 (FN13 rod marking coded), 162 (FN14
+    WILLPOWER-3 entry coded; cf. link NOT coded per enrich_p1),
+    206 (FN15 entry split), 207 (FN16 indeterminate routes
+    above), 262 (FN17 entry split), 287 (FN18 hub split),
+    299 (FN19 leaf-1 coded; bundle wording above).
+    Long-knot pagination: all 20 draft-warning sects paginated
+    (marker "// P10: split long", [Continue.] choices to
+    page{N}_{n} knots, <=1150 prose chars/page target, splits
+    only between top-level prose lines at brace depth 0):
+    1:7 pages, 7:1, 34:1, 60:2, 66:1, 111:1, 125:1, 133:3,
+    140:3, 149:2, 150:1, 151:2, 211:1, 235:1, 247:1, 250:2,
+    257:4, 297:1, 298:1, 307:1 (counts = Continue choices).
+    Sect-divert targets/order unchanged by splits.
+    Validation: full chain draft --force (0) -> enrich_p1 (0)
+    -> enrich_p2 (0) -> enrich_p2 again (0, chunk sha256
+    identical: 001_110 d626e607..., 111_220 c4f75069...,
+    221_310 1c17bd28...) -> fix_bold_cond --book 02 (0) ->
+    inklecate book02_full.ink exit 0, 0 warnings/errors output.
+    py_compile ok; check_no_local_paths ok. TODO census 45->0.
+    Knot count 310 sect knots. Sect-divert distinct (sect,
+    target) pairs 486 = post-enrich_p1 baseline (added 0,
+    removed 0); total sect diverts 486->490 (+4 = the two hub
+    shortfall splits 1->3 choices each; entry splits divert to
+    internal gathers only). QA readability measure (>2400 prose
+    chars): 0 knots over (max sect 163 at 1286). Draft-stage
+    long-knot survey lines (20, source-body measure) still print
+    during draft --force by construction; they are not compile
+    warnings (Book 1 sect 350 precedent).
+    Unresolved/judgement for Phase 4/owner: (1) sect 99
+    ignore-first-round END loss - no engine hook (combat rounds
+    are internal to combat()); not coded, no call changed.
+    (2) Indeterminate hub routes listed above (91/207/287).
+    (3) Karmo timing model (make at 45, take/halve at first
+    combat; roll at taking). (4) Sect 173 fill-to-capacity
+    reading (no printed meal count). (5) Footnote 19 bundle
+    stock wording vs counter model. (6) Round-limit win-at-
+    limit-round precedence (engine survived-first). (7) Sect
+    249 "may restore" coded as unconditional entry gain.
+
+(k) Phase 4 QA wiring + full Book 2 / Book 1 builds [2026-12-13]
+    qa_config.py completed, mirroring book01 key structure; every
+    expected_* value re-measured from the final Phase 3b chunks
+    (scripts, counts/lists only): combat 18 knots / 18 blocks,
+    sects 4, 10, 11, 20, 39, 61, 82, 83, 99, 116, 123, 134, 163,
+    176, 251, 254, 273, 301, params identical to (h) (163 alone
+    allow_evasion=1); RNT 26 knots = routing sects 5, 32, 89, 146,
+    153, 160, 188, 268 plus all 18 combat sects carrying the
+    non-routing Karmo take roll (gs_karmo_roll = roll_rnt());
+    sect 45 is NOT an RNT knot in the final chunks (draft pick
+    roll removed in Phase 3b, (j)). Terminals 27 = (h) list,
+    pinned exactly. engine/crt.ink sha256 unchanged
+    (016b26b1...45a1, (d) byte-identical pair). Diverts through
+    the full regen: 490 total / 486 distinct, unchanged from
+    (j); no divert target changed anywhere in this phase.
+    Gated-choice census 64 (qa_full token scan, read from a
+    provisional-config run per Book 1 (h) method, then encoded;
+    final runs print no WARN drift).
+    Directed asserts added (40 knot + 19 choice), substrings
+    exactly as emitted: shortfall price lines pay_shortfall_
+    with_end(4) at 91 / (2) at 287 / (1) at hubs 206+262 plus
+    gs_sf_prepaid=1 setting lines; prepaid-conditional entry at
+    139 (spend 4) and 203 (spend 2); Karmo make at 45
+    (herb_pouch_items += KarmoPotion, vial -1) and take hook at
+    combat sect 20 (gs_karmo_roll, gs_karmo_active); confiscation
+    149 (staff_lost=1, backpack_lost=1) + recovery 200 (both 0);
+    discard 297 (backpack_items=(), laumspur_doses=0, meals=0);
+    round limits 20 (4, temp_cs_mod -2), 61 (5, temp_cs_mod -2),
+    273 (3) with survived/win choice legs; Azawood gate 145 both
+    branches (>0 ->120, ==0 ->162); Alchemy+leaves gates 59->138,
+    17->299, 72->299; sect 169 pair (gs_end - 8 coded line and
+    the gs_end >= 10 block line, both in knot); hand-RNT
+    modifiers 5 (MagicTalisman +2 / SilverCharm +1 / <=7), 89
+    (+2 / <=4), 146 (ChaksuPipes +3 / <=5); sect 153 bypass+roll
+    pair (gs_end >= 10, roll <= 5); routing legs at 163 (evaded)
+    and 254 (win/avoid pair); sect 266 MindGem pickup + spend
+    (see shop266 below); entry-light spends 41->307, 166->307.
+    Allow-lists (each measured, per-sect reasons):
+    - rnt_mix_skip=[20, 61, 153, 163, 254, 273]: the exact 6
+      rnt_partition violations in the provisional run. 153 =
+      gs_end>=10 bypass (->19) + roll<=5 split elsewhere
+      (->27/33), a bypass+roll shape the <= parser cannot
+      express. 20/61/273 = Karmo take roll is non-routing;
+      routing is combat_result/combat_rounds. 163 = Karmo roll;
+      routing by evaded leg. 254 = Karmo roll; routing by the
+      post-combat win/avoid choice pair. All six compensated by
+      the directed asserts above. The other 13 Karmo combat
+      sects have one distinct target and pass both parsers.
+    - mech_untodoed_allow=[307]: sole measured flag. The
+      digit+keyword prose restates the Staff-light entry cost
+      already coded in both inbound choice bodies (41 and 166
+      spend_willpower(1) before ->307, choice-asserted); no
+      further in-knot charge is printed. Candidates checked and
+      NOT flagged: 1 (creation-only, (j) verdict), 103/111 (gold
+      flavour verdicts, (j); mech-code present/no digit hit),
+      119 (text-only verdict, (j); mech-code present).
+    - signal_nocode_allow={nobles:[1, 220], rnt:[45]}: nobles 1
+      (noble adjective) and 220 (nobles as people) are the (j)
+      flavour verdicts with no player nobles change; rnt 45 has
+      no in-knot roll_rnt() by construction (potion made/carried
+      at 45, rolled at first combat; knot asserts pin both
+      halves). Meal signal fully covered, no allow needed.
+    - shop266_stepper=False (+ tools/qa/qa_full.py fix, class
+      qa-tool): the hardcoded guard pins a sect-266 shop-stepper
+      shape from another series' book 02 and false-failed GS
+      sect 266 (Mind Gem take/leave + WILLPOWER-1 entry, (j)).
+      Guard is now config-opt-out with the prior behavior as
+      default, so other configs are unaffected; GS sect 266 is
+      pinned by knot asserts instead. No game code touched.
+    Failures found and fixes (provisional-config runs, then the
+    full pipeline): qa_full FAIL rnt_partition (6 sects, above)
+    -> config; mech_untodoed FAIL [307] -> config; shop266_
+    stepper FAIL -> qa-tool + config (above); qa_signals +
+    qa_gaps FAIL nobles_uncovered=[1, 220], rnt_uncovered=[45]
+    -> config. No enrich_p1/p2, rules.ink, or toolkit.ink change
+    was needed; no gate weakened (skips are compensated by
+    directed asserts; the shop266 default is unchanged).
+    qa_state_bfs (strict, as measured):
+    presets 21 choose-5-of-7 (fresh creation), executed 21,
+    shortcut 0, visited/expansions 34,326, capped 0,
+    graph_only 0, softlock_risk 0. The veteran path does not
+    enter the BFS search: the model starts at sect 1 with the
+    fresh presets, rules.ink new_character (fresh + veteran
+    steppers) sits outside the sect graph, and every stepper
+    scratch var is gs_vet_* (gs_-untracked class), so there is
+    no stepper state explosion and no creation_stat_* counter
+    is enabled (Book 1 (h) precedent). UNKNOWN_COND=10
+    (gs_end, gs_willpower, combat_result/rounds, roll temp,
+    4 item atoms), STARVE=[150, 214] (the require_meal sects;
+    INFO, not strict-failing), widened=57 page stitches.
+    state_bfs_max_expansions=4,000,000 kept as Book 1 headroom;
+    the measured search is far below the 1,000,000 default.
+    qa_ink_harness: default wired run PASS (25 prompts,
+    snapshot/restore equivalent). Manual --ledger run also
+    PASS (violations=0; pack_used_max=4). The ledger tracker
+    uses backpack_count() with cap 8, matching Book 2 rules
+    (LISTs + per-count doses/leaves); the Lone-Wolf pack_used
+    boundary cases skip by design for GS (no such function in
+    either GS rules file) and there is no harness cfg key to
+    fix. qa_fuzz: RNT_UNIT 26/26 (6 by mix-skip, manually
+    verified above), softlocks 0, visited 275/310 (INFO),
+    ALL_GATED_CHOICE=[91] (INFO, hub choices all disciplined).
+    qa_montecarlo GS branch PASS on parse/counts; overall
+    win=90% report data, sect 163 win=0%/evaded=100% is the
+    anytime-evasion model leg (after_rounds=0), same pattern as
+    Book 1 sects 205/309/321.
+    Full builds (env compilers, no skip flags, fix_bold_cond ->
+    compile -> all 10 QA gates in pipeline order): Book 2 first
+    full run exit 0, all ten gates PASS (qa_full, qa_state_bfs
+    strict, qa_ink_harness, qa_fuzz, qa_montecarlo,
+    qa_exploit_cycles strict flagged=0, qa_gaps, qa_unvisited
+    reachable 310/310, qa_detail, qa_signals); TODO census 0;
+    book02_full.bin 402,656 bytes. Book 1 regression full run
+    exit 0, all ten gates PASS with NO book01/qa_config.py
+    fingerprint change: combat 26 / blocks 34, RNT [49, 286],
+    gated 56, mech allow [21], BFS strict expansions 2,388,747
+    (under the 4,000,000 cap; visited differs slightly from
+    (m) by the sect-114 split), montecarlo win=85% unchanged;
+    book01_full.bin 423,872 bytes. Phases 1-3 changes (toolkit
+    helper, sect-114 split, generalized QA) caused no Book 1
+    regression.
+    Accepted deviations carried from (j), none caused a QA
+    failure and none was changed in this phase: sect 99
+    ignore-first-round END loss uncoded (no engine hook);
+    indeterminate hub routes 91->290/208, 207->6/146,
+    287->21 gated has_magic only with no amount invented;
+    Karmo timing model (make at 45, take/roll/halve at first
+    combat); sect 173 fill-to-capacity meal reading; FN19
+    bundle wording vs the azawood_leaves counter; round-limit
+    win-at-limit precedence (engine survived-first); sect 249
+    unconditional entry gain. Converter item (Phase 5) not
+    touched; no commit made.
+(l) Phase 5 converter registration + converter-path proof [2026-12-13]
+    eenk-converter.json: added item 02 mirroring the 01 item shape
+    exactly: id "02", title "Book 2: The Forbidden City",
+    outputInk "book02/build/full/book02_full.ink", outputName
+    "greystar02", downloads epub 02tfc.epub and xhtml zip
+    02tfc.zip (extractTo "02 - The Forbidden City/xhtml"), same
+    Project Aon gs URL / dest pattern as 01.
+    lastUpdateTime "2026-12-13T18:04:48Z" is PROVISIONAL: current
+    UTC at registration, not Book 1's value. Book 2 has no git
+    history yet, so update_last_update_times.py cannot derive it;
+    parent re-runs tools/update_last_update_times.py after the
+    first commit lands (converter-only follow-up if rewritten).
+    JSON validated (json.tool; field sets match item 01).
+    Converter-path proof, binary-free: GREYSTAR_MATERIALS set to
+    the repo Materials dir, `python tools/build.py --book 02
+    --skip-compile --skip-qa` exit 0; steps gen_crt, ingest,
+    draft, enrich_p1, enrich_p2, fix_bold_cond ran (compile/QA
+    skipped lines printed); book02_full.ink present/regenerated.
+    Root README and book02/README.md status lines updated
+    minimally (Books 1-2 complete, Books 3-4 not started).
+    No commit made in this phase.

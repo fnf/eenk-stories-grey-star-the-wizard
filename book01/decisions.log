@@ -767,3 +767,20 @@ Deferred items
     fixes spot-verified per sect; check_no_local_paths gate exit
     0; package_media --check exit 0; py_compile and git diff
     --check clean; qa_montecarlo overall win=85% (report data).
+
+(a2) AMENDMENT to (a) - mandated-magic shortfall, both choices [Book 2 Phase 1]
+    Ruling (a) above is superseded series-wide: where print offers
+    subtract-WILLPOWER OR lose 2 ENDURANCE per point lacking, the
+    player gets BOTH choices, and an ENDURANCE payment never takes
+    gs_end below 1 (clamp). Engine helper pay_shortfall_with_end(cost)
+    added to engine/toolkit.ink (mutation only; loud lines at call
+    sites). Book 1 audit (enrich tables + generated chunks): exactly
+    one mandated-choice site matches the has_magic-only gate with a
+    spend in the body - sect 114, cost 2 - converted in enrich_p2
+    (pass_shortfall_split) to the three-choice pattern (affordable /
+    shortfall-subtract / shortfall-END, same target 92). Voluntary
+    spends gated gs_willpower >= n and unconditional BODY_EFFECTS
+    entry spends are not choice sites and are unchanged, so Book 1
+    behaviour elsewhere (incl. ruling (a) subtraction at entry-cost
+    sites) is preserved. If (a2) is later extended to entry-cost
+    sites, that needs its own per-sect restructuring decision.

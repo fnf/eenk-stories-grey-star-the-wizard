@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Book-01 diagnostic gate: live unreachable-knot census. No prose.
+"""Grey Star diagnostic gate: live unreachable-knot census. No prose.
 
 Phase 5b rewrite: the Phase 1 version carried a hardcoded
 Lone-Wolf unvisited sect list and printed raw knot lines (prose) to
@@ -26,15 +26,13 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _common
 
-ap = argparse.ArgumentParser(description="book01 diagnostic qa_unvisited")
+ap = argparse.ArgumentParser(description="Grey Star diagnostic qa_unvisited")
 _common.add_book_args(ap)
 args = ap.parse_args()
 BOOK_DIR = _common.resolve_book_dir(args, __file__)
 cfg = _common.load_qa_config(BOOK_DIR)
-if cfg.get("book") != "01":
-    print("ERROR qa_unvisited is a book01-only diagnostic; use --book 01", file=sys.stderr)
-    sys.exit(2)
-print(f"BOOK 01 dir={BOOK_DIR.name} (diagnostic gate)")
+BOOK = str(cfg.get("book") or BOOK_DIR.name[4:])
+print(f"BOOK {BOOK} dir={BOOK_DIR.name} (diagnostic gate)")
 
 knots, _ = _common.load_knots(BOOK_DIR)
 DIVERT_RE = _common.DIVERT_RE
@@ -82,5 +80,5 @@ print(f"INFO gated_only_incoming count={len(gated_only)} sects={gated_only}")
 bad = [s for s in unreachable if s not in orphan_allow]
 stale = [s for s in orphan_allow if s not in unreachable]
 ok = not bad and not stale
-print(f"QA_UNVISITED book=01 {'PASS' if ok else 'FAIL:unreachable=' + str(bad) + ' stale_allow=' + str(stale)}")
+print(f"QA_UNVISITED book={BOOK} {'PASS' if ok else 'FAIL:unreachable=' + str(bad) + ' stale_allow=' + str(stale)}")
 sys.exit(0 if ok else 1)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Book-01 diagnostic gate: signals cross-check vs generated ink. No prose.
+"""Grey Star diagnostic gate: signals cross-check vs generated ink. No prose.
 
 Phase 5b rewrite: the Phase 1 version carried hardcoded Lone-Wolf
 summary sect lists (combat/nobles/meal/item/evade/death) that do not
@@ -29,15 +29,13 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _common
 
-ap = argparse.ArgumentParser(description="book01 diagnostic qa_signals")
+ap = argparse.ArgumentParser(description="Grey Star diagnostic qa_signals")
 _common.add_book_args(ap)
 args = ap.parse_args()
 BOOK_DIR = _common.resolve_book_dir(args, __file__)
 cfg = _common.load_qa_config(BOOK_DIR)
-if cfg.get("book") != "01":
-    print("ERROR qa_signals is a book01-only diagnostic; use --book 01", file=sys.stderr)
-    sys.exit(2)
-print(f"BOOK 01 dir={BOOK_DIR.name} (diagnostic gate)")
+BOOK = str(cfg.get("book") or BOOK_DIR.name[4:])
+print(f"BOOK {BOOK} dir={BOOK_DIR.name} (diagnostic gate)")
 
 knots, _ = _common.load_knots(BOOK_DIR)
 txts = {sid: "\n".join(lines) for sid, lines in knots.items()}
@@ -117,5 +115,5 @@ print(f"TODO census={todo_total}")
 if todo_total:
     fails.append(f"todo={todo_total}")
 
-print(f"QA_SIGNALS book=01 {'PASS' if not fails else 'FAIL:' + ','.join(fails)}")
+print(f"QA_SIGNALS book={BOOK} {'PASS' if not fails else 'FAIL:' + ','.join(fails)}")
 sys.exit(1 if fails else 0)

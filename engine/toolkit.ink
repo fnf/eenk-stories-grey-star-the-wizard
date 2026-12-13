@@ -19,9 +19,11 @@
 //   with no wilderness exemption in Book 1 (see require_meal below)
 //   currency is Nobles (see decisions.log (c))
 //   WILLPOWER may exceed its starting value and may go negative;
-//   at <= 0 no magic can be cast. Mandated-spell shortfall uses the plain
-//   spend path: simply subtract (may go negative), no ENDURANCE penalty
-//   (decided ruling (a); see spend_willpower below).
+//   at <= 0 no magic can be cast. Mandated-spell shortfall offers BOTH
+//   printed paths: plain subtraction (may go negative), or paying the
+//   shortfall with ENDURANCE at 2 END per point lacking, clamped so
+//   END never falls below 1 from this payment (ruling (a2), superseding
+//   (a) series-wide; see spend_willpower / pay_shortfall_with_end below).
 
 // ---------- State ----------
 VAR gs_cs = 0
@@ -82,13 +84,30 @@ VAR temp_cs_mod_rounds = 0
 
 === function spend_willpower(n) ===
 // Deduct n WILLPOWER (may go negative; <= 0 blocks further casting).
-// Mandated spells use this same plain path (ruling (a), decisions.log):
-// when a mandated cast exceeds current WILLPOWER, simply subtract the
-// full amount, even below zero. There is no ENDURANCE penalty for the
-// shortfall. No separate mandated-cast helper exists: no caller emits
-// one yet (draft gates mandated choices on has_magic only), so enrich
-// passes call spend_willpower directly.
+// Mandated spells may use this plain path (ruling (a2), decisions.log):
+// when a mandated cast exceeds current WILLPOWER and the player chooses
+// subtraction, subtract the full amount, even below zero. The alternative
+// ENDURANCE payment is pay_shortfall_with_end below; enrich passes offer
+// both choices at mandated sites (choice-gated, same divert target).
 ~ gs_willpower = gs_willpower - n
+
+=== function pay_shortfall_with_end(cost) ===
+// Pay a mandated-cast WILLPOWER shortfall with ENDURANCE (ruling (a2)).
+// Contract: the caller has choice-gated gs_willpower < cost and the
+// player chose the ENDURANCE payment. shortfall = cost - gs_willpower;
+// WILLPOWER is set to 0 and ENDURANCE drops by 2 per point lacking,
+// clamped to a minimum of 1 (the player is never forced to die by this
+// payment; the printed <= 0 death outcome is superseded by the clamp).
+// Mutation only: loud lines (amounts, clamp note) are emitted by the
+// call site. A call with gs_willpower >= cost is a no-op (defensive).
+~ temp shortfall = cost - gs_willpower
+{ shortfall > 0:
+    ~ gs_willpower = 0
+    ~ gs_end = gs_end - (2 * shortfall)
+    { gs_end < 1:
+        ~ gs_end = 1
+    }
+}
 
 // ---------- Death / meals / nobles ----------
 === function check_death() ===

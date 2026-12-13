@@ -82,6 +82,8 @@ QA = {
         [286, "roll == 0 or roll == 2 or roll == 4 or roll == 6 or roll == 8"],
         [272, "combat_rounds <= 3"],
         [350, "// P10: split long"],
+        # Ruling (a2): mandated-choice shortfall split at sect 114.
+        [114, "pay_shortfall_with_end(2)"],
     ],
     "choice_asserts": [
         [150, 348, "gs_willpower > 0 or has_talisman"],

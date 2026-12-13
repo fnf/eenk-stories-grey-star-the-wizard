@@ -1069,6 +1069,93 @@ def pass_choice_stats(data, sids):
     return done
 
 
+# --- Ruling (a2): mandated-choice shortfall split (both payments) ---
+# Sites are choices gated on has_magic only whose body spends a fixed
+# WILLPOWER cost (the (a) plain-subtraction coding). Each site becomes
+# three choices to the same target: affordable (gs_willpower >= cost,
+# spend), shortfall-subtract (gs_willpower < cost, spend may go
+# negative) and shortfall-END (gs_willpower < cost,
+# pay_shortfall_with_end(cost) with loud lines; END clamped >= 1).
+# Voluntary spends gated gs_willpower >= n (SPEND_CHOICES, NAV_SPENDS
+# in enrich_p1) and unconditional BODY_EFFECTS entry spends are NOT
+# choice sites and are unchanged (decisions.log (a2)).
+SHORTFALL_MARKER = "// P5a2: shortfall split (enrich_p2)"
+# sect -> (discipline, target, WILLPOWER cost); labels are derived
+# from the draft choice label at runtime (no book text embedded).
+SHORTFALL_SITES = {
+    114: ("Prophecy", 92, 2),
+}
+
+def pass_shortfall_split(data, sids):
+    done = 0
+    for sid, (disc, target, cost) in sorted(SHORTFALL_SITES.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None or any(SHORTFALL_MARKER in ln for ln in lines):
+            continue
+        start = None
+        label = ""
+        for i, ln in enumerate(lines):
+            if ln.lstrip().startswith("+") and ("has_magic(%s)" % disc) in ln:
+                m = re.search(r"\[([^\]]*)\]", ln)
+                if m:
+                    start = i
+                    label = m.group(1).strip()
+                    break
+        if start is None:
+            warn(sid, "shortfall choice not found")
+            continue
+        divert = None
+        notes = []
+        for j in range(start + 1, min(len(lines), start + 14)):
+            ln = lines[j]
+            if ("-> sect%d" % target) in ln:
+                divert = j
+                break
+            stripped = ln.strip()
+            if (stripped and not stripped.startswith("~")
+                    and "spend_willpower" not in stripped
+                    and "WILLPOWER spent" not in stripped
+                    and not stripped.startswith("//")):
+                notes.append("    " + stripped)
+        if divert is None:
+            warn(sid, "shortfall divert not found")
+            continue
+        spent = "**WILLPOWER spent:** %d. WILLPOWER remaining: {gs_willpower}." % cost
+        # Keep the body-effects marker: the replaced span contained
+        # it, and pass_body_effects keys idempotency on its presence.
+        block = [BODY_MARKER, SHORTFALL_MARKER]
+        block.append(
+            "+ {has_magic(%s) and gs_willpower >= %d} [%s Spend %d WILLPOWER.] **%s Spend %d WILLPOWER.**"
+            % (disc, cost, label, cost, label, cost))
+        block += notes
+        block.append("    ~ spend_willpower(%d)" % cost)
+        block.append("    " + spent)
+        block.append("    -> sect%d" % target)
+        block.append(
+            "+ {has_magic(%s) and gs_willpower < %d} [%s Lose %d WILLPOWER.] **%s Lose %d WILLPOWER.**"
+            % (disc, cost, label, cost, label, cost))
+        block += notes
+        block.append("    ~ spend_willpower(%d)" % cost)
+        block.append("    " + spent)
+        block.append("    -> sect%d" % target)
+        block.append(
+            "+ {has_magic(%s) and gs_willpower < %d} [%s Pay shortfall with ENDURANCE.] **%s Pay shortfall with ENDURANCE.**"
+            % (disc, cost, label, label))
+        block += notes
+        block.append("    ~ temp shortfall = %d - gs_willpower" % cost)
+        block.append("    ~ pay_shortfall_with_end(%d)" % cost)
+        block.append(
+            "    **Shortfall paid with ENDURANCE:** {shortfall} WILLPOWER lacking "
+            "at 2 ENDURANCE per point (ENDURANCE minimum 1). "
+            "ENDURANCE: {gs_end}. WILLPOWER: {gs_willpower}.")
+        block.append("    -> sect%d" % target)
+        put_lines(data, sid, lines[:start] + block + lines[divert + 1:], suffix)
+        done += 1
+    return done
+
+
 EVOKE_MARKER = "// P2: Evocation attempted (enrich_p2)"
 
 
@@ -1336,6 +1423,7 @@ def main():
     body5 = pass_body_effects(data, sids)
     csmod5 = pass_cs_mods(data, sids)
     choice5 = pass_choice_stats(data, sids)
+    shortfall = pass_shortfall_split(data, sids)
     evoke = pass_evocation_attempted(data, sids)
     torch284 = pass_torch284(data, sids)
     limits = pass_round_limits(data, sids)
@@ -1343,8 +1431,8 @@ def main():
     pag350 = pass_sect350_pagination(data, sids)
     save_chunks(FULL, data)
     print(
-        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d choice_bodies=%d discipline=%d body_effects=%d cs_mods=%d choice_stats=%d evoke=%d torch284=%d limits=%d bodies3=%d pag350=%d"
-        % (counts["meal"], counts["nobles"], counts["item"], counts["verdict"], bodies, disc, body5, csmod5, choice5, evoke, torch284, limits, bodies3, pag350)
+        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d choice_bodies=%d discipline=%d body_effects=%d cs_mods=%d choice_stats=%d shortfall=%d evoke=%d torch284=%d limits=%d bodies3=%d pag350=%d"
+        % (counts["meal"], counts["nobles"], counts["item"], counts["verdict"], bodies, disc, body5, csmod5, choice5, shortfall, evoke, torch284, limits, bodies3, pag350)
     )
     return 0
 

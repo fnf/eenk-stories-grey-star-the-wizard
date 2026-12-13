@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Book-01 diagnostic: per-knot detail dump. No prose output.
+"""Grey Star diagnostic: per-knot detail dump. No prose output.
 
 Phase 5b: the NOBLES/END gate sections previously printed raw knot
 lines (choice-label prose); they now print extracted condition
@@ -15,15 +15,13 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _common
 
-ap = argparse.ArgumentParser(description="book01 diagnostic qa_detail")
+ap = argparse.ArgumentParser(description="Grey Star diagnostic qa_detail")
 _common.add_book_args(ap)
 args = ap.parse_args()
 BOOK_DIR = _common.resolve_book_dir(args, __file__)
 _cfg = _common.load_qa_config(BOOK_DIR)
-if _cfg.get("book") != "01":
-    print("ERROR qa_detail is a book01-only diagnostic; use --book 01", file=sys.stderr)
-    sys.exit(2)
-print(f"BOOK 01 dir={BOOK_DIR.name} (diagnostic; exits 1 on any remaining TODO)")
+BOOK = str(_cfg.get("book") or BOOK_DIR.name[4:])
+print(f"BOOK {BOOK} dir={BOOK_DIR.name} (diagnostic; exits 1 on any remaining TODO)")
 
 DIVERT_RE = _common.DIVERT_RE
 CHOICE_RE = _common.CHOICE_RE
@@ -112,5 +110,5 @@ for sid in sorted(knots):
 
 _todo_total = sum(len(_common.TODO_RE.findall("\n".join(knots[s]))) for s in knots)
 print(f"\nTODO census={_todo_total}")
-print(f"QA_DETAIL book=01 {'PASS' if not _todo_total else 'FAIL:todo=' + str(_todo_total)}")
+print(f"QA_DETAIL book={BOOK} {'PASS' if not _todo_total else 'FAIL:todo=' + str(_todo_total)}")
 sys.exit(1 if _todo_total else 0)

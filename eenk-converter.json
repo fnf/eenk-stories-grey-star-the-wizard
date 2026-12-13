@@ -43,6 +43,24 @@
           "extractTo": "01 - Grey Star the Wizard/xhtml"
         }
       ]
+    },
+    {
+      "id": "02",
+      "title": "Book 2: The Forbidden City",
+      "lastUpdateTime": "2026-12-13T18:04:48Z",
+      "outputInk": "book02/build/full/book02_full.ink",
+      "outputName": "greystar02",
+      "downloads": [
+        {
+          "url": "https://www.projectaon.org/en/epub/gs/02tfc.epub",
+          "dest": "02 - The Forbidden City/02tfc.epub"
+        },
+        {
+          "url": "https://www.projectaon.org/en/xhtml/gs/02tfc/02tfc.zip",
+          "dest": "02 - The Forbidden City/02tfc.xhtml.zip",
+          "extractTo": "02 - The Forbidden City/xhtml"
+        }
+      ]
     }
   ]
 }
