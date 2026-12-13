@@ -51,6 +51,17 @@ BOOK_ID = BOOK_DIR.name[4:] if BOOK_DIR.name.startswith("book") else "01"
 NAV_GATES = {
     (18, 264): "(special_items ? Medallion) and (backpack_items ? PinkLiquid)",
     (19, 35): "(backpack_items ? Torch) and (backpack_items ? Tinderbox)",
+    # Review round 3: printed possession partitions draft left
+    # ungated (exact complements, so no state loses both choices).
+    (10, 51): "gs_kazim_stone != 0",
+    (10, 90): "gs_kazim_stone == 0",
+    (34, 133): "nobles > 0",
+    (65, 72): "(herb_pouch_items ? YabariOintment)",
+    (65, 83): "not (herb_pouch_items ? YabariOintment)",
+    (176, 153): "(special_items ? GaolersKeys)",
+    (178, 160): "laumspur_doses > 0 or pouch_laumspur_doses > 0",
+    (292, 346): "(special_items ? Amulet)",
+    (292, 199): "not (special_items ? Amulet)",
     (42, 216): "has_dagger != 0",
     (42, 262): "(special_items ? OtherWeapon)",
     (74, 194): "(backpack_items ? Rope)",
@@ -311,9 +322,17 @@ def pass_trailing(data, sids, src_secs):
 def pass_nav_mech(data, sids):
     tag = "nav-mech"
     done = 0
+    # Review round 3: knots with NAV_GATES/NAV_SPENDS entries are
+    # processed even when the draft emitted no nav-mech TODO for
+    # them (the sects 10/34/65/176/178/292 possession partitions
+    # were left ungated without a TODO). Already-gated choices are
+    # skipped by the condition check below, so this is idempotent.
+    gate_sids = {s for (s, _t) in list(NAV_GATES) + list(NAV_SPENDS)}
     for sid in sids:
         lines, suffix = get_lines(data, sid)
-        if lines is None or todo_tag(tag) not in "\n".join(lines):
+        if lines is None:
+            continue
+        if todo_tag(tag) not in "\n".join(lines) and sid not in gate_sids:
             continue
         replacements = {}
         applied = False
@@ -552,7 +571,18 @@ def rnt_mods_from_lines(lines):
     return mods
 
 
-def hand_rnt_block(parsed_choices, lines):
+# Review round 2: the draft prompt-stripping pass deletes the
+# "may add N" sentences before this pass runs, so body-parsed
+# modifiers come back empty for the affected sects. Data-only
+# fallback table (condition, amount) keyed by section; used only
+# when the body parse finds no modifiers, and absence of both is a
+# loud warn upstream (block None), never a silent unmodified roll.
+HAND_RNT_MODS = {
+    49: [("(special_items ? SilverCharm)", 1), ("gs_willpower > 10", 2)],
+}
+
+
+def hand_rnt_block(parsed_choices, lines, sid=None):
     # Shape A: discipline bypass, else parity roll (3 choices).
     if len(parsed_choices) == 3 and parsed_choices[0]["cond"]:
         m = re.search(r"has_magic\((\w+)\)", parsed_choices[0]["cond"])
@@ -591,6 +621,10 @@ def hand_rnt_block(parsed_choices, lines):
             mods = rnt_mods_from_lines(lines)
             if mods is None:
                 return None
+            if not mods:
+                mods = HAND_RNT_MODS.get(sid)
+                if mods is None:
+                    return None
             block = [
                 "// P1: RNT total with conditional modifiers "
                 "(enrich_p1; silent roll)",
@@ -624,7 +658,7 @@ def pass_hand_rnt(data, sids):
             if p:
                 parsed.append(p)
                 choice_idx.append(i)
-        block = hand_rnt_block(parsed, lines) if parsed else None
+        block = hand_rnt_block(parsed, lines, sid) if parsed else None
         if block is None:
             warn(sid, tag, "unhandled hand-rnt knot shape")
             continue

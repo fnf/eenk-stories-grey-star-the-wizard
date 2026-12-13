@@ -62,6 +62,53 @@ from pathlib import Path
 GS_ROOT = Path(__file__).resolve().parent.parent
 BOOKS = ("01", "02", "03", "04")
 
+# Device story cache limit (~3.375MB): a packaged .bin (128B header
+# included) must never exceed this (review round (k)).
+MAX_BIN_BYTES = 3375000
+
+
+def _source_date_epoch():
+    """$SOURCE_DATE_EPOCH as int, or None (unset/invalid).
+
+    Review round 2: an invalid value used to fall back to the wall
+    clock silently, losing byte-identical rebuilds without a word;
+    warn on stderr instead (still non-fatal, eenky parity)."""
+    _sde = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if not _sde:
+        return None
+    try:
+        return int(_sde)
+    except ValueError:
+        print("WARN: SOURCE_DATE_EPOCH %r is not an integer; ignoring it"
+              % _sde, file=sys.stderr)
+        return None
+
+
+def _bin_payload_len(bin_path):
+    """Packaged .bin size without writing: raw size, or raw+128 when
+    the 128B eenk header is not already present (mirrors
+    update_bin_header). None when the file cannot be sized."""
+    try:
+        raw = bin_path.read_bytes()[:8]
+        size = bin_path.stat().st_size
+    except OSError:
+        return None
+    if len(raw) >= 8 and struct.unpack_from("<I", raw, 0)[0] == EENK_MAGIC \
+            and struct.unpack_from("<H", raw, 4)[0] == 1:
+        return size
+    return size + 128
+
+
+def _bin_size_error(bin_path):
+    """Error string when the packaged .bin would exceed the device
+    cache limit (review round 2: enforceable on --check and before
+    any .media is written), else None."""
+    n = _bin_payload_len(bin_path)
+    if n is None or n <= MAX_BIN_BYTES:
+        return None
+    return ("packaged .bin is %d bytes, over the %d-byte device cache "
+            "limit (%s)" % (n, MAX_BIN_BYTES, bin_path))
+
 # eenky imagePacker.js processImage() defaults.
 REGULAR_MAX_W, REGULAR_MAX_H = 440, 760
 COVER_W, COVER_H = 480, 800
@@ -195,11 +242,8 @@ def build_eenk_header(title, author, font_stem, has_media, auto_checkpoint=False
     header[72:72 + min(31, len(author.encode("utf-8")))] = author.encode("utf-8")[:31]
     # Deterministic builds: $SOURCE_DATE_EPOCH pins the timestamp so two
     # consecutive builds are byte-identical (else wall-clock, eenky parity).
-    _sde = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
-    try:
-        _ts = int(_sde) if _sde else int(time.time())
-    except ValueError:
-        _ts = int(time.time())
+    _epoch = _source_date_epoch()
+    _ts = _epoch if _epoch is not None else int(time.time())
     struct.pack_into("<I", header, 104, _ts)
     flags = (1 if has_media else 0) | (2 if auto_checkpoint else 0)
     struct.pack_into("<I", header, 108, flags)
@@ -223,17 +267,18 @@ def update_bin_header(bin_path, title, author, font_stem, has_media, auto_checkp
         body = raw
         replaced = False
     header = build_eenk_header(title, author, font_stem, has_media, auto_checkpoint)
-    bin_path.write_bytes(header + body)
+    payload = header + body
+    if len(payload) > MAX_BIN_BYTES:
+        raise SystemExit(
+            "ERROR: packaged .bin is %d bytes, over the %d-byte device "
+            "cache limit; refusing to write %s" % (len(payload), MAX_BIN_BYTES, bin_path))
+    bin_path.write_bytes(payload)
     return replaced
 
 
 def write_eenk_zip(eenk_path, files):
     """Minimal .eenk ZIP (deflate-9 else store), eenkPackage.js compatible."""
-    _sde = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
-    try:
-        _epoch = int(_sde) if _sde else None
-    except ValueError:
-        _epoch = None
+    _epoch = _source_date_epoch()
     with zipfile.ZipFile(eenk_path, "w") as z:
         for arcname, src in files:
             data = Path(src).read_bytes()
@@ -347,6 +392,28 @@ def package_book(book, cover=None, thumbnail=None, with_eenk=False,
         return 1
 
     if not inline_paths and cover_path is None and thumb_path is None:
+        # Review round 2: the size gate applies even when there is
+        # nothing to pack (this early return used to skip it).
+        if bin_path.exists():
+            _err = _bin_size_error(bin_path)
+            if _err:
+                print("ERROR: " + _err, file=sys.stderr)
+                return 1
+        if not check and media_path.exists():
+            # Review round 3: never leave a stale .media beside a
+            # fresh .bin when there is nothing to pack; re-stamp
+            # the header without the media flag to match.
+            media_path.unlink()
+            print("Removed stale %s (nothing to pack)." % media_path.name)
+            if bin_path.exists():
+                _meta = parse_ink_meta(ink_path)
+                _font_stem = (FONT_SUFFIX_RE.sub("", _meta["font"]).strip()
+                              if _meta["font"] else "")
+                update_bin_header(bin_path,
+                                  _meta["title"] or cfg.get("title", ""),
+                                  _meta["author"] or cfg.get("author", ""),
+                                  _font_stem, False,
+                                  bool(_meta.get("autocheckpoint")))
         print("No images found to pack (0 IMAGE tags, no cover).")
         return 0
 
@@ -355,12 +422,22 @@ def package_book(book, cover=None, thumbnail=None, with_eenk=False,
              cover_path.name if cover_path else "-",
              thumb_path.name if thumb_path else "-"))
     if check:
+        # Review round 2: --check also enforces the .bin size gate
+        # when a .bin exists (it previously returned before ever
+        # reading it, despite being the shipping gate build.py runs).
+        if bin_path.exists():
+            _err = _bin_size_error(bin_path)
+            if _err:
+                print("ERROR: " + _err, file=sys.stderr)
+                return 1
+        # Review round 3: URL images cannot resolve locally and the
+        # pack path rejects them, so --check must fail on them too
+        # (it previously passed URLs the pack would then refuse).
         missing = [p for p in inline_paths
-                   if not (full / p).exists()
-                   and not p.startswith(("http://", "https://"))]
+                   if not (full / p).exists()]
         for p in inline_paths:
             print("  IMAGE: %s %s" % (p, "(missing!)"
-                  if not (full / p).exists() and not p.startswith(("http://", "https://"))
+                  if not (full / p).exists()
                   else ""))
         if missing:
             print("ERROR: --check found %d missing inline IMAGE(s); "
@@ -402,6 +479,13 @@ def package_book(book, cover=None, thumbnail=None, with_eenk=False,
         entries.append((fnv1a_32("@thumbnail"), blob, w, h))
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Review round 2: refuse an oversize .bin BEFORE writing the
+    # .media, so a refused run never leaves a fresh sidecar paired
+    # with a stale/refused header stamp.
+    _err = _bin_size_error(bin_path)
+    if _err:
+        print("ERROR: " + _err, file=sys.stderr)
+        return 1
     media_blob = build_media_blob(entries)
     media_path.write_bytes(media_blob)
     print("Media sidecar created: %s (%d bytes, %d entries)"
@@ -428,7 +512,7 @@ def package_book(book, cover=None, thumbnail=None, with_eenk=False,
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build .media + .bin header (+ .eenk).")
     ap.add_argument("--book", action="append", default=[],
-                    help="book number 01|02|03|04|05|06|07|08|09|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29 (repeatable)")
+                    help="book number 01|02|03|04 (repeatable)")
     ap.add_argument("--all", action="store_true", help="all books")
     ap.add_argument("--cover", default=None,
                     help="optional cover image override (JPG/PNG)")
@@ -449,7 +533,7 @@ def main(argv=None):
         ap.error("need --book NN and/or --all")
     for b in books:
         if b not in BOOKS:
-            print("ERROR: unknown --book '%s' (want 01|02|03|04|05|06|07|08|09|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29)" % b,
+            print("ERROR: unknown --book '%s' (want 01|02|03|04)" % b,
                   file=sys.stderr)
             return 1
     for b in books:

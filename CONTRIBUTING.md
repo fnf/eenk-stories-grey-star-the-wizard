@@ -10,8 +10,8 @@
   details. Run `tools/check_no_local_paths.py` (or install its hook —
   see `TOOLCHAIN.md`) before committing.
 - Local configuration goes in environment variables only
-  (`INKLECATE`, `INKCPP_CL`, `PYTHON`, `GREYSTAR_MATERIALS`). No in-repo
-  symlinks to local directories.
+  (`INKLECATE`, `INKCPP_CL`, `PYTHON`, `GREYSTAR_MATERIALS`,
+  `SOURCE_DATE_EPOCH`). No in-repo symlinks to local directories.
 
 ## Never commit
 

@@ -147,7 +147,8 @@ def write_book_readme(dest_dir, num, code, title, epub_url, xhtml_url):
         "- XHTML: %s" % xhtml_url,
         "",
     ]
-    (dest_dir / "README.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    with open(dest_dir / "README.md", "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines))
 
 
 def write_book_index(base):
@@ -155,8 +156,8 @@ def write_book_index(base):
     for num, code, _title, _folder, slug in BOOKS:
         rows.append("%s|%s|%s||%s" % (num, slug, EPUB_URL.format(code=code),
                                        XHTML_URL.format(code=code)))
-    (base / "book_index.tsv").write_text("\n".join(rows) + "\n",
-                                         encoding="utf-8", newline="\n")
+    with open(base / "book_index.tsv", "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(rows) + "\n")
 
 
 def main(argv=None):

@@ -1,0 +1,3 @@
+# Media packing only (tools/package_media.py dithering).
+# The Ink/QA pipeline itself is stdlib-only.
+Pillow

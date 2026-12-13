@@ -94,30 +94,51 @@ def ind(lines, prefix="    "):
 # --- Ink block generators (indent-relative; "" = knot top level) ---
 
 def pickup_backpack(item, display, i=""):
+    # Review round 3: already-held guard (one-off items only; counted
+    # items use dose_pickup_backpack/pickup_meals instead).
     return [
-        i + "{backpack_count() < 8:",
-        i + "    ~ backpack_items += " + item,
-        i + "    **Picked up:** %s. Backpack: {backpack_count()}/8." % display,
+        i + "{backpack_items ? %s:" % item,
+        i + "    **Already carried:** %s. Backpack: {backpack_count()}/8." % display,
         i + "- else:",
-        i + "    **Backpack full (8/8): %s left behind.**" % display,
+        i + "    {backpack_count() < 8:",
+        i + "        ~ backpack_items += " + item,
+        i + "        **Picked up:** %s. Backpack: {backpack_count()}/8." % display,
+        i + "    - else:",
+        i + "        **Backpack full (8/8): %s left behind.**" % display,
+        i + "    }",
         i + "}",
     ]
 
 
 def pickup_special(item, display, i=""):
-    return [
-        i + "~ special_items += " + item,
-        i + "**Picked up:** %s (Special Item)." % display,
+    # Review round 3: already-held guard; OtherWeapon pickups also
+    # mirror gs_side_weapon for the engine -6/-8 penalty logic.
+    lines = [
+        i + "{special_items ? %s:" % item,
+        i + "    **Already carried:** %s (Special Item)." % display,
+        i + "- else:",
+        i + "    ~ special_items += " + item,
     ]
+    if item == "OtherWeapon":
+        lines.append(i + "    ~ gs_side_weapon = 1")
+    lines += [
+        i + "    **Picked up:** %s (Special Item)." % display,
+        i + "}",
+    ]
+    return lines
 
 
 def pickup_pouch(item, display, i=""):
     return [
-        i + "{herb_pouch_count() < 8:",
-        i + "    ~ herb_pouch_items += " + item,
-        i + "    **Picked up:** %s (Herb Pouch). Pouch: {herb_pouch_count()}/8." % display,
+        i + "{herb_pouch_items ? %s:" % item,
+        i + "    **Already carried:** %s (Herb Pouch). Pouch: {herb_pouch_count()}/8." % display,
         i + "- else:",
-        i + "    **Herb Pouch full (8/8): %s left behind.**" % display,
+        i + "    {has_herb_pouch != 0 and herb_pouch_count() < 8:",
+        i + "        ~ herb_pouch_items += " + item,
+        i + "        **Picked up:** %s (Herb Pouch). Pouch: {herb_pouch_count()}/8." % display,
+        i + "    - else:",
+        i + "        **No Herb Pouch room: %s left behind.**" % display,
+        i + "    }",
         i + "}",
     ]
 
@@ -197,6 +218,43 @@ def noble_pay(n, i=""):
     ]
 
 
+def noble_pay_gain(n, gain_lines, i="", prereq=None, blocked=None):
+    # Mandatory payment gating a gain: gain lines run only in the
+    # paid branch, so an unpaid player does not receive the item.
+    # With prereq (review round 3), the capacity/prereq check runs
+    # BEFORE payment (shop_split pattern), so a refused player keeps
+    # their Nobles; blocked is the loud refusal text.
+    if prereq:
+        lines = [
+            i + "{%s:" % prereq,
+            i + "    ~ p2_paid_nobles = take_nobles(%d)" % n,
+            i + "    {p2_paid_nobles:",
+            i + "        **Paid:** %d Nobles. Nobles: {nobles}." % n,
+        ]
+        lines += ind(gain_lines, i + "        ")
+        lines += [
+            i + "    - else:",
+            i + "        **Cannot pay:** %d Nobles. Nobles held: {nobles}." % n,
+            i + "    }",
+            i + "- else:",
+            i + "    **Cannot buy:** %s" % (blocked or "no room."),
+            i + "}",
+        ]
+        return lines
+    lines = [
+        i + "~ p2_paid_nobles = take_nobles(%d)" % n,
+        i + "{p2_paid_nobles:",
+        i + "    **Paid:** %d Nobles. Nobles: {nobles}." % n,
+    ]
+    lines += ind(gain_lines, i + "    ")
+    lines += [
+        i + "- else:",
+        i + "    **Cannot pay:** %d Nobles. Nobles held: {nobles}." % n,
+        i + "}",
+    ]
+    return lines
+
+
 def tarama_gain(n, i=""):
     return [
         i + "~ tarama_seeds = tarama_seeds + %d" % n,
@@ -227,18 +285,41 @@ def split_take(take_label, body, leave_label, i=""):
     return lines
 
 
-def shop_split(take_label, price, gain_lines, leave_label, i=""):
+def shop_split(take_label, price, gain_lines, leave_label, i="", prereq=None, blocked=None):
     # Pay at body indent, then gain lines nested in the paid branch.
+    # prereq (optional Ink condition) is checked BEFORE payment, so a
+    # full container (or a missing Herb Pouch) refuses loudly without
+    # taking the player's Nobles.
     lines = [
         i + "+ [%s] **%s**" % (take_label, take_label),
-        i + "    ~ p2_paid_nobles = take_nobles(%d)" % price,
-        i + "    {p2_paid_nobles:",
     ]
-    lines += ind(gain_lines, "        ")
+    if prereq:
+        lines += [
+            i + "    {%s:" % prereq,
+            i + "        ~ p2_paid_nobles = take_nobles(%d)" % price,
+            i + "        {p2_paid_nobles:",
+        ]
+        lines += ind(gain_lines, i + "            ")
+        lines += [
+            i + "        - else:",
+            i + "            **Cannot pay:** %d Nobles. Nobles held: {nobles}." % price,
+            i + "        }",
+            i + "    - else:",
+            i + "        **Cannot buy:** %s" % (blocked or "no room."),
+            i + "    }",
+        ]
+    else:
+        lines += [
+            i + "    ~ p2_paid_nobles = take_nobles(%d)" % price,
+            i + "    {p2_paid_nobles:",
+        ]
+        lines += ind(gain_lines, i + "        ")
+        lines += [
+            i + "    - else:",
+            i + "        **Cannot pay:** %d Nobles. Nobles held: {nobles}." % price,
+            i + "    }",
+        ]
     lines += [
-        i + "    - else:",
-        i + "        **Cannot pay:** %d Nobles. Nobles held: {nobles}." % price,
-        i + "    }",
         i + "+ [%s] **%s**" % (leave_label, leave_label),
         i + "-",
     ]
@@ -268,24 +349,33 @@ def recover_block(i=""):
 
 
 def laumspur_branch(i=""):
-    # Alchemist stores the dose (pouch cap, dose count var); anyone
-    # else swallows it fresh for a capped +4 ENDURANCE.
+    # Review round 2: the printed rule is permissive for Alchemists
+    # ("may store it ... Swallowing it will regain 4 ENDURANCE"), so
+    # an Alchemist chooses store-vs-swallow; a full pouch falls back
+    # to the fresh swallow. Non-Alchemists see only the swallow
+    # choice (printed mandate, unchanged). Stored doses count
+    # against the pouch cap via pouch_laumspur_doses (rules.ink);
+    # on-demand dose use stays out of the model (decisions.log (g)).
     return [
         i + "// P2: Laumspur pick/store/swallow (enrich_p2)",
-        i + "{has_magic(Alchemy):",
+        i + "+ {has_magic(Alchemy)} [Store the Laumspur in your Herb Pouch.] **Store the Laumspur in your Herb Pouch.**",
         i + "    {herb_pouch_count() < 8:",
-        i + "        ~ laumspur_doses = laumspur_doses + 1",
-        i + "        **Stored:** Laumspur dose (Herb Pouch). Doses: {laumspur_doses}.",
+        i + "        ~ pouch_laumspur_doses = pouch_laumspur_doses + 1",
+        i + "        **Stored:** Laumspur dose (Herb Pouch). Pouch doses: {pouch_laumspur_doses}. Pouch: {herb_pouch_count()}/8.",
         i + "    - else:",
-        i + "        **Herb Pouch full (8/8): Laumspur left.**",
+        i + "        ~ gs_end = gs_end + 4",
+        i + "        {gs_end > gs_end_max:",
+        i + "            ~ gs_end = gs_end_max",
+        i + "        }",
+        i + "        **Herb Pouch full (8/8): Laumspur swallowed fresh instead:** +4 ENDURANCE (capped). ENDURANCE: {gs_end}.",
         i + "    }",
-        i + "- else:",
+        i + "+ [Swallow the Laumspur fresh.] **Swallow the Laumspur fresh.**",
         i + "    ~ gs_end = gs_end + 4",
         i + "    {gs_end > gs_end_max:",
         i + "        ~ gs_end = gs_end_max",
         i + "    }",
         i + "    **Laumspur swallowed fresh:** +4 ENDURANCE (capped). ENDURANCE: {gs_end}.",
-        i + "}",
+        i + "-",
     ]
 
 
@@ -317,14 +407,17 @@ spec(78, eat_meals(1), {"meal"})
 spec(168, eat_meals(2), {"meal"})
 
 # Mandatory noble payments / gains and meal gains
-spec(16, noble_pay(20) + pickup_backpack("JadeStones", "20 Jade Stones"), {"nobles", "item"})
+spec(16, noble_pay_gain(20, pickup_backpack("JadeStones", "20 Jade Stones"),
+                        prereq="backpack_count() < 8",
+                        blocked="Backpack full (8/8); no Nobles paid."), {"nobles", "item"})
 spec(21, [], set())  # verdict: companion's own purchase, no player change
 spec(217, noble_pay(5), {"nobles"})
 spec(252, pickup_meals(5), {"meal", "item"})
 spec(339, noble_pay(1), {"nobles"})
 
 # Single conditional removals / confiscations / recoveries
-spec(51, remove_item("backpack_items", "KazimStone", "Kazim Stone", "Lost"), {"item"})
+spec(51, remove_item("backpack_items", "KazimStone", "Kazim Stone", "Lost")
+     + ["~ gs_kazim_stone = 0"], {"item"})
 spec(73, remove_item("herb_pouch_items", "EzeranAcid", "Ezeran Acid (vial discarded)", "Used"), {"item"})
 spec(264, remove_item("backpack_items", "PinkLiquid", "Pink Liquid (swallowed; vial discarded)", "Used"), {"item"})
 spec(269, remove_item("backpack_items", "Rope", "Rope", "Lost"), {"item"})
@@ -340,7 +433,13 @@ spec(58, laumspur_branch(), {"item"})
 # Optional single/multi splits on linear flows
 spec(37, split_take("Keep the Keys and Nobles.", pickup_special("GaolersKeys", "Gaoler's Keys") + noble_gain(3), "Leave them.")
      + split_take("Take the Dagger.", pickup_special("OtherWeapon", "Dagger"), "Leave the Dagger."), {"nobles", "item"})
-spec(71, split_take("Keep the Nobles.", noble_gain(10), "Leave the Nobles.")
+# Sect 71: the kept Nobles are your seized pouch money (sect 133,
+# stored in seized_nobles) plus the thief's own 10 (review round 3).
+spec(71, split_take("Keep the Nobles.", [
+         "~ add_nobles(seized_nobles + 10)",
+         "**Gained:** {seized_nobles + 10} Nobles (your own {seized_nobles} back, plus 10 more). Nobles: {nobles}.",
+         "~ seized_nobles = 0",
+     ], "Leave the Nobles.")
      + split_take("Take the Dagger.", pickup_special("OtherWeapon", "Dagger"), "Leave the Dagger."), {"nobles", "item"})
 spec(171, split_take("Keep the Nobles.", noble_gain(5), "Leave the Nobles.")
      + split_take("Take the Sword.", pickup_special("OtherWeapon", "Sword"), "Leave the Sword."), {"nobles", "item"})
@@ -350,15 +449,35 @@ spec(125, split_take("Keep the Keys.", pickup_special("GaolersKeys", "Gaoler's K
 spec(209, split_take("Keep the Pink Liquid.", pickup_backpack("PinkLiquid", "Pink Liquid"), "Leave the Pink Liquid.")
      + split_take("Keep the Medallion.", pickup_special("Medallion", "Medallion"), "Leave the Medallion."), {"item"})
 spec(221, recover_block()
-     + split_take("Take the Kazim Stone.", pickup_backpack("KazimStone", "Kazim Stone"), "Leave the Kazim Stone."), {"item"})
+     + split_take("Take the Kazim Stone.", [
+         "{gs_kazim_stone != 0:",
+         "    {backpack_items ? KazimStone:",
+         "        **Kazim Stone:** in your Backpack. Backpack: {backpack_count()}/8.",
+         "    - else:",
+         "        {backpack_count() < 8:",
+         "            ~ backpack_items += KazimStone",
+         "            **Kazim Stone placed:** in your Backpack. Backpack: {backpack_count()}/8.",
+         "        - else:",
+         "            **Backpack full (8/8): Kazim Stone left behind.**",
+         "        }",
+         "    }",
+         "- else:",
+         "    **No Kazim Stone:** you do not have it to place.",
+         "}",
+     ], "Leave the Kazim Stone."), {"item"})
 
 # Sect 243: dagger keep split after the combat, gated on the win.
 spec(243, split_take(
     "Keep the Gaoler's Dagger.",
     [
         "{combat_result == \"win\":",
+        "    {special_items ? OtherWeapon:",
+        "        **Already carried:** Dagger (Weapon).",
+        "    - else:",
         "    ~ special_items += OtherWeapon",
+        "    ~ gs_side_weapon = 1",
         "    **Picked up:** Dagger (Weapon).",
+        "    }",
         "- else:",
         "    **Dagger not taken.**",
         "}",
@@ -398,15 +517,25 @@ spec(215, split_take("Take the Elixir.", pickup_backpack("RendalimElixir", "Rend
      + split_take("Take the Tarama Seeds.", tarama_gain(3), "Leave the Tarama Seeds.")
      + split_take("Take the Calacena Mushrooms.", pickup_backpack("CalacenaMushrooms", "Calacena Mushrooms"), "Leave the Calacena Mushrooms."), {"meal", "item"})
 
-# Sect 183: shop stall, one unit per offered line at its price.
-spec(183, shop_split("Buy the Ezeran Crystals.", 5, pickup_pouch("EzeranCrystals", "Ezeran Crystals"), "Leave the Ezeran Crystals.")
-     + shop_split("Buy the Pestle and Mortar.", 5, pickup_backpack("PestleAndMortar", "Pestle and Mortar"), "Leave the Pestle and Mortar.")
-     + shop_split("Buy the Naphtha.", 2, pickup_backpack("Naphtha", "Naphtha"), "Leave the Naphtha.")
-     + shop_split("Buy a Laumspur Vial.", 2, dose_pickup_backpack("Laumspur vial"), "Leave the Laumspur Vial.")
-     + shop_split("Buy the Graveweed Essence.", 1, pickup_backpack("GraveweedEssence", "Graveweed Essence"), "Leave the Graveweed Essence.")
-     + shop_split("Buy the Alether.", 2, pickup_backpack("Alether", "Alether"), "Leave the Alether.")
-     + shop_split("Buy the Azawood Leaves.", 5, pickup_backpack("AzawoodLeaves", "Azawood Leaves"), "Leave the Azawood Leaves.")
-     + shop_split("Buy a Tarama Seed.", 3, tarama_gain(1), "Leave the Tarama Seeds."), {"nobles", "item"})
+# Sect 183: shop stall, one unit per offered line at its price,
+# except Laumspur (stock 2) and Tarama Seeds (stock 3), which get
+# sequential repeat splits in order (review round 2): buying the
+# first unit flows on to the next split, so 1..stock units can be
+# bought at the printed each-price; capacity/prereq checks run per
+# unit before payment (shop_split).
+_BP = "backpack_count() < 8"
+_BP_BLOCKED = "Backpack full (8/8)."
+spec(183, shop_split("Buy the Ezeran Crystals.", 5, pickup_pouch("EzeranCrystals", "Ezeran Crystals"), "Leave the Ezeran Crystals.", prereq="has_herb_pouch != 0 and herb_pouch_count() < 8", blocked="requires an Herb Pouch with room.")
+     + shop_split("Buy the Pestle and Mortar.", 5, pickup_backpack("PestleAndMortar", "Pestle and Mortar"), "Leave the Pestle and Mortar.", prereq=_BP, blocked=_BP_BLOCKED)
+     + shop_split("Buy the Naphtha.", 2, pickup_backpack("Naphtha", "Naphtha"), "Leave the Naphtha.", prereq=_BP, blocked=_BP_BLOCKED)
+     + shop_split("Buy a Laumspur Vial.", 2, dose_pickup_backpack("Laumspur vial"), "Leave the Laumspur Vial.", prereq=_BP, blocked=_BP_BLOCKED)
+     + shop_split("Buy another Laumspur Vial.", 2, dose_pickup_backpack("Laumspur vial"), "Leave the other Laumspur Vial.", prereq=_BP, blocked=_BP_BLOCKED)
+     + shop_split("Buy the Graveweed Essence.", 1, pickup_backpack("GraveweedEssence", "Graveweed Essence"), "Leave the Graveweed Essence.", prereq=_BP, blocked=_BP_BLOCKED)
+     + shop_split("Buy the Alether.", 2, pickup_backpack("Alether", "Alether"), "Leave the Alether.", prereq=_BP, blocked=_BP_BLOCKED)
+     + shop_split("Buy the Azawood Leaves.", 5, pickup_backpack("AzawoodLeaves", "Azawood Leaves"), "Leave the Azawood Leaves.", prereq=_BP, blocked=_BP_BLOCKED)
+     + shop_split("Buy a Tarama Seed.", 3, tarama_gain(1), "Leave the Tarama Seeds.")
+     + shop_split("Buy another Tarama Seed.", 3, tarama_gain(1), "Leave the other Tarama Seeds.")
+     + shop_split("Buy a third Tarama Seed.", 3, tarama_gain(1), "Leave the third Tarama Seed."), {"nobles", "item"})
 
 # Sect 101: pass the other weapon to Shan (+2 CS) before the combats,
 # expire the modifier after them (special anchors in the driver).
@@ -414,6 +543,7 @@ SPEC_101_BEFORE = [
     "// P2: other weapon passed to Shan (enrich_p2)",
     "{special_items ? OtherWeapon:",
     "    ~ special_items -= OtherWeapon",
+    "    ~ gs_side_weapon = 0",
     "    ~ temp_cs_mod = 2",
     "    ~ temp_cs_mod_rounds = 0",
     "    **Weapon passed to Shan:** Combat Skill +2 for these combats.",
@@ -440,6 +570,8 @@ for _sid in (22, 91, 280):
 # choices sit behind the already-gated Sorcery entry at sect 175),
 # sect 305 (a return divert, no discipline choice of its own), and
 # sect 170 -> 159 (already gated by enrich_p1).
+# Review round 2: sect 172 -> 250 moved to THRESHOLD_GATES (it also
+# requires evocation_attempted == 0, not just the Evocation magick).
 DISCIPLINE_GATES = {
     (95, 109): "Sorcery",
     (142, 159): "Sorcery",
@@ -451,7 +583,6 @@ DISCIPLINE_GATES = {
     (172, 151): "Alchemy",
     (172, 236): "Psychomancy",
     (172, 211): "Prophecy",
-    (172, 250): "Evocation",
     (199, 31): "Elementalism",
     (199, 48): "Sorcery",
 }
@@ -547,13 +678,21 @@ def pass_choice_bodies(data, sids):
             p = parse_choice(ln)
             if p and p["target"] == target and not p["cond"] and not applied:
                 new_lines += [
-                    "+ [%s] **%s**" % (p["label"], p["label"]),
+                    # Review round 3: the light choice is only
+                    # offerable with a usable Torch pair or at
+                    # least 1 WILLPOWER to spend (printed rules bar
+                    # choosing Staff magic without sufficient
+                    # WILLPOWER); the darkness choice stays ungated.
+                    "+ {%s} [%s] **%s**" % (
+                        "((backpack_items ? Torch) and (backpack_items ? Tinderbox)) or gs_willpower >= 1",
+                        p["label"], p["label"]),
                     "    // P2: torch else staff light (enrich_p2)",
                     "    {(backpack_items ? Torch) and (backpack_items ? Tinderbox):",
+                    "        ~ lit_torch = 1",
                     "        **Torch lit.**",
                     "    - else:",
                     "        ~ spend_willpower(1)",
-                    "        **Staff tip lit.** WILLPOWER spent: 1. WILLPOWER remaining: {gs_willpower}.**",
+                    "        **Staff tip lit.** WILLPOWER spent: 1. WILLPOWER remaining: {gs_willpower}.",
                     "    }",
                     "    -> sect%d" % target,
                 ]
@@ -646,7 +785,7 @@ BODY_EFFECTS = {
     88: [("will_spend", 2), ("will_spend", 1)], 92: [("will_spend", 1)],
     94: [("will_spend", 1)], 101: [("will_spend", 2)], 102: [("will_spend", 2)],
     107: [("will_spend", 2)], 111: [("will_spend", 2)], 115: [("will_spend", 1)],
-    116: [("will_spend", 1)], 123: [("will_spend", 1)], 124: [("will_spend", 2)],
+    116: [("will_spend", 1), ("will_spend", 1)], 123: [("will_spend", 1)], 124: [("will_spend", 2)],
     132: [("will_spend", 2)], 139: [("will_spend", 2)],
     143: [("will_spend", 1), ("end_lose", 1)],
     150: [("will_spend", 4), ("end_lose", 2)],
@@ -661,7 +800,7 @@ BODY_EFFECTS = {
     278: [("will_spend", 1)], 279: [("will_spend", 1)], 285: [("will_spend", 2)],
     288: [("will_spend", 2)], 301: [("will_gain", 10)], 304: [("will_spend", 1)],
     305: [("will_spend", 2)], 311: [("end_lose", 1)], 313: [("will_spend", 1)],
-    314: [("will_spend", 1)], 320: [("will_spend", 4), ("end_lose", 4)],
+    314: [("will_spend", 1), ("end_halve", 0)], 320: [("will_spend", 4), ("end_lose", 4)],
     323: [("will_spend", 1), ("end_halve", 0)], 345: [("will_spend", 1)],
     # Phase 5b residual prose scan (decisions.log (i)): clear-cut
     # unconditional entry effects the Phase 5a pass missed (cost /
@@ -673,6 +812,18 @@ BODY_EFFECTS = {
     117: [("will_spend", 1)], 120: [("will_spend", 1)],
     265: [("will_spend", 1)], 272: [("end_lose", 2)],
     298: [("will_spend", 2)], 329: [("will_spend", 1)],
+    # Review round 2 prose scan (decisions.log (l)): entry amounts
+    # the earlier scans left uncoded. Sect 4 uses the whole remaining
+    # WILLPOWER total before its terminal section (will_zero).
+    4: [("will_zero", 0)], 114: [("will_spend", 2)],
+    211: [("will_spend", 1)], 215: [("will_spend", 1)],
+    268: [("end_lose", 1)],
+    # Review round 3: sect 91 entry kill cost (its light-branch
+    # spend masked the omission); sect 133 money-pouch seizure
+    # (stored in seized_nobles for sect 71); sect 160 consumes the
+    # given Laumspur dose (Herb Pouch first, else Backpack).
+    91: [("will_spend", 1)], 133: [("seize_nobles", 0)],
+    160: [("laumspur_give", 0)],
 }
 
 # Phase 5b: clear-cut whole-combat Combat Skill modifiers that draft
@@ -699,11 +850,24 @@ THRESHOLD_GATES = {
     (294, 344): "gs_end >= 10",
     (332, 96): "gs_willpower >= 2",
     (332, 9): "gs_willpower < 2",
-    (150, 237): "gs_willpower <= 0",
-    (150, 348): "has_talisman",
+    # Printed routing: WILLPOWER above zero OR Talisman -> 348;
+    # WILLPOWER zero-or-below AND no Talisman -> 237 (a true partition).
+    (150, 237): "gs_willpower <= 0 and has_talisman == 0",
+    (150, 348): "gs_willpower > 0 or has_talisman",
     (165, 177): "gs_willpower <= 0",
     (165, 192): "gs_willpower > 0",
     (314, 150): "gs_willpower < 2",
+    # Review round 2 (decisions.log (l)). A None gate strips any
+    # existing condition (authoritative-gate override in
+    # pass_choice_stats): sect 211's ignore choice is ungated.
+    (142, 286): "(special_items ? GaolersKeys)",
+    (172, 250): "has_magic(Evocation) and evocation_attempted == 0",
+    (211, 250): "has_magic(Evocation) and evocation_attempted == 0",
+    (211, 172): None,
+    (272, 322): 'combat_result == "win" and combat_rounds <= 3',
+    (272, 315): 'combat_result == "win" and combat_rounds >= 4',
+    (284, 207): "lit_torch != 0",
+    (284, 310): 'combat_result == "win"',
 }
 
 SPEND_CHOICES = {
@@ -718,18 +882,23 @@ def _effect_lines(ops, i=""):
         if kind == "will_spend":
             lines += [
                 i + "~ spend_willpower(%d)" % n,
-                i + "**WILLPOWER spent:** %d. WILLPOWER remaining: {gs_willpower}.**" % n,
+                i + "**WILLPOWER spent:** %d. WILLPOWER remaining: {gs_willpower}." % n,
             ]
         elif kind == "will_gain":
             lines += [
                 i + "~ gs_willpower = gs_willpower + %d" % n,
-                i + "**WILLPOWER increased:** +%d. WILLPOWER: {gs_willpower}.**" % n,
+                i + "**WILLPOWER increased:** +%d. WILLPOWER: {gs_willpower}." % n,
+            ]
+        elif kind == "will_zero":
+            lines += [
+                i + "~ gs_willpower = 0",
+                i + "**WILLPOWER spent:** all remaining. WILLPOWER remaining: {gs_willpower}.",
             ]
         elif kind == "end_lose":
             lines += [
                 i + "~ gs_end = gs_end - %d" % n,
                 i + "~ check_death()",
-                i + "**ENDURANCE lost:** %d. ENDURANCE: {gs_end}.**" % n,
+                i + "**ENDURANCE lost:** %d. ENDURANCE: {gs_end}." % n,
                 i + "{gs_dead:",
                 i + "    -> game_over",
                 i + "}",
@@ -740,15 +909,33 @@ def _effect_lines(ops, i=""):
                 i + "{gs_end > gs_end_max:",
                 i + "    ~ gs_end = gs_end_max",
                 i + "}",
-                i + "**ENDURANCE restored:** +%d (capped). ENDURANCE: {gs_end}.**" % n,
+                i + "**ENDURANCE restored:** +%d (capped). ENDURANCE: {gs_end}." % n,
             ]
         elif kind == "end_halve":
             lines += [
                 i + "~ gs_end = gs_end - (gs_end / 2)",
                 i + "~ check_death()",
-                i + "**ENDURANCE halved.** ENDURANCE: {gs_end}.**",
+                i + "**ENDURANCE halved.** ENDURANCE: {gs_end}.",
                 i + "{gs_dead:",
                 i + "    -> game_over",
+                i + "}",
+            ]
+        elif kind == "seize_nobles":
+            lines += [
+                i + "~ seized_nobles = nobles",
+                i + "~ nobles = 0",
+                i + "**Money pouch handed over:** {seized_nobles} Nobles taken. Nobles: {nobles}.",
+            ]
+        elif kind == "laumspur_give":
+            lines += [
+                i + "{pouch_laumspur_doses > 0:",
+                i + "    ~ pouch_laumspur_doses = pouch_laumspur_doses - 1",
+                i + "    **Laumspur given:** 1 dose from your Herb Pouch. Pouch doses: {pouch_laumspur_doses}.",
+                i + "- else:",
+                i + "    {laumspur_doses > 0:",
+                i + "        ~ laumspur_doses = laumspur_doses - 1",
+                i + "        **Laumspur given:** 1 dose from your Backpack. Backpack doses: {laumspur_doses}.",
+                i + "    }",
                 i + "}",
             ]
         else:
@@ -844,12 +1031,26 @@ def pass_choice_stats(data, sids):
         applied = 0
         for ln in lines:
             p = parse_choice(ln)
-            if p and not p["cond"] and p["target"] in gates:
-                new_lines.append(
-                    "+ {%s} [%s] **%s** -> sect%d"
-                    % (gates[p["target"]], p["label"], p["label"], p["target"])
-                )
-                applied += 1
+            if p and p["target"] in gates:
+                # THRESHOLD_GATES are authoritative (review round 2):
+                # replace a differing existing condition, and a None
+                # gate strips the condition entirely. Already-correct
+                # conditions are left untouched (idempotent re-runs).
+                gate = gates[p["target"]]
+                if gate is not None and p["cond"] != gate:
+                    new_lines.append(
+                        "+ {%s} [%s] **%s** -> sect%d"
+                        % (gate, p["label"], p["label"], p["target"])
+                    )
+                    applied += 1
+                elif gate is None and p["cond"]:
+                    new_lines.append(
+                        "+ [%s] **%s** -> sect%d"
+                        % (p["label"], p["label"], p["target"])
+                    )
+                    applied += 1
+                else:
+                    new_lines.append(ln)
             elif p and not p["cond"] and p["target"] in spends:
                 n = spends[p["target"]]
                 new_lines.append(
@@ -868,6 +1069,260 @@ def pass_choice_stats(data, sids):
     return done
 
 
+EVOKE_MARKER = "// P2: Evocation attempted (enrich_p2)"
+
+
+def pass_evocation_attempted(data, sids):
+    # Entry to sect 250 is the Evocation attempt; set the flag there
+    # so the sect 172/211 gates close after a 250 -> 305 refusal loop
+    # (printed: may not choose Evocation a second time).
+    done = 0
+    sid = 250
+    if sid in sids:
+        lines, suffix = get_lines(data, sid)
+        if lines is not None and not any(EVOKE_MARKER in ln for ln in lines):
+            idx = _insert_index(lines)
+            if idx is None:
+                warn(sid, "evocation anchor not found")
+            else:
+                block = [
+                    EVOKE_MARKER,
+                    "~ evocation_attempted = 1",
+                    "**Evocation attempted.**",
+                ]
+                put_lines(data, sid, lines[:idx] + block + lines[idx:], suffix)
+                done += 1
+    return done
+
+
+TORCH_MARKER = "// P2: lit Torch divert (enrich_p2)"
+
+
+def pass_torch284(data, sids):
+    # Sect 284 printed routing: carrying a lit Torch turns to sect
+    # 207 BEFORE the battle; otherwise the Mantiz combat is fought
+    # and only a win turns to sect 310 (gated in THRESHOLD_GATES).
+    done = 0
+    sid = 284
+    if sid in sids:
+        lines, suffix = get_lines(data, sid)
+        if lines is not None and not any(TORCH_MARKER in ln for ln in lines):
+            idxs = [
+                i for i, ln in enumerate(lines)
+                if "-> combat(" in ln and not ln.strip().startswith("//")
+            ]
+            if len(idxs) != 1:
+                warn(sid, "torch284 combat anchor count %d" % len(idxs))
+            else:
+                block = [
+                    TORCH_MARKER,
+                    "{lit_torch != 0:",
+                    "    **Lit Torch carried: turn aside from the battle.**",
+                    "    -> sect207",
+                    "}",
+                ]
+                put_lines(
+                    data, sid,
+                    lines[:idxs[0]] + block + lines[idxs[0]:],
+                    suffix,
+                )
+                done += 1
+    return done
+
+
+# --- Review round 3: round-limited combats, sect 98 lit Torch,
+# sect 25 Kazim Stone grab, sect 350 pagination ---
+
+ROUND_LIMIT_MARKER = "// P2: round limit (enrich_p2)"
+ROUND_LIMITS = {120: 3, 149: 4, 281: 1}
+
+
+def _combat_line_idxs(lines):
+    return [i for i, ln in enumerate(lines)
+            if "-> combat(" in ln and not ln.strip().startswith("//")]
+
+
+def pass_round_limits(data, sids):
+    """Printed round-limit combat exits (review round 3): sects
+    120/149 end when still alive after N rounds; sect 281 fights
+    only one round; sect 101 ends when still alive after five
+    cumulative rounds across its nine-foe chain. The engine
+    returns combat_result "survived" at the limit (dead takes
+    precedence); sects 120/149/281 already route survived falls
+    through to their printed destinations, sect 101 diverts to
+    sect 130 here. Keyed on ROUND_LIMIT_MARKER (idempotent)."""
+    done = 0
+    for sid, limit in sorted(ROUND_LIMITS.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None or any(ROUND_LIMIT_MARKER in ln for ln in lines):
+            continue
+        idxs = _combat_line_idxs(lines)
+        if len(idxs) != 1:
+            warn(sid, "round-limit want exactly 1 combat call, got %d" % len(idxs))
+            continue
+        ci = idxs[0]
+        new_lines = (lines[:ci]
+                     + [ROUND_LIMIT_MARKER,
+                        "~ combat_round_limit = %d" % limit,
+                        lines[ci],
+                        "~ combat_round_limit = 0"]
+                     + lines[ci + 1:])
+        put_lines(data, sid, new_lines, suffix)
+        done += 1
+    sid = 101
+    if sid in sids:
+        lines, suffix = get_lines(data, sid)
+        if lines is not None and not any(ROUND_LIMIT_MARKER in ln for ln in lines):
+            idxs = _combat_line_idxs(lines)
+            if len(idxs) != 9:
+                warn(sid, "sect101 want 9 combat calls, got %d" % len(idxs))
+            else:
+                new_lines = []
+                for idx, ln in enumerate(lines):
+                    if idx in idxs:
+                        if idx == idxs[0]:
+                            new_lines += [ROUND_LIMIT_MARKER, "~ najin_rounds = 0"]
+                        new_lines.append("~ combat_round_limit = 5 - najin_rounds")
+                        new_lines.append(ln)
+                        new_lines += [
+                            "~ najin_rounds = najin_rounds + combat_rounds",
+                            "{combat_result == \"survived\":",
+                            "    ~ temp_cs_mod = 0",
+                            "    ~ temp_cs_mod_rounds = 0",
+                            "    ~ combat_round_limit = 0",
+                            "    -> sect130",
+                            "}",
+                        ]
+                    else:
+                        new_lines.append(ln)
+                put_lines(data, sid, new_lines, suffix)
+                done += 1
+    return done
+
+
+def _rewrite_divert_choice(lines, target, body_lines, marker):
+    new_lines = []
+    applied = False
+    for ln in lines:
+        p = parse_choice(ln)
+        if p and p["target"] == target and not applied:
+            head = "+ "
+            if p["cond"]:
+                head += "{%s} " % p["cond"]
+            head += "[%s] **%s**" % (p["label"], p["label"])
+            new_lines.append(head)
+            new_lines.append("    " + marker)
+            new_lines += [("    " + b) if b else b for b in body_lines]
+            new_lines.append("    -> sect%d" % target)
+            applied = True
+        else:
+            new_lines.append(ln)
+    if not applied:
+        return lines, False
+    return new_lines, True
+
+
+def pass_round3_choice_bodies(data, sids):
+    """Sect 98 Torch choice sets lit_torch (the underground route
+    98->108->135->197->213->284 never passes sects 22/91 where
+    lit_torch is set); sect 25 take choice actually picks up the
+    Kazim Stone (capacity-checked, sets gs_kazim_stone). Both
+    rewrite the plain divert choice into a choice with a body,
+    keyed on their marker comments (review round 3)."""
+    done = 0
+    jobs = [
+        (98, 108, ["~ lit_torch = 1", "**Torch lit.**"],
+         "// P2: lit torch (enrich_p2)"),
+        (25, 77, [
+            "{backpack_items ? KazimStone:",
+            "    **Already carried:** Kazim Stone. Backpack: {backpack_count()}/8.",
+            "- else:",
+            "    {backpack_count() < 8:",
+            "        ~ backpack_items += KazimStone",
+            "        ~ gs_kazim_stone = 1",
+            "        **Picked up:** Kazim Stone. Backpack: {backpack_count()}/8.",
+            "    - else:",
+            "        **Backpack full (8/8): Kazim Stone left behind.**",
+            "    }",
+            "}",
+        ], "// P2: Kazim Stone grab (enrich_p2)"),
+    ]
+    for sid, target, body, marker in jobs:
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None or any(marker in ln for ln in lines):
+            continue
+        new_lines, applied = _rewrite_divert_choice(lines, target, body, marker)
+        if applied:
+            put_lines(data, sid, new_lines, suffix)
+            done += 1
+        else:
+            warn(sid, "round3 choice target %d not found" % target)
+    return done
+
+
+def pass_sect350_pagination(data, sids):
+    """Paginate the over-long final knot (sect 350, ~76 wrapped
+    lines: the sole readability residual since review round (k))
+    into ~1600-char pages separated by [Continue.] choices to
+    separate page knots, reusing the draft tssf_pages grouping
+    and the qa_full P10 split-marker page measure (review round
+    3). Keyed on the P10 split marker (idempotent)."""
+    sid = 350
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any("// P10: split long" in ln for ln in lines):
+        return 0
+    tail_idx = next((i for i, ln in enumerate(lines) if "Press BACK" in ln), None)
+    if tail_idx is None:
+        warn(sid, "sect350 pagination tail not found")
+        return 0
+    head = []
+    j = 0
+    # get_lines includes the === sect350 === header as line 0; keep
+    # it (and any leading comment lines) at the head so the split
+    # marker lands inside the knot, after the header (review
+    # round 3 caught the marker leaking into the previous knot).
+    if j < tail_idx and lines[j].strip().startswith("==="):
+        head.append(lines[j])
+        j += 1
+    while j < tail_idx and lines[j].strip().startswith("//"):
+        head.append(lines[j])
+        j += 1
+    pages = []
+    cur = []
+    cur_len = 0
+    for ln in lines[j:tail_idx]:
+        if cur and cur_len + len(ln) + 1 > 1600:
+            pages.append(cur)
+            cur = []
+            cur_len = 0
+        cur.append(ln)
+        cur_len += len(ln) + 1
+    if cur:
+        pages.append(cur)
+    if len(pages) < 2:
+        return 0
+    new_lines = head + ["// P10: split long (enrich_p2 sect 350 pagination)"]
+    for pi, page in enumerate(pages):
+        new_lines += page
+        if pi < len(pages) - 1:
+            # Separate page knots (the draft tssf_pages pattern):
+            # sect-based QA parsers keep sect350 as one knot (page
+            # turns are not sect edges) while full-ink parsers
+            # (BFS/fuzz/harness) traverse the page knots directly.
+            new_lines.append("+ [Continue.] **Continue.** -> finalpage%d" % (pi + 2))
+            new_lines.append("")
+            new_lines.append("=== finalpage%d ===" % (pi + 2))
+    new_lines += lines[tail_idx:]
+    put_lines(data, sid, new_lines, suffix)
+    return 1
+
+
 def main():
     try:
         data = load_chunks(FULL, CHUNKS)
@@ -881,10 +1336,15 @@ def main():
     body5 = pass_body_effects(data, sids)
     csmod5 = pass_cs_mods(data, sids)
     choice5 = pass_choice_stats(data, sids)
+    evoke = pass_evocation_attempted(data, sids)
+    torch284 = pass_torch284(data, sids)
+    limits = pass_round_limits(data, sids)
+    bodies3 = pass_round3_choice_bodies(data, sids)
+    pag350 = pass_sect350_pagination(data, sids)
     save_chunks(FULL, data)
     print(
-        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d choice_bodies=%d discipline=%d body_effects=%d cs_mods=%d choice_stats=%d"
-        % (counts["meal"], counts["nobles"], counts["item"], counts["verdict"], bodies, disc, body5, csmod5, choice5)
+        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d choice_bodies=%d discipline=%d body_effects=%d cs_mods=%d choice_stats=%d evoke=%d torch284=%d limits=%d bodies3=%d pag350=%d"
+        % (counts["meal"], counts["nobles"], counts["item"], counts["verdict"], bodies, disc, body5, csmod5, choice5, evoke, torch284, limits, bodies3, pag350)
     )
     return 0
 

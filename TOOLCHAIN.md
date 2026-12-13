@@ -12,6 +12,7 @@ Pipeline: Ink source → `inklecate` → story `.json` → `inkcpp_cl` → `.bin
 | `INKCPP_CL` | Path to the `inkcpp_cl` binary (or put it on `PATH`) |
 | `PYTHON` | Python interpreter for manual tool runs (`build.py` itself always uses its own interpreter for subprocesses) |
 | `GREYSTAR_MATERIALS` | Optional override for your local Project Aon materials directory. Unset defaults to `./Materials` in this repo (gitignored), filled by the download script below |
+| `SOURCE_DATE_EPOCH` | Unix timestamp pinned into the `.bin` header (and `.eenk` ZIP entries) for byte-identical rebuilds. Unset uses the wall clock, so back-to-back builds differ in the timestamp bytes; set it (e.g. to the commit time) when verifying determinism |
 
 The Ink binaries ship with the eenky desktop app (Ink toolchain under its
 `resources/ink` directory). Point the variables above at your local copy;
@@ -38,12 +39,24 @@ Project Aon raws: never commit them (`.gitignore` enforces this).
 
     python tools/build.py --book 01
 
-(requires `book01/book.json`; per-book steps such as ingest/draft/enrich
-land with each book's scaffold). Shipping builds require a usable
+(requires `book01/book.json`; the pipeline steps — gen_crt, ingest,
+draft, enrich, fix_bold_cond, compile, qa — are listed there).
+All tools need Python 3.8+. Media packing additionally needs Pillow
+(`pip install -r requirements.txt`); the Ink/QA pipeline is
+stdlib-only. A default Book 1 build also requires a usable
+`inkcpp_cl` even for plain builds, because the `qa_ink_harness`
+replay gate needs it (use `--skip-qa` for a JSON-only run).
+Shipping builds require a usable
 `inkcpp_cl` and never package a stale `.bin`; `package_media --check`
 runs before packing. After any draft/enrich regeneration, run
 `tools/fix_bold_cond.py` before compiling (bare `**` at line start is
 parsed by inklecate as a choice).
+
+Book 1's plain `.bin` build needs no media. A `--with-media` shipping
+build additionally needs a cover image; Book 1's source materials carry
+none (see `book01/decisions.log` (e)), so that step stays deferred
+until a cover source is found. Packaged `.bin` files are refused if
+they exceed the ~3.375MB device cache limit.
 
 ## In-repo tools (self-contained repo)
 
@@ -70,11 +83,14 @@ other-repo references).
 | `tools/qa/` | QA suite: `qa_full` (structural gates), `qa_fuzz` (random-walk + coverage), `qa_state_bfs`, `qa_exploit_cycles`, `qa_ink_harness` (drives real inkcpp_cl play mode), `qa_montecarlo` (combat sim), plus detail/gaps/signals/unvisited helpers |
 | `engine/toolkit.ink` | Shared Grey Star engine (CS/ENDURANCE/WILLPOWER, Lesser Magicks, Staff combat skeleton) |
 
-Scaffold notes: `qa_fuzz` carries the generic walk/coverage core only -
-per-book directed checks are authored fresh per book. `qa_montecarlo`'s GS branch
-(Staff WILLPOWER-spend model, CRT parsed from `engine/crt.ink`) was
-wired and gated at Book 01 in Phase 5b (decisions.log (i)). `engine/crt.ink` is
-generator output; regenerate with `gen_crt.py`, never hand-edit.
+Scaffold notes: shared QA tools carry Grey Star models where the
+mechanics differ (Staff WILLPOWER-spend combat in `qa_fuzz` /
+`qa_montecarlo`, 21 legal choose-5-of-7 presets, CRT parsed from
+`engine/crt.ink`); per-book directed checks are authored fresh per
+book in that book's `qa_config.py` / enrich passes. `engine/crt.ink`
+is generator output; regenerate with `gen_crt.py`, never hand-edit
+(re-verify its values against each book's printed table — Book 1
+done, decisions.log (j)).
 
 ## No-local-paths gate
 

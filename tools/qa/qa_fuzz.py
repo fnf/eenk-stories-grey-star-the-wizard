@@ -23,12 +23,17 @@ MODELING ASSUMPTIONS:
 - COMBAT outcomes route via parsed combat_result targets with p=0.65 when
   present (else legacy random movement, preserving graph exploration);
   END losses from the sim apply either way.
-- Book 01 231/339 timeout overestimate + 21->312 rarity documented in output.
+- Book 01 21->312 rarity documented in output (the former 231/339
+  timeout overestimate is gone with the (k) no-timeout model).
 - GS model (cfg gs_combat_model): 6-arg combat(foe,cs,end,allow_evasion,
   after_rounds,immune); Staff rounds spend min(5,WILLPOWER) (enemy loss x
   spend, CS unchanged, 999 unscaled), WILLPOWER<=0 fights at CS-6 x1;
-  evade rounds resolve at base CS with GS loss still applied and timeout
-  at after_rounds>0. Creation WILLPOWER is an independent roll.
+  evade rounds resolve at base CS with GS loss still applied; after_rounds
+  is only the evasion unlock round (no timeout), offered in rounds
+  AFTER that many rounds have been fought (review round 3). Printed
+  round-limit exits (sects 101/120/149/281) are not modelled here:
+  "survived" routes to the same destination as "win" in the
+  generated knots. Creation WILLPOWER is an independent roll.
 - GS walk presets (cfg fuzz_preset_pick=5): only legal choose-5-of-7
   Lesser Magick sets (21 combos); empty/singleton sets are not legal
   characters and softlock by construction at all-gated hub sects.
@@ -123,7 +128,9 @@ def main():
             nobles_off = collections.Counter(_gv).most_common(1)[0][0]
     nobles_cap = max([int(x) for x in re.findall(r"\bnobles\s*>\s*(\d+)", _rules_txt)] or [50])
 
-    # --- CRT tables + ratio bands parsed from engine/crt.ink ---
+    # --- CRT tables parsed from engine/crt.ink; ratio bands are a
+    # hardcoded mirror of crt.ink ratio_to_col (keep in sync;
+    # qa_full's crt_hash gate pins the table itself) ---
     crt_enemy = crt_gs = None
     _ratio_bands = [(None, -11, 0), (-10, -9, 1), (-8, -7, 2), (-6, -5, 3),
                     (-4, -3, 4), (-2, -1, 5), (0, 0, 6), (1, 2, 7), (3, 4, 8),
@@ -406,10 +413,11 @@ def main():
             # unscaled); WILLPOWER<=0 fights at CS-6 x1 (staff_lost and
             # dagger/temp_cs_mod not modelled: census approximations).
             # Evade rounds resolve at base CS (GS loss applies, enemy
-            # loss ignored); after_rounds>0 times out at that round.
-            after = cb.get("after_rounds", 0) or 0
+            # loss ignored); after_rounds only unlocks evasion, in
+            # rounds after that many have been fought (engine: menu
+            # round > after_rounds; review round 3).
             for rnd in range(1, 201):
-                evading = bool(cb["allow_evade"]) and rnd >= (cb["evade_rounds"] or 1) and rng.random() < 0.5
+                evading = bool(cb["allow_evade"]) and (cb.get("after_rounds", 0) <= 0 or rnd > cb["evade_rounds"]) and rng.random() < 0.5
                 spend = 0
                 eff = st["cs"]
                 if not evading and st.get("willpower", 0) > 0:
@@ -433,8 +441,6 @@ def main():
                 foe_end = 0 if el_base >= 999 else max(0, foe_end - el_base * (spend if spend else 1))
                 if foe_end <= 0:
                     return "win"
-                if after > 0 and rnd >= after:
-                    return "timeout"
             return "timeout"
         eff = st["cs"]
         if "combat spell" in discs_set and not cb["immune"]:

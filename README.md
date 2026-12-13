@@ -14,15 +14,19 @@ Rules: [Readers' Handbook — World of Lone Wolf](https://www.projectaon.org/en/
 and [combat rules](https://www.projectaon.org/en/ReadersHandbook/WorldofLoneWolfCombat).
 Grey Star mechanics differ from Lone Wolf (Combat Skill / Endurance /
 Willpower, 5 of 7 Lesser Magicks, Wizard's Staff combat spending
-Willpower); see `TOOLCHAIN.md` and per-book `rules.ink` once scaffolded.
+Willpower); see `TOOLCHAIN.md` and each book's `rules.ink`.
 
-Status: scaffolding only — shared pipeline in place, book 1 not yet started.
+Status: Book 1 (*Grey Star the Wizard*) is complete and built by
+`python tools/build.py --book 01` (all QA gates wired in its
+pipeline). Books 2–4 not yet started; each is scaffolded fresh from
+the shared pipeline when its turn comes.
 
 Layout:
 
 - `tools/` — shared build pipeline (`build.py`, `package_media.py`, …)
-- `engine/` — shared Ink engine (lands with book 1)
-- `bookNN/` — per-book port workspaces (created per book, from the shared pipeline)
+- `engine/` — shared Ink engine (`toolkit.ink`, generated `crt.ink`)
+- `bookNN/` — per-book port workspaces (from the shared pipeline, never
+  copied from another book)
 
 Quickstart: `./download_books.sh` fetches the Project Aon source
 materials into the gitignored `./Materials/` directory (or set

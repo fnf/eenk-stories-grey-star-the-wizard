@@ -12,6 +12,7 @@ FAIL (genuine violations, minus explicit per-book ALLOW):
   danger/notice (config-listed death-leg/notice presence),
   readability over-limit (only when config readability_fail is true),
   expected combat/RNT counts/lists mismatch, final JSON inkVersion mismatch,
+  final JSON missing (review round 2: formerly a silent SKIP/PASS),
   bold_phantom (bare ** at line start => Ink * flg-18 phantom choice),
   intro (main book_intro knot missing or start chain broken),
   todo (any TODO(..) remaining in sections_*.ink).
@@ -20,6 +21,7 @@ INFO (never fails): terminals, fanout, gated/continue, checkpoint missing,
 """
 import argparse
 import collections
+import hashlib
 import json
 import pathlib
 import re
@@ -99,6 +101,15 @@ def main():
     for s in terminals:
         txt = "\n".join(knots[s])
         print(f"  term sect{s}: game_over={bool(GAMEOVER_RE.search(txt))} END={bool(END_RE.search(txt))}")
+    # Review round 3: terminals are exempt from the orphan and
+    # unreachable gates above, so pin the exact set - a mid-story
+    # knot that loses its only divert would otherwise silently
+    # become an exempt "terminal" and pass every gate.
+    exp_term = cfg.get("expected_terminals")
+    term_bad = []
+    if exp_term is not None and terminals != list(exp_term):
+        term_bad.append(f"terminals={terminals} != expected {list(exp_term)}")
+    print(f"GATE terminals_exact {fail_tag('terminals_exact', bool(term_bad))} {term_bad if term_bad else ''}".rstrip())
 
     orphans = sorted([s for s in knots if incoming.get(s, 0) == 0])
     print(f"ORPHANS raw count={len(orphans)} list={orphans}")
@@ -212,7 +223,11 @@ def main():
         choice_counts[sid] = len(labels)
         if len(labels) > 8:
             viol_many.append(sid)
-        if len(labels) != len(set(labels)):
+        # Review round 3: [Continue.] page-turn labels repeat by
+        # design on paginated knots (sect 350 stitches), so they
+        # are not duplicate choices for this audit.
+        _real_labels = [l for l in labels if l != "Continue."]
+        if len(_real_labels) != len(set(_real_labels)):
             viol_dup.append(sid)
         for lab in labels:
             if len(lab) > 85:
@@ -270,6 +285,12 @@ def main():
                     "has_ever",
                     "b6_",  # P10: B6 gates (bow/arrows/wm/flags; B1-5 safe, no b6_ elsewhere).
                     "b28_",  # B28 R4: B28 gates (INFO-only; B5/B6 precedent; was count=2 stale).
+                    "gs_willpower", "gs_end", "gs_cs",  # GS stat gates (review round 3).
+                    "lit_torch", "combat_rounds", "combat_result",
+                    "has_talisman", "gs_kazim_stone", "evocation_attempted",
+                    "laumspur_doses", "pouch_laumspur_doses", "empty_vials",
+                    "has_herb_pouch", "special_items ?", "backpack_items ?",
+                    "herb_pouch_items ?", "nobles >", "nobles >=",
                 )
             ):
                 gated_knots.append(sid)
@@ -422,6 +443,9 @@ def main():
             if hit != set(divs):
                 rnt_part_viol.append((s, f"3-way hit={sorted(hit)}"))
             continue
+        # Review round 2: unhandled shapes (2-way with no condition,
+        # or 4+ diverts) previously fell through with no violation.
+        rnt_part_viol.append((s, f"unhandled divs={divs} conds={conds}"))
     print(f"RNT_PARTITION viol count={len(rnt_part_viol)} list={rnt_part_viol} (want [])")
     print(f"GATE rnt_partition {fail_tag('rnt_partition', bool(rnt_part_viol))}")
 
@@ -443,6 +467,56 @@ def main():
     if exp_rl is not None and rnt_knots != list(exp_rl):
         bad_expect.append(f"rnt_list mismatch extra={sorted(set(rnt_knots) - set(exp_rl))} missing={sorted(set(exp_rl) - set(rnt_knots))}")
     print(f"GATE expect {fail_tag('expect', bool(bad_expect))} {bad_expect if bad_expect else ''}".rstrip())
+
+    # Review round 3: combat parameter fingerprint (the sect-list
+    # fingerprint alone let enemy CS/END/evasion args drift
+    # silently), CRT table hash, and directed gate assertions for
+    # the (k)/(l)/(m) fix sects. The BFS/fuzz models treat stat and
+    # item gates as UNKNOWN/traversable (sound may-reach), so only
+    # directed checks like these catch a gate regression.
+    bad_params = []
+    exp_params = cfg.get("expected_combat_params")
+    if exp_params is not None:
+        _cb_re = re.compile(r'-> combat\("[^"]*",\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)')
+        for sid in combat_knots:
+            got = []
+            for ln in knots[sid]:
+                if ln.strip().startswith("//"):
+                    continue
+                got += [[int(x) for x in m.groups()] for m in _cb_re.finditer(ln)]
+            want = [list(v) for v in exp_params.get(str(sid), [])]
+            if got != want:
+                bad_params.append(f"sect{sid} params={got} != expected {want}")
+    print(f"GATE combat_params {fail_tag('combat_params', bool(bad_params))} {bad_params if bad_params else ''}".rstrip())
+
+    bad_crt = []
+    exp_crt = cfg.get("expected_crt_sha256")
+    if exp_crt is not None:
+        _crt_p = pathlib.Path(__file__).resolve().parents[2] / "engine" / "crt.ink"
+        _crt_got = hashlib.sha256(_crt_p.read_bytes()).hexdigest() if _crt_p.exists() else "(missing)"
+        if _crt_got != exp_crt:
+            bad_crt.append(f"crt.ink sha256={_crt_got} != expected {exp_crt}")
+    print(f"GATE crt_hash {fail_tag('crt_hash', bool(bad_crt))} {bad_crt if bad_crt else ''}".rstrip())
+
+    bad_asserts = []
+    for _entry in cfg.get("knot_asserts", []):
+        _sid, _needle = int(_entry[0]), str(_entry[1])
+        if _sid not in knots or _needle not in "\n".join(knots[_sid]):
+            bad_asserts.append(f"sect{_sid} lacks {_needle!r}")
+    for _entry in cfg.get("choice_asserts", []):
+        _sid, _tgt, _needle = int(_entry[0]), int(_entry[1]), str(_entry[2])
+        _ok = False
+        if _sid in knots:
+            _lines = knots[_sid]
+            for _i, _ln in enumerate(_lines):
+                if re.search(r"-> sect%d\b" % _tgt, _ln):
+                    _win = "\n".join(_lines[max(0, _i - 16):_i + 1])
+                    if _needle in _win:
+                        _ok = True
+                        break
+        if not _ok:
+            bad_asserts.append(f"sect{_sid} -> sect{_tgt} lacks {_needle!r} near the divert")
+    print(f"GATE directed_asserts {fail_tag('directed_asserts', bool(bad_asserts))} {bad_asserts if bad_asserts else ''}".rstrip())
 
     todos = collections.defaultdict(list)
     for sid, lines in knots.items():
@@ -595,7 +669,10 @@ def main():
         bad_json = (d.get("inkVersion") != 21)
         print("GATE json_inkversion %s got=%s want=21" % (fail_tag('json_inkversion', bad_json), d.get('inkVersion')))
     else:
-        print(f"JSON {jf.name}: SKIP (not built yet)")
+        # Review round 2: missing compiled JSON is a FAIL, not a SKIP.
+        # A standalone or --skip-compile QA run must not PASS against
+        # absent/stale build output.
+        print(f"GATE json_missing {fail_tag('json_missing', True)} file={jf.name}")
 
     print(f"QA_FULL book={book} {'PASS' if not fails else 'FAIL: ' + ','.join(fails)}")
     sys.exit(1 if fails else 0)

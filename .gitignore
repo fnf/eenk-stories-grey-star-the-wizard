@@ -10,6 +10,9 @@ xhtml/
 # loose source dumps at repo/book roots (no tracked *.png/*.xhtml anywhere;
 # needed art lives in Materials and ignored book*/build/ only)
 *.png
+*.jpg
+*.jpeg
+*.snap
 *.xhtml
 book*/*.png
 book*/*.xhtml

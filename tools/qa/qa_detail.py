@@ -23,7 +23,7 @@ _cfg = _common.load_qa_config(BOOK_DIR)
 if _cfg.get("book") != "01":
     print("ERROR qa_detail is a book01-only diagnostic; use --book 01", file=sys.stderr)
     sys.exit(2)
-print(f"BOOK 01 dir={BOOK_DIR.name} (diagnostic, info only)")
+print(f"BOOK 01 dir={BOOK_DIR.name} (diagnostic; exits 1 on any remaining TODO)")
 
 DIVERT_RE = _common.DIVERT_RE
 CHOICE_RE = _common.CHOICE_RE

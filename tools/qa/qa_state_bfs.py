@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Stateful may-reach BFS complementing qa_full's stateless unreachable gate.
 
-INFO/manual only, opt-in.  Read-only.  NOT wired into any book.json qa list.
+Read-only censuses, strict (exit 1) with --strict or cfg
+state_bfs_strict.  Wired into book.json qa lists where configured.
 Precedent: qa_exploit_cycles.py (same _common book args, counts/sect numbers
 only -- never story prose -- optional --strict).
 
-Purpose: path-sensitive directed BFS for the directed_test='none' books
-(B02/B04/B06-B12) WITHOUT cloning per-book directed functions.  qa_full's
+Purpose: path-sensitive directed BFS WITHOUT cloning per-book directed
+functions.  qa_full's
 unreachable_bfs gate is stateless (every divert in a knot is an edge);
 this tool tracks the small relevant state (nobles, cond-read items/flags,
 cond-read counters) so a section that is graph-reachable but needs state
@@ -171,6 +172,7 @@ import pathlib
 import random
 import re
 import sys
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _common
@@ -2014,7 +2016,11 @@ class Model:
         """True/False/None (None = unknown, traversable)."""
         ast = parse_cond_ast(cond_text, self.cond_cache)
         if ast is None:
-            self.unknown_cond.add("condparse:%s" % abs(hash(cond_text)) % 9999)
+            # Deterministic bucket (review round 2): the old
+            # "%s" % abs(hash(...)) % 9999 chained formatting raised
+            # TypeError, and hash() is PYTHONHASHSEED-dependent.
+            self.unknown_cond.add(
+                "condparse:%d" % (zlib.crc32(cond_text.encode("utf-8", "ignore")) % 9999))
             return None
         known, val = self.eval_ast(ast, state, preset, 0)
         if not known:
@@ -3122,12 +3128,13 @@ def _state_bfs_allow(cfg, graph_only):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="stateful may-reach BFS (INFO/manual)")
+    ap = argparse.ArgumentParser(description="stateful may-reach BFS (strict via qa_config state_bfs_strict)")
     _common.add_book_args(ap)
     ap.add_argument("--strict", action="store_true",
                     help="exit 1 if (graph_only - state_bfs_allow) > 0")
-    ap.add_argument("--max-expansions", type=int, default=DEFAULT_CAP,
-                    help="hard expansion cap shared across presets (default %d)"
+    ap.add_argument("--max-expansions", type=int, default=None,
+                    help="hard expansion cap shared across presets "
+                    "(default: cfg state_bfs_max_expansions or %d)"
                     % DEFAULT_CAP)
     args = ap.parse_args()
     book_dir = _common.resolve_book_dir(args, __file__)
@@ -3153,7 +3160,14 @@ def main():
           % (len(model.unknown_creation_items), len(model.ambiguous_flags)))
 
     graph_seen, _terminals = model.stateless_seen()
-    result = model.run_bfs(presets, args.max_expansions)
+    # Review round 3: per-book expansion cap via cfg (Book 1's
+    # search now completes just past the old 1,000,000 default);
+    # strict mode fails on capped searches, so the cap must let
+    # the wired search actually finish.
+    max_exp = args.max_expansions
+    if max_exp is None:
+        max_exp = int(cfg.get("state_bfs_max_expansions", DEFAULT_CAP))
+    result = model.run_bfs(presets, max_exp)
     graph_only = sorted(graph_seen - result["state_seen"])
     allowed_list, stale_list, stale_count = _state_bfs_allow(cfg, graph_only)
     unallowed = [s for s in graph_only if s not in set(allowed_list)]
@@ -3183,7 +3197,12 @@ def main():
              len(softlock), len(model.unknown_cond), len(model.unknown_eff),
              len(model.starve_sites), len(model.widened),
              1 if result["capped"] else 0, len(allowed_list), stale_count))
-    if args.strict and unallowed:
+    # Review round 3: strict mode also fails on a capped search or
+    # any softlock-risk sect (a sect whose exits are false in every
+    # reaching state is exactly the no-visible-choice bug class,
+    # not a PASS with an INFO line).
+    if (args.strict or cfg.get("state_bfs_strict")) and (
+            unallowed or result["capped"] or softlock):
         return 1
     return 0
 

@@ -43,9 +43,12 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     # round while WILLPOWER>0 (CS unchanged, enemy loss x spend, 999
     # unscaled, GS loss unscaled), else CS-6 x1; if allow_evasion,
     # evade at the earliest allowed round (after_rounds<=0 means from
-    # round 1; that round still applies GS loss, dead takes precedence
-    # over evaded over win, per engine/toolkit.ink); after_rounds>0
-    # timeout counts as not-win. Temp CS modifiers, dagger, staff_lost
+    # round 1, after_rounds=N means from round N+1, review round 3;
+    # that round still applies GS loss, dead takes precedence over
+    # evaded over win, per engine/toolkit.ink); after_rounds only
+    # unlocks evasion (no timeout). Printed round-limit exits
+    # (sects 101/120/149/281) are not modelled: survived routes to
+    # the same destination as win. Temp CS modifiers, dagger, staff_lost
     # and magicks/items are NOT in the baseline (conservative).
     # Exit convention: 1 only on parse/CRT mismatch vs cfg expects;
     # win rates are report data (0% cells flagged, informational).
@@ -189,7 +192,7 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     exp_knots = cfg.get("expected_combat_knots")
     got_knots = len({c[0] for c in cells})
     print(f"BOOK {book} GS-MONTECARLO N={n} cells={len(cells)} knots={got_knots} parse_fail={parse_fail} cs_off={cs_off} end_off={end_off} will_off={will_off}")
-    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,timeout=notwin")
+    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout")
     fails = []
     if parse_fail:
         fails.append(f"parse_fail={parse_fail}")
@@ -214,7 +217,7 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
             foe = eend
             outcome = "timeout"
             for rnd in range(1, 501):
-                evading = bool(allow) and (after <= 0 or rnd >= after)
+                evading = bool(allow) and (after <= 0 or rnd > after)
                 spend = 0
                 eff = cs
                 mult = 1
@@ -244,10 +247,6 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
                 foe = 0 if el >= 999 else max(0, foe - el * mult)
                 if foe <= 0:
                     outcome = "win"
-                    rounds_sum += rnd
-                    break
-                if after > 0 and rnd >= after:
-                    outcome = "timeout"
                     rounds_sum += rnd
                     break
             else:

@@ -11,8 +11,8 @@ this folder holds only Book 1 data and original Ink.
   (materials layout, section chunks, pipeline steps, ingest signals).
 - `rules.ink` — Book 1 rules, including the `new_character` creation
   tunnel called by the generated book main.
-- `qa_config.py` — minimal QA configuration (Phase 1 keys only; later
-  phases complete it).
+- `qa_config.py` — complete QA configuration for the wired gates in
+  `book.json` (fingerprints, allow-lists, strict-mode flags).
 - `decisions.log` — short rulings and deferred items for this book.
 - `build.sh` — thin wrapper delegating to the shared orchestrator.
 

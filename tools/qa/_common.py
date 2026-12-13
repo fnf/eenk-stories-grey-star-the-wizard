@@ -14,7 +14,10 @@ import re
 import sys
 
 KNOT_RE = re.compile(r"^===\s*sect(\d+)\s*===")
-DIVERT_RE = re.compile(r"->\s*sect(\d+)")
+# Sect-edge diverts only: a divert to an in-knot stitch
+# (sectNN.page2-style page turn) is intra-knot flow, not a sect
+# graph edge (review round 3).
+DIVERT_RE = re.compile(r"->\s*sect(\d+)(?![\d.])")
 CHOICE_RE = re.compile(r"^\s*\+\s*(.*?)->\s*sect(\d+)")
 CHOICE_ANY_RE = re.compile(r"^\s*\+\s*(.*?)->\s*(\w+)")
 STITCH_RE = re.compile(r"^-\s*\((\w+)\)")
@@ -112,15 +115,25 @@ def chunk_paths(book_dir):
             rng = cfg.get("chunks")
             if rng:
                 names = chunk_names_from_ranges(rng)
-    except Exception:
-        pass
+    except Exception as e:
+        # Review round 2: warn instead of silently falling back to
+        # the default chunk set on a malformed/unreadable book.json.
+        print(f"WARN chunk_paths: cannot parse book.json ({e}); "
+              "using default chunk names", file=sys.stderr)
     return [full / n for n in names]
 
 
 def load_knots(book_dir):
     knots = {}
     order = []
-    for p in chunk_paths(book_dir):
+    paths = chunk_paths(book_dir)
+    if not paths:
+        # Review round 2: fail closed rather than returning an empty
+        # census that callers can misread as "TODO census=0 PASS".
+        print("ERROR load_knots: no chunk paths resolved for %s"
+              % book_dir, file=sys.stderr)
+        sys.exit(2)
+    for p in paths:
         if not p.exists():
             print(f"ERROR missing chunk: {p}", file=sys.stderr)
             sys.exit(2)

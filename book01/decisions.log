@@ -514,3 +514,256 @@ Deferred items
     still be checked against their own printed tables before gating
     (gen_crt.py shares one table). Supersedes the CRT deferrals in
     (h) and (i).
+
+(k) Review round: logic fixes, gate hardening, docs [after (j)]
+    Sect 150 softlock FIXED: the printed routing is WILLPOWER above
+    zero OR Talisman -> 348, else (zero-or-below AND no Talisman)
+    -> 237. enrich_p2 THRESHOLD_GATES now codes exactly that
+    partition (was: Talisman-only / zero-or-below, which left a
+    common state with no visible choice and double-offered the
+    Talisman route). Supersedes the "complementary pairs" claim
+    for sect 150 in (h).
+    Sect 16: the Jade Stones are now gained only inside the paid
+    branch (noble_pay_gain); an unpaid player no longer receives
+    the purchase free. Sects 217/339 keep loud pay-if-able lines:
+    the source routes onward regardless and gives no failure
+    destination (documented here, not a mandatory gate).
+    Sect 183 shop: capacity/pouch prerequisites are now checked
+    BEFORE payment (shop_split prereq), so a full Backpack, a full
+    pouch, or buying pouch items without any Herb Pouch refuses
+    loudly without taking Nobles. pickup_pouch itself also now
+    requires has_herb_pouch (covers the sect 193 gift list, which
+    non-Alchemists can reach).
+    Laumspur pouch accounting FIXED: doses stored by the Alchemy
+    branch (sects 38/58, printed Herb Pouch storage) increment the
+    new pouch_laumspur_doses counter, which herb_pouch_count()
+    includes; previously they occupied no counted slot and the
+    pouch cap never engaged on repeat store attempts. Backpack
+    dose pickups unchanged. (Verified against source: sect 38's
+    body restore and its fresh-dose restore are two distinct
+    printed events, and sect 297 retains its empty vials; neither
+    was changed.)
+    Combat timeout REMOVED (supersedes the timeout half of (d)):
+    after_rounds is only the evasion unlock round. engine
+    combat() no longer returns "timeout" and routes no unresolved
+    fight to the win destination; combat runs to win/dead/evaded.
+    qa_fuzz and qa_montecarlo GS sims updated to match (their
+    round caps remain as unreachable safety bounds only).
+    Bold hygiene: six enrich_p2 loud-line templates no longer emit
+    a trailing unmatched ** (97 generated lines in 78 sects).
+    Gate hardening: qa_state_bfs strict is now wired for Book 1
+    (cfg state_bfs_strict; pipeline run fails on unallowed
+    graph-only sects); qa_unvisited requires unreachable ==
+    orphan_allow exactly (stale allows fail); package_media
+    refuses a packaged .bin over 3375000 bytes;
+    check_no_local_paths fails closed (exit 2) if git cannot list
+    files, and also bans Linux-home and UNC paths; book01/build.sh
+    honours $PYTHON. Docs refreshed: root/book READMEs, TOOLCHAIN
+    (SOURCE_DATE_EPOCH, cover deferral, size gate), tools/qa
+    README rewritten for the wired Grey Star suite, book-range
+    help texts corrected to 01-04.
+    Logged residual (unchanged, INFO-only): sect 350 readability
+    (~76 wrapped lines, sole over-40 knot) — draft only surveys
+    long knots, so pagination needs new machinery; readability
+    stays non-gating for Book 1.
+    Validation: two consecutive full builds (tools/build.py
+    --book 01, compilers via env, no skip flags, SOURCE_DATE_EPOCH
+    pinned to HEAD) both exit 0 with all ten QA gates PASS
+    (qa_state_bfs now strict via cfg: graph_only=0, capped=0,
+    softlock_risk=0); book01_full.bin 399936 bytes, sha256
+    identical across runs (prefix 8287e933), as are .ink/.json;
+    TODO census=0; odd-** generated lines 97 -> 0;
+    check_no_local_paths gate exit 0; py_compile clean.
+
+(l) Review round 2: source-verified routing/stat/capacity fixes,
+    gate hardening [after (k)]
+    Sect 284: printed routing restored. Carrying a lit Torch turns
+    to 207 before the battle (new lit_torch state, set in the sect
+    22/91 Torch branch of pass_choice_bodies; possession alone does
+    not set it); the 20/25 Mantiz combat and ->310 now apply only
+    to non-carriers, with ->310 gated on combat_result == "win".
+    Sect 314: entry ENDURANCE halving coded (BODY_EFFECTS end_halve,
+    mirroring sect 323) after the existing WILLPOWER-1 spend.
+    Sect 49: RNT modifiers coded. Draft prompt-stripping deletes
+    the "may add" sentences before enrich_p1 runs, so the body
+    parse silently found none; enrich_p1 now falls back to a
+    data-only per-sect table (HAND_RNT_MODS: +1 Silver Charm,
+    +2 WILLPOWER > 10; 0-6 -> 274 / 7-12 -> 210) and warns loudly
+    (no block) when neither parse nor table yields modifiers.
+    Ruling: the permissive "may add" modifiers apply whenever
+    eligible (existing Shape-B model; no strategic-decline choice).
+    Sect 211: the Evocation gate moved to the do-this choice
+    (ignore/attempted -> 172 ungated); entry WILLPOWER-1 spend
+    coded. Sects 172/250/305: entry to 250 sets evocation_attempted;
+    the 172 and 211 Evocation choices close once set (printed:
+    may not choose Evocation a second time). THRESHOLD_GATES are
+    now authoritative in pass_choice_stats (a None gate strips an
+    existing condition; sect 211 -> 172 uses this).
+    Sect 272: combat_rounds exposed from engine combat(); ->322
+    gated on win in <= 3 rounds, ->315 on win in >= 4 rounds.
+    Destination gating only under the (k) no-timeout model: sect
+    315 is a death ending, so a late win reaches the same printed
+    destination (death flavour differs only if ENDURANCE runs out
+    first, which routes to game_over as everywhere).
+    Body-effect prose scan: sect 116 entry cost is 2 WILLPOWER
+    (1 + "another 1"; the >=2 gate on ->150 now sees the correct
+    post-entry total), sect 114 WILLPOWER 2, sect 215 WILLPOWER 1,
+    sect 268 ENDURANCE 1, sect 4 spends all remaining WILLPOWER
+    (new will_zero op sets 0) before its terminal section.
+    Sect 142: the Gaoler's Keys choice gated on actually holding
+    the Keys (archway fallback unchanged).
+    Sect 183: Laumspur purchasable up to printed stock 2 and
+    Tarama Seeds up to stock 3 (sequential per-unit splits at the
+    printed each-prices, pre-payment checks per unit); all other
+    lines remain stock-1.
+    Sects 38/58: Alchemists now choose store-in-pouch vs swallow
+    fresh (printed "may store"); a full pouch falls back to the
+    fresh swallow instead of losing the dose. The non-Alchemy
+    mandatory swallow is unchanged, as is the on-demand-use model
+    in (g) (stored doses are counted, not separately usable).
+    Backpack Laumspur doses now count one article EACH in
+    backpack_count() (laumspur_doses var; LIST membership retained
+    for gates) -- previously 2nd/3rd doses were slot-free.
+    Ruling, no code change: the 2 Torches at sect 43 count as one
+    bundle article (precedent: 20 Jade Stones = one member/slot;
+    only Meals are explicitly per-item in the equipment rules).
+    QA/tool hardening: qa_state_bfs condparse bucket crash fixed
+    (chained %-formatting raised TypeError on any unparsable
+    condition; now a deterministic crc32 bucket). qa_full fails
+    on missing compiled JSON (was SKIP/PASS) and on unhandled RNT
+    partition shapes (2-way without a condition, 4+ diverts).
+    package_media enforces the .bin size gate on the --check and
+    no-images paths too, and checks size BEFORE writing .media
+    (no fresh sidecar paired with a refused header); invalid
+    SOURCE_DATE_EPOCH now warns instead of silently falling back
+    to wall-clock. requirements.txt added (Pillow, media packing
+    only); TOOLCHAIN states Python 3.8+ and that a default Book 1
+    build needs inkcpp_cl for qa_ink_harness (build.py docstring
+    corrected to match; missing book.json is now a clear ERROR,
+    not a traceback). qa _common load_knots fails closed (exit 2)
+    on an empty chunk path list and chunk_paths warns on parse
+    failure; check_no_local_paths warns on skipped files.
+    .gitignore adds loose *.jpg/*.jpeg/*.snap. Stale-comment sweep
+    (toolkit timeout comment, qa_fuzz header, BFS argparse text);
+    qa_state_bfs.py renormalized CRLF -> LF. Docs: book01 README
+    qa_config sentence completed, CONTRIBUTING lists
+    SOURCE_DATE_EPOCH, qa README drops the nonexistent
+    directed-test gate claim and lists missing-JSON failure.
+    expected_gated_count re-measured 26 -> 28 (sects 38/58 Store
+    choices), still INFO-only.
+    Validation: two consecutive full builds (tools/build.py
+    --book 01, compilers via env, no skip flags, SOURCE_DATE_EPOCH
+    pinned to HEAD 957b25e) both exit 0 with all ten QA gates PASS
+    (qa_state_bfs strict: graph_only=0, capped=0, softlock_risk=0);
+    book01_full.bin 405712 bytes, sha256 identical across runs
+    (prefix a85cbbd3), as are .ink/.json; enrich_p2 body_effects=82;
+    TODO census=0; odd-** generated lines 0; check_no_local_paths
+    gate exit 0; py_compile clean; qa_montecarlo overall win=82%
+    unchanged (report data).
+
+(m) Review round 3: round-limit exits, possession chains, directed
+    QA gates [after (l)]
+    Round-limit combat exits coded: new engine global
+    combat_round_limit (temp_cs_mod idiom, set/cleared by enrich,
+    cleared by combat() on every return) returns "survived" when
+    reached alive (precedence dead > survived > win: the printed
+    exit is being alive after N rounds, so a same-round kill still
+    exits). Sect 101: cumulative five rounds across the nine-Najin
+    chain (najin_rounds accumulates combat_rounds; each tunnel gets
+    5 - najin_rounds; survived diverts to sect 130 with temp mods
+    cleared). Sect 120 limit 3, sect 149 limit 4, sect 281 limit 1;
+    their existing post-combat code already routes survived to the
+    printed destinations. Sect 149's per-round drain remains the
+    logged (i) residual. QA sims do not model round limits
+    (survived routes to the win destination in these knots).
+    Evasion timing corrected: the evade choice is offered only in
+    rounds AFTER after_rounds rounds have been fought (combat_round
+    > after_rounds; was >=, which offered evasion in round 1 at
+    sect 154 before any round was engaged, against the printed
+    "already engaged in a round" rule). Anytime sects
+    (after_rounds = 0: 205/309/321) unchanged. qa_fuzz and
+    qa_montecarlo evasion models updated; montecarlo overall win
+    82% -> 85% (report data).
+    Weapon penalties completed: no weapon at all (Staff lost and
+    neither Jewelled Dagger nor side weapon held) now deducts 8
+    (was -6 for every no-Staff-magic round). The evade round uses
+    the same weapon-modified CS (-6/-8 when Staff lost or
+    WILLPOWER <= 0) instead of base CS. Dagger alone with the
+    Staff lost nets -5 (-6 + 1, printed footnote alternative (a));
+    with the Staff present it stays +1 per ruling (b). New
+    gs_side_weapon mirrors OtherWeapon possession (creation dagger
+    gift, enrich pickups/removals incl. the sect 101 pass to Shan).
+    Kazim Stone chain repaired: the sect 25 grab is coded
+    (capacity-checked pickup, sets gs_kazim_stone); sect 10 is an
+    exact possession partition on that flag; sect 51 clears it;
+    sect 221 places the Stone only if actually held (loud
+    already-placed / placed / full / not-held branches). Previously
+    the grab was uncoded, sect 10 ungated, and sect 221 granted the
+    Stone free. Possession gates added as exact complements in
+    NAV_GATES: sect 178 -> 160 requires a Laumspur dose (sect 160
+    now consumes one, Herb Pouch first); sect 176 -> 153 requires
+    the Gaoler's Keys; sect 65 partitions on Yabari Ointment
+    possession (proxy for the printed "wearing" state, which no
+    state tracks; logged ruling); sect 292 partitions on the
+    Amulet; sect 34 -> 133 requires Nobles > 0. pass_nav_mech now
+    also processes NAV_GATES knots without a nav-mech TODO (these
+    sects had none). Money pouch: sect 133 seizes the pouch
+    (seized_nobles = nobles, nobles = 0, loud); sect 71 keep
+    restores seized + the thief's 10. Sect 98's Torch choice sets
+    lit_torch (its underground route bypasses sects 22/91, leaving
+    the (l) sect 284 fix unreachable on that path). Sects 22/91
+    light choice gated on (Torch + Tinderbox) or WILLPOWER >= 1.
+    Sect 91 entry WILLPOWER-1 kill cost coded. Sect 16 capacity
+    checked before payment (refusal pays nothing; completes (k)).
+    Already-held guards in pickup_backpack/pickup_special/
+    pickup_pouch (loud refusal; counted items exempt). The printed
+    two-weapons-carried maximum stays unenforced (no drop procedure
+    exists in print; logged residual). Sect 350 paginated into
+    separate finalpage2-4 page knots (~1600-char pages, [Continue.]
+    turns, P10 split marker): readability >40 knots 1 -> 0 (new max
+    36.6 at sect 215), closing the (k) INFO residual. qa_full
+    excludes [Continue.] labels from the duplicate-choice audit;
+    _common DIVERT_RE excludes stitch page diverts from sect edges.
+    Directed QA gates (qa_full, cfg-driven): terminals_exact pins
+    the terminal set (terminals are exempt from orphan/unreachable
+    gates); combat_params fingerprints every call tuple; crt_hash
+    pins engine/crt.ink bytes (update only after re-verifying the
+    printed table); knot_asserts/choice_asserts cover the (k)/(l)/
+    (m) gate sects the UNKNOWN-traversable BFS/fuzz models cannot
+    regress-test. Gated-census tokens extended to Grey Star gates;
+    expected_gated_count 28 -> 56.
+    Tool hardening: qa_state_bfs strict now also fails on capped
+    searches and softlock_risk (was graph_only only), with per-book
+    state_bfs_max_expansions cfg (Book 1 measured 2,389,943
+    expansions in ~25s; cap 4,000,000). gs_ prefix on
+    gs_side_weapon/gs_kazim_stone keeps them in the BFS
+    untracked-stat class (tracked flags measured to inflate the
+    search). build.py: env-set-but-unusable INKCPP_CL fails closed
+    (mirrors inklecate; rc=1 unit-verified); the media step now
+    runs after the QA pipeline step and the DONE message is
+    conditional on the .media actually existing. package_media:
+    the no-images path removes a stale .media and re-stamps the
+    header without the media flag (never in --check mode);
+    --check now fails on URL images (the pack path rejects them).
+    Python 3.8 floor made true: Path.is_relative_to
+    (qa_exploit_cycles) and Path.write_text(newline=)
+    (check_no_local_paths hook install, download_materials x2)
+    replaced with 3.8-compatible forms. Dead has_staff flag
+    removed. qa_fuzz ratio-band comment corrected (hardcoded
+    mirror of crt.ink, tables parsed).
+    Residuals unchanged (logged (i)/(g)): sect 149 per-round drain,
+    sect 15 percentage restore, inert consumable doses beyond
+    instructed givings (sect 178/160 now consumes), two-weapon
+    maximum unenforced, cover/media deferred. BFS censuses the
+    finalpage diverts as widened (non-sect page knots; sect-graph
+    reachability unaffected).
+    Validation: two consecutive full builds (tools/build.py
+    --book 01, compilers via env, no skip flags, SOURCE_DATE_EPOCH
+    pinned to HEAD 957b25e) both exit 0 with all ten QA gates PASS
+    (qa_state_bfs strict uncapped: graph_only=0, capped=0,
+    softlock_risk=0; readability >40 count=0); book01_full.bin
+    422432 bytes, sha256 identical across runs (prefix b8b120dd),
+    as are .ink/.json; TODO census=0; odd-** lines 0; generated
+    fixes spot-verified per sect; check_no_local_paths gate exit
+    0; package_media --check exit 0; py_compile and git diff
+    --check clean; qa_montecarlo overall win=85% (report data).

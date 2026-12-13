@@ -30,10 +30,8 @@ books SKIP. Nobles gain fn is detected from the book's rules.ink
 Output is counts/hashes/exit codes only — NEVER story text.
 Exit 0 pass, 1 harness fail, 2 usage/env error. Stdlib only.
 
-Pilot scope (Dec 12 refinement plan A): B01 + B29. Not wired into any
-book.json qa list yet; run manually:
+Scope: wired into book.json qa lists (Book 1); run manually:
   py -3 tools/qa/qa_ink_harness.py --book 01 --steps 300
-  py -3 tools/qa/qa_ink_harness.py --book 29 --steps 300 --rnt 9
 Env: INKCPP_CL / INKLECATE override; else PATH (see TOOLCHAIN.md).
 """
 import argparse
@@ -660,8 +658,8 @@ def check_ledger(obs, nobles_cap):
                 o["dead"], o["pack_n"], o["weap_n"], o["spec_n"],
                 o["disc_n"]) for o in obs).encode()).hexdigest(),
     }
-    # disc_first is INFO only: GM-tier books (e.g. B29) model disciplines
-    # by rank tier and never populate the disciplines list.
+    # disc_first is INFO only in this series (Lesser Magicks are not
+    # ranked tiers).
     return v, summary
 
 
@@ -671,7 +669,7 @@ def sha256_hex(data):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="qa_ink_harness (executable Ink pilot)")
-    ap.add_argument("--book", required=True, help="book number 01..29")
+    ap.add_argument("--book", required=True, help="book number 01..04")
     ap.add_argument("--steps", type=int, default=300,
                     help="max prompts to drive in the play run (default 300)")
     ap.add_argument("--seed", type=int, default=1)
@@ -691,8 +689,8 @@ def main(argv=None):
                     help="prompt # at which to snapshot with -1 (0 disables)")
     ap.add_argument("--restore-steps", type=int, default=5)
     args = ap.parse_args(argv)
-    if args.book not in ("{:02d}".format(i) for i in range(1, 30)):
-        print("ERROR: --book wants 01..29", file=sys.stderr)
+    if args.book not in ("{:02d}".format(i) for i in range(1, 5)):
+        print("ERROR: --book wants 01..04", file=sys.stderr)
         return 2
     if args.rnt is not None and not (0 <= args.rnt <= 9):
         print("ERROR: --rnt wants 0..9", file=sys.stderr)

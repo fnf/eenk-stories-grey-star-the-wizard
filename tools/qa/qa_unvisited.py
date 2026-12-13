@@ -77,6 +77,10 @@ gated_only = sorted(
 )
 print(f"INFO gated_only_incoming count={len(gated_only)} sects={gated_only}")
 
+# Exact-match gate: the unreachable set must equal orphan_allow, so
+# a stale allow entry (a sect that became reachable) also fails.
 bad = [s for s in unreachable if s not in orphan_allow]
-print(f"QA_UNVISITED book=01 {'PASS' if not bad else 'FAIL:unreachable=' + str(bad)}")
-sys.exit(1 if bad else 0)
+stale = [s for s in orphan_allow if s not in unreachable]
+ok = not bad and not stale
+print(f"QA_UNVISITED book=01 {'PASS' if ok else 'FAIL:unreachable=' + str(bad) + ' stale_allow=' + str(stale)}")
+sys.exit(0 if ok else 1)

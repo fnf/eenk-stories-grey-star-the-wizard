@@ -35,7 +35,13 @@ VAR magicks = ()
 
 VAR nobles = 0
 VAR meals = 0
-VAR combat_result = "" // "win" | "dead" | "evaded" | "timeout"
+VAR combat_result = "" // "win" | "dead" | "evaded" | "survived" (round limit)
+VAR combat_rounds = 0 // rounds fought in the last combat (sect 272 routing)
+// Round limit for the next combat (0 = none), set/cleared by enrich
+// around the tunnel call (printed "still alive after N rounds" and
+// "fight only N round(s)" exits; review round 3). Cleared by combat()
+// on every return so a stale limit can never leak into a later fight.
+VAR combat_round_limit = 0
 VAR last_rnt = 0
 
 // Shared combat state. staff_lost is set by sections that take the Staff;
@@ -43,6 +49,13 @@ VAR last_rnt = 0
 // which keeps setting the flag here; it is declared only here).
 VAR staff_lost = 0
 VAR has_dagger = 0
+// Mirrors OtherWeapon LIST possession (set/cleared by enrich pickup
+// and removal code alongside the LIST writes); with has_dagger it
+// decides the -6 vs -8 no-Staff penalty in combat(). The gs_ prefix
+// keeps it in the BFS untracked-stat class (like gs_cs), so it does
+// not multiply the qa_state_bfs search as a tracked flag would
+// (review round 3, measured).
+VAR gs_side_weapon = 0
 
 // Temporary Combat Skill modifier for the current combat only
 // (Phase 4a enrich_p1): set before a combat tunnel call and cleared
@@ -112,11 +125,14 @@ VAR temp_cs_mod_rounds = 0
 // Param notes:
 //   foe_name is used only in the loud entry header below.
 //   allow_evasion: draft marks 1 when the section allows evasion.
-//   after_rounds: the draft evade_rounds value (0 = anytime/no cap).
-//     Evasion is offered once combat_round >= after_rounds (or every
-//     round when after_rounds <= 0); if after_rounds > 0 and the enemy
-//     is still alive at the end of that round, the tunnel returns with
-//     combat_result "timeout" (win/dead/evaded take precedence).
+//   after_rounds: the draft evade_rounds value (0 = anytime, as the
+//     section text states). Evasion is offered only in a round AFTER
+//     after_rounds rounds have been fought (combat_round >
+//     after_rounds), per the printed evasion rule (a round must
+//     already have been engaged) and the section wording ("evade
+//     after N rounds"); review round 3 fixes the round-1 offer at
+//     after_rounds = 1. combat_round_limit (global, set by enrich)
+//     is separate: reaching it alive ends the fight "survived".
 //   immune_mb: legacy param kept for draft-call compatibility. There is
 //     no Mindblast in Grey Star (the draft regex that fills this yields
 //     0), so it is accepted and ignored.
@@ -129,32 +145,43 @@ VAR temp_cs_mod_rounds = 0
 //   across rounds covers larger total spends) - CS unchanged, enemy
 //   loss x spend, Grey Star loss unscaled.
 //   Staff normal (WILLPOWER <= 0 or staff_lost) - CS - 6, no spend, x1.
+//     With no weapon at all (staff_lost and neither dagger nor side
+//     weapon held) the printed penalty is -8 instead (bare hands).
 //   Jewelled Dagger (has_dagger) - CS + 1, no spend, x1. This is an
 //   additional per-round choice next to the Staff choices, per the
 //   finalized dagger ruling (decisions.log (b)); it does not stack a
-//   bonus onto Staff-spend rounds.
+//   bonus onto Staff-spend rounds. With the Staff lost the dagger is
+//   used alone: -6 no-Staff penalty + 1 bonus = net -5 (printed
+//   footnote alternative (a); review round 3).
 //   Evade (allow_evasion, from after_rounds as above) - that round is
-//   calculated at base CS with no spend; enemy loss is ignored, Grey
-//   Star loss still applies (Book 1 evasion rule).
+//   calculated at the usual weapon-modified CS with no spend (the
+//   -6/-8 penalties above apply; review round 3); enemy loss is
+//   ignored, Grey Star loss still applies (Book 1 evasion rule).
 // CRT sentinel 999 (either column) is handled before any scaling:
 // enemy 999 = instant kill, Grey Star 999 = death (see crt.ink header).
 // Outcome on return is in combat_result: "win" | "dead" | "evaded" |
-// "timeout".
+// "survived" (round limit reached alive; dead takes precedence, and
+// survived takes precedence over a same-round win because the
+// printed exit is being alive after that many rounds).
 ~ temp foe_end = enemy_end
 ~ temp combat_round = 0
+~ combat_rounds = 0
 ~ combat_result = ""
 {""}**Combat: {foe_name}.**
 - (round_loop)
 { foe_end <= 0:
     ~ combat_result = "win"
+    ~ combat_round_limit = 0
     ->->
 }
 { gs_end <= 0:
     ~ combat_result = "dead"
     ~ gs_dead = 1
+    ~ combat_round_limit = 0
     ->->
 }
 ~ combat_round = combat_round + 1
+~ combat_rounds = combat_round
 ~ temp eff_base = gs_cs
 { temp_cs_mod_rounds <= 0 or combat_round <= temp_cs_mod_rounds:
     ~ eff_base = gs_cs + temp_cs_mod
@@ -185,15 +212,31 @@ Choose how to fight this round.
     ~ willpower_spend = 5
     ~ foe_multiplier = 5
 + {staff_lost or gs_willpower <= 0} [Fight without Staff magic.] **Fight without Staff magic.**
-    ~ eff_cs = eff_base - 6
+    {staff_lost and has_dagger == 0 and gs_side_weapon == 0:
+        ~ eff_cs = eff_base - 8
+    - else:
+        ~ eff_cs = eff_base - 6
+    }
     ~ willpower_spend = 0
     ~ foe_multiplier = 1
 + {has_dagger != 0} [Fight with the Jewelled Dagger.] **Fight with the Jewelled Dagger.**
-    ~ eff_cs = eff_base + 1
+    {staff_lost:
+        ~ eff_cs = eff_base - 5
+    - else:
+        ~ eff_cs = eff_base + 1
+    }
     ~ willpower_spend = 0
     ~ foe_multiplier = 1
-+ {allow_evasion != 0 and (after_rounds <= 0 or combat_round >= after_rounds)} [Evade combat.] **Evade combat.**
-    ~ eff_cs = eff_base
++ {allow_evasion != 0 and (after_rounds <= 0 or combat_round > after_rounds)} [Evade combat.] **Evade combat.**
+    {staff_lost and has_dagger == 0 and gs_side_weapon == 0:
+        ~ eff_cs = eff_base - 8
+    - else:
+        {staff_lost or gs_willpower <= 0:
+            ~ eff_cs = eff_base - 6
+        - else:
+            ~ eff_cs = eff_base
+        }
+    }
     ~ willpower_spend = 0
     ~ foe_multiplier = 1
     ~ evading = 1
@@ -248,18 +291,22 @@ Choose how to fight this round.
 }
 { gs_end <= 0:
     ~ combat_result = "dead"
+    ~ combat_round_limit = 0
     ->->
 }
 { evading:
     ~ combat_result = "evaded"
+    ~ combat_round_limit = 0
+    ->->
+}
+{ combat_round_limit > 0 and combat_round >= combat_round_limit:
+    ~ combat_result = "survived"
+    ~ combat_round_limit = 0
     ->->
 }
 { foe_end <= 0:
     ~ combat_result = "win"
-    ->->
-}
-{ after_rounds > 0 and combat_round >= after_rounds:
-    ~ combat_result = "timeout"
+    ~ combat_round_limit = 0
     ->->
 }
 -> round_loop

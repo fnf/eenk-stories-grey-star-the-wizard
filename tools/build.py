@@ -42,6 +42,11 @@ Compiler resolution:
                --skip-compile-bin combined with a shipping flag is
                likewise ERROR. Shipping runs package_media --check
                (every inline IMAGE must resolve) before packing.
+               Review round 2 caveat: Book 1's default pipeline also
+               runs qa_ink_harness, which needs inkcpp_cl to replay
+               the story and exits 2 without it -- so a default Book 1
+               build effectively requires inkcpp_cl even when the
+               .bin itself is optional (--skip-qa restores JSON-only).
 
 book.json schema (JSON has no comments -- this docstring is the note):
     id               "01"|"02"|"03"|"04"
@@ -93,7 +98,16 @@ class Parser(argparse.ArgumentParser):
 
 
 def load_book(book):
-    with (GS_ROOT / ("book" + book) / "book.json").open(encoding="utf-8") as f:
+    path = GS_ROOT / ("book" + book) / "book.json"
+    try:
+        f = path.open(encoding="utf-8")
+    except FileNotFoundError:
+        # Review round 2: --all / a future book number used to die
+        # with a raw traceback after earlier books had built.
+        print("ERROR: missing %s (book %s is not scaffolded yet)"
+              % (path, book), file=sys.stderr)
+        raise SystemExit(1)
+    with f:
         return json.load(f)
 
 
@@ -191,6 +205,14 @@ def step_compile_bin(book, require=False):
     ink_json = full / ("book" + book + "_full.json")
     ink_bin = full / ("book" + book + "_full.bin")
     cpp = resolve_inkcpp()
+    if os.environ.get("INKCPP_CL") and not usable_binary(cpp):
+        # Review round 3: an env-set but unusable INKCPP_CL fails
+        # closed (mirrors inklecate), so a stale .bin is never kept
+        # beside fresh .ink/.json while QA passes on the fresh JSON.
+        print("ERROR: $INKCPP_CL is set but not usable: %s "
+              "(fix the path or unset it to fall back to PATH)" % cpp,
+              file=sys.stderr)
+        return 1
     if not usable_binary(cpp):
         if require:
             print("ERROR: inkcpp_cl not found but a shipping build "
@@ -264,6 +286,7 @@ def build_book(book, skip_qa=False, skip_compile=False, skip_bin=False,
         print("BUILD FAILED at step 'materials' (exit 1)", file=sys.stderr)
         return 1
     book_dir = GS_ROOT / ("book" + book)
+    pending_media = False
     for step in cfg.get("pipeline", []):
         if step == "gen_crt":
             rc = run_step("gen_crt", [sys.executable,
@@ -335,10 +358,10 @@ def build_book(book, skip_qa=False, skip_compile=False, skip_bin=False,
             if rc:
                 return rc
             if shipping:
-                rc = step_media(book, cover=cover, thumbnail=thumbnail,
-                                with_eenk=with_eenk)
-                if rc:
-                    return rc
+                # Review round 3: defer the media step until after
+                # the QA pipeline step, so a failed QA run never
+                # leaves fresh shippable artifacts behind.
+                pending_media = True
             continue
         elif step == "qa":
             if skip_qa:
@@ -351,12 +374,23 @@ def build_book(book, skip_qa=False, skip_compile=False, skip_bin=False,
             return 1
         if rc:
             return rc
+    if pending_media:
+        rc = step_media(book, cover=cover, thumbnail=thumbnail,
+                        with_eenk=with_eenk)
+        if rc:
+            return rc
     print("BUILD DONE: book" + book + "/build/full/book" + book
           + "_full.ink (+ .json/.bin if compiled)")
     if with_media or with_eenk or cover or thumbnail:
-        print("Media: book" + book + "/build/full/book" + book
-              + "_full.media (+ .eenk if --with-eenk) ready for SD "
-              "/stories/greystar" + book + "/")
+        _media = book_dir / "build" / "full" / ("book" + book + "_full.media")
+        if _media.exists():
+            print("Media: book" + book + "/build/full/book" + book
+                  + "_full.media (+ .eenk if --with-eenk) ready for SD "
+                  "/stories/greystar" + book + "/")
+        else:
+            print("WARN: media step produced no .media for book" + book
+                  + " (nothing to pack); the .bin stands alone "
+                  "without illustrations.")
     else:
         print("Next: re-run with --with-media for .media (title header already stamped), "
               "or open book" + book + "/build/full/book" + book
@@ -371,7 +405,7 @@ def build_book(book, skip_qa=False, skip_compile=False, skip_bin=False,
 def main(argv=None):
     ap = Parser(description="Grey Star the Wizard single build orchestrator.")
     ap.add_argument("--book", action="append", default=[],
-                    help="book number 01|02|03|04|05|06|07|08|09|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29 (repeatable)")
+                    help="book number 01|02|03|04 (repeatable)")
     ap.add_argument("--all", action="store_true", help="all books")
     ap.add_argument("--skip-qa", action="store_true", help="skip QA scripts")
     ap.add_argument("--skip-compile", action="store_true",
@@ -393,7 +427,7 @@ def main(argv=None):
     for b in books:
         if b not in BOOKS:
             print("ERROR: unknown --book '" + str(b)
-                  + "' (want 01|02|03|04|05|06|07|08|09|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29)", file=sys.stderr)
+                  + "' (want 01|02|03|04)", file=sys.stderr)
             return 1
     for b in books:
         rc = build_book(b, skip_qa=args.skip_qa,

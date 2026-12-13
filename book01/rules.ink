@@ -20,8 +20,9 @@
 // count; the backpack capacity (maximum 8 including Meals) is coded
 // in backpack_count() below and enforced at every enrich_p2 pickup
 // (loud refusal and no add when full). LIST membership is a set, so
-// the count enumerates distinct member types plus the meals var;
-// dose counts that can exceed 1 are kept in laumspur_doses instead.
+// the count enumerates distinct member types plus the meals and
+// laumspur_doses vars; each Laumspur dose is one article, so doses
+// count per dose (review round 2), not once per LIST member.
 LIST BackpackItems = LaumspurDose, PinkLiquid, Torch, Tinderbox, Rope, JadeStones, KazimStone, PestleAndMortar, Naphtha, GraveweedEssence, Alether, RendalimElixir, CalacenaMushrooms, AzawoodLeaves
 VAR backpack_items = ()
 
@@ -47,11 +48,19 @@ VAR special_items = ()
 // Dose/seed counts (no room or set semantics would lose the count).
 // Tarama seeds take up no room in Backpack or Herb Pouch.
 VAR laumspur_doses = 0
+// Laumspur doses stored in the Herb Pouch (Alchemy branch only, e.g.
+// the wild-Laumspur sections): counted against the pouch cap in
+// herb_pouch_count() below, separately from Backpack dose counts.
+VAR pouch_laumspur_doses = 0
 VAR tarama_seeds = 0
 // Scratch results for enrich_p2 meal/noble blocks (global vars, not
 // temps: inklecate rejects redeclaring one temp name per chunk file).
 VAR p2_ate_meal = 0
 VAR p2_paid_nobles = 0
+// Nobles seized with the money pouch at sect 133 (review round 3):
+// held aside so sect 71 can restore exactly what was taken, plus
+// the thief's own 10, on the keep choice.
+VAR seized_nobles = 0
 // Set while the Staff/Backpack are confiscated (capture sections set
 // both flags; recovery sections clear them). Backpack LIST contents
 // are retained in state while lost; no pickup is coded at sections
@@ -59,21 +68,40 @@ VAR p2_paid_nobles = 0
 // the capture text, and keeps working).
 VAR backpack_lost = 0
 
-// Staff possession flag for engine/enrich checks. Loss is tracked by
-// staff_lost in engine/toolkit.ink, which combat() consults.
-// (has_dagger is declared in engine/toolkit.ink, not here.)
-VAR has_staff = 0
+// Lit-Torch state: set when the sect 22/91 light choice takes the
+// Torch branch; gates the pre-combat divert at sect 284 (review
+// round 2). Torch possession alone (LIST membership) does not set it.
+VAR lit_torch = 0
+// Evocation attempted: set on entry to sect 250; afterwards the
+// Evocation choice at sect 172 and the do-this choice at sect 211
+// close (printed "may not choose Evocation a second time", sect 305).
+VAR evocation_attempted = 0
+
+// Kazim Stone possession flag: set on the sect 25 grab (only when
+// the grab actually puts it in the Backpack), cleared at sect 51
+// (the Stone is stolen into the fire). Gates the sect 10 partition
+// and the sect 221 placement; the Backpack LIST member alone cannot
+// express this because the confiscation arcs retain LIST contents
+// in state while the flags are set (review round 3). gs_ prefix:
+// same BFS untracked-stat rationale as gs_side_weapon in toolkit.ink.
+VAR gs_kazim_stone = 0
+// Cumulative combat rounds across the nine-Najin chain at sect 101
+// (review round 3 round-limit exit); reset on entry to sect 101.
+VAR najin_rounds = 0
+// (Staff loss is tracked by staff_lost in engine/toolkit.ink; the
+// old has_staff flag was write-only and is removed in review
+// round 3.)
 // Magic Talisman gift flag (set at creation, gates sect 150).
 VAR has_talisman = 0
 
 // ---------- Capacity helpers (Phase 4b) ----------
 === function backpack_count() ===
 // Current backpack load: Meals var plus one per distinct Backpack
-// member held. Pickup code refuses (loudly, without adding) at 8.
+// member held, except LaumspurDose which counts per dose in
+// laumspur_doses (each vial is an article). Pickup code refuses
+// (loudly, without adding) at 8.
 ~ temp bp_count = meals
-{backpack_items ? LaumspurDose:
-    ~ bp_count = bp_count + 1
-}
+~ bp_count = bp_count + laumspur_doses
 {backpack_items ? PinkLiquid:
     ~ bp_count = bp_count + 1
 }
@@ -137,6 +165,7 @@ VAR has_talisman = 0
 {herb_pouch_items ? YabariOintment:
     ~ hp_count = hp_count + 1
 }
+~ hp_count = hp_count + pouch_laumspur_doses
 ~ return hp_count
 
 // ---------- Character creation (tunnel) ----------
@@ -274,7 +303,6 @@ Lesser Magicks: {magicks}
 Meals: {meals}. Backpack maximum 8 including Meals.
 ~ nobles = 0
 Nobles: {nobles}.
-~ has_staff = 1
 Wizard's Staff taken. The Staff is your automatic weapon.
 ~ special_items += Map
 Special Item taken: Map.
@@ -290,6 +318,7 @@ Special Item taken: Map.
 Choose one gift.
 + [Jewelled Dagger.] **Jewelled Dagger.**
     ~ has_dagger = 1
+    ~ gs_side_weapon = 1
     ~ special_items += JewelledDagger
     Jewelled Dagger taken. It may be wielded together with the Wizard's Staff; when used as your weapon it gives COMBAT SKILL +1.
 + [Magic Talisman.] **Magic Talisman.**
