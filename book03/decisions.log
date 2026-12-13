@@ -325,3 +325,105 @@ Plain-text rulings for the Book 3 port. Short rule facts only; no book prose.
     bonus remains uncoded (no combat knot at 133); sect 324
     gain stays unconditional (asserts); Senara conversion
     stays capped at five (five repeated blocks, asserts).
+
+(j) Review round: source re-audit fixes [review round (j)]
+    Three-slice re-audit (stat/RNT/death; combat; items/gates/
+    routing) plus a creation/QA audit, all against the raw source
+    sections. Amounts/thresholds/targets verified clean book-wide:
+    all 59 entry WILLPOWER spends, all END gains/losses, all 14
+    RNT shapes, all stat partitions, all 14 enemy CS/END pairs, all
+    divert target sets (pagination 12/105/116/250 chain correctly),
+    terminals 29 exact. Fixes coded in enrich_p1/enrich_p2/rules/
+    engine (idempotent; second enrich run on built chunks is a
+    no-op by hash):
+    Creation (rules.ink): veteran Staff Leave now sets
+    staff_lost = 1 (it previously set nothing, and staff_lost
+    resets to 0 on entry, so leaving the Staff silently kept it);
+    prior-Alchemy pouch entry now sets has_herb_pouch = 1 (the
+    container is kept even if every content toggle is left, so
+    later pouch pickups are not refused); EzeranAcid moved from
+    HerbPouchItems to SpecialItems (sect 319 footnote: acid in a
+    vial is a Special Item) -- sect 118 gate, sect 319 keep block
+    and the veteran toggle (now a Special toggle) follow.
+    Combat: sects 57/322 penalty double-count removed. The
+    printed -8/-6 is a whole-fight TOTAL; the tunnel already
+    applies its no-Staff branch penalty, so the pre-combat temp
+    modifier is now only the offset onto the printed total
+    (dagger -1, side weapon only -2, bare-handed 0) instead of
+    -6/-8 stacked on top (-11..-16 effective before). Sect 57
+    still forces staff_lost = 1 (staffless on every path); sect
+    322 is now conditional on staff_lost already set -- sect 49
+    restores the Staff after its 3-point summon (new entry block;
+    previously charged but never restored, so the sect 322 tunnel
+    stripped the Staff even from a player who paid to recover
+    it), and the diplomatic palace entry keeps Staff spends.
+    Sect 194 gains its printed 2-round limit (both outcomes to
+    51). Sect 97 disregard-ENDURANCE-losses is now coded via the
+    new engine flag gs_ignore_end_loss (set at the fight_97
+    gather, cleared by the tunnel on every exit; supersedes the
+    (h)/(i) deferral). Staff recovery added at sect 99 (scene:
+    taking up the Staff; mechanically inert) and
+    gs_staff_confiscated now gates the sect 182 Staff return so
+    a staff the player never brought to sect 191 (e.g. veteran
+    Staff left at creation) cannot be granted free there; set at
+    191, cleared at 49/99/107/182.
+    Zero-choice / floors: sect 15 cheaper leg (15->36) unfloored
+    (the gather has no ungated fallback; flooring both legs left
+    a zero-choice knot after the entry spend -- the >= 2 floor on
+    15->3 stands). Added WILLPOWER floors at target-entry cost,
+    each gather verified to hold an ungated fallback: MindGem
+    legs 127->219 and 207->219 (>= 1, matching sibling MindGem
+    uses); elemental cross-seeks 41/54/73 among themselves
+    (>= 1; Cease/Stop fallback and the entry-0 ->88 hub leg stay
+    unfloored, as do the ruled NOFLOOR legs 27->41/54/73 and
+    88->96/101); Staff legs 70/206/223->339 (>= 1), 72->326
+    (>= 3), 130->34 (>= 1), 222/346->334 (>= 2), 227->31 (>= 2),
+    267/289->313 (>= 1). Sect 118 unopened-door branch gains an
+    ungated go-back fallback to 239 (mirrors the opened branch;
+    BFS cannot see this state, gs_door_opened untracked). Sect
+    133 Elementalism routing is now the printed wish choice
+    (Use Elementalism -> 78, or fight on -> 188) instead of a
+    forced has_magic partition.
+    Items: backpack_lost now actually gates its window -- Rope
+    choice at sect 30 and pipe choice at sect 16 require
+    backpack_lost == 0 (both gathers keep free fallbacks), and
+    the sect 58 Rope deletion is guarded likewise, so the Rope
+    in the left-behind Backpack (344->331->30 path) can no longer
+    be used or permanently deleted while stored. Sect 240 with a
+    full Backpack now falls through to the Tanith-carry outcome
+    (key flags set, loud line) instead of silently stranding all
+    remaining Keys.
+    QA: qa_full gained config-driven rules_asserts /
+    rules_asserts_ordered over bookNN/rules.ink (default empty,
+    Books 1-2 unchanged) -- the creation/veteran tunnel previously
+    had zero automated coverage, which is how the Staff-leave bug
+    shipped. Book 3 pins updated/added for every fix above; gated
+    census re-measured 97 (was 84; INFO-only gate). Docs refreshed
+    (TOOLCHAIN building section now covers Book 3; book03 README/
+    book.json stale Phase 1 placeholder text corrected; SDE pin
+    note added). Correction to (e): the source graph has 702
+    edges, not 701.
+    No-change verdicts (reaffirmed): sect 133 weapon-gift bonus
+    stays uncoded (which weapon transfers is unspecified in
+    print; forgone +2 at sect 188 only, harmless); sects 57/322
+    higher-ENDURANCE cease condition and 97/243 cease-at-any-time
+    stay in their ruled limit/pre-combat restructure shapes
+    (Book 2 sects 163/254 precedent); tried-key exclusions
+    (sect footnotes at 150/197/242/252/287) and the sect 116
+    two-weapons carrying maximum stay unenforced honour-system
+    print rules (Book 1 (b) two-weapon precedent; LIST guards
+    prevent double-counts); sect 240 all-four key flags stand
+    (footnote: noted keys plus remaining keys as one item; the
+    Tanith-access caveat is modelled away, Tanith being present
+    at the key doors); sect 191 SilverKnife exemption stands
+    (weapon-like Special Items are not confiscated; the boolean
+    side-weapon model is the accepted simplification).
+    Verification: two full Book 3 builds exit 0, all 10 QA gates
+    PASS, deterministic under pinned SOURCE_DATE_EPOCH (.bin
+    410128 B, sha256 ab8a8a9660d6cc915c33dc4a81e0d9f8f2d80999ac9be6b27bc4a3c15db1f374
+    identical across runs; BFS strict 37018 expansions,
+    graph_only = 0 -- down from 58444 as the new floors prune;
+    Monte Carlo overall win 74%). Shared engine/qa_full changes
+    regression-checked: Book 1 PASS (BFS 2388747 identical,
+    Monte Carlo 85% unchanged) and Book 2 PASS (BFS 31694
+    identical, Monte Carlo 95% unchanged).

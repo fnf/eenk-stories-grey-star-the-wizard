@@ -223,7 +223,11 @@ def keys240_block():
         "            ~ gs_key_spider = 1",
         "            **Picked up:** Keys to the Crystal Tower. Backpack: {backpack_count()}/8.",
         "        - else:",
-        "            **Backpack full (8/8): Keys to the Crystal Tower left behind.**",
+        "            ~ gs_key_eagle = 1",
+        "            ~ gs_key_wolf = 1",
+        "            ~ gs_key_dragon = 1",
+        "            ~ gs_key_spider = 1",
+        "            **Backpack full (8/8): Keys to the Crystal Tower carried by Tanith instead.**",
         "        }",
         "    }",
         "+ [Leave the Keys with Tanith.] **Leave the Keys with Tanith.**",
@@ -373,7 +377,14 @@ def spec(sid, lines, tags, anchor="todo"):
 
 
 spec(12, pickup_special("Map", "Map"), {"item"})
-spec(58, remove_item("backpack_items", "Rope", "Rope (left behind)", "Lost"), {"item"})
+spec(58, [
+    "{backpack_items ? Rope:",
+    "    {backpack_lost == 0:",
+    "        ~ backpack_items -= Rope",
+    "        **Lost:** Rope (left behind).",
+    "    }",
+    "}",
+], {"item"})
 spec(116, offer116_block(), {"item"})
 spec(125, split_take("Keep the Bunch of Keys.", pickup_special("BunchOfKeys", "Bunch of Keys"), "Leave the Bunch of Keys."), {"item"})
 spec(150, split_take("Keep the Eagle Key.", pickup_special("EagleKey", "Eagle Key"), "Leave the Eagle Key."), {"item"})
@@ -466,8 +477,8 @@ def pass_acid319(data, sids):
         "        {empty_vials == 0:",
         "            ~ herb_pouch_items -= EmptyVial",
         "        }",
-        "        ~ herb_pouch_items += EzeranAcid",
-        "        **Acid kept:** Ezeran Acid in Herb Pouch. Pouch: {herb_pouch_count()}/8.",
+        "        ~ special_items += EzeranAcid",
+        "        **Acid kept:** Ezeran Acid in a Vial. Special Item.",
         "    }",
         "    -> sect312",
         "+ [Use all the acid on the lock.] **Use all the acid on the lock.** -> sect312",
@@ -480,18 +491,38 @@ def pass_acid319(data, sids):
 # --- Entry blocks (confiscation / recovery arc) ---
 
 ENTRY_BLOCKS = {
+    49: [
+        "// P2: Staff recovered (enrich_p2)",
+        "{staff_lost != 0:",
+        "    ~ staff_lost = 0",
+        "    ~ gs_staff_confiscated = 0",
+        "    **Staff recovered:** Wizard's Staff regained.",
+        "}",
+    ],
+    99: [
+        "// P2: Staff recovered (enrich_p2)",
+        "{staff_lost != 0:",
+        "    ~ staff_lost = 0",
+        "    ~ gs_staff_confiscated = 0",
+        "    **Staff recovered:** Wizard's Staff regained.",
+        "}",
+    ],
     107: [
         "// P2: Staff recovered (enrich_p2)",
         "{staff_lost != 0:",
         "    ~ staff_lost = 0",
+        "    ~ gs_staff_confiscated = 0",
         "    **Staff recovered:** Wizard's Staff regained.",
         "}",
     ],
     182: [
         "// P2: weapons returned (enrich_p2)",
-        "{staff_lost != 0:",
-        "    ~ staff_lost = 0",
-        "    **Returned:** Wizard's Staff restored.",
+        "{gs_staff_confiscated != 0:",
+        "    ~ gs_staff_confiscated = 0",
+        "    {staff_lost != 0:",
+        "        ~ staff_lost = 0",
+        "        **Returned:** Wizard's Staff restored.",
+        "    }",
         "}",
         "{gs_weapon_confiscated != 0:",
         "    ~ gs_weapon_confiscated = 0",
@@ -509,6 +540,7 @@ ENTRY_BLOCKS = {
         "// P2: weapons confiscated (enrich_p2)",
         "{staff_lost == 0:",
         "    ~ staff_lost = 1",
+        "    ~ gs_staff_confiscated = 1",
         "    **Confiscated:** Wizard's Staff taken.",
         "}",
         "{(special_items ? OtherWeapon) or (special_items ? Spear):",
@@ -598,7 +630,7 @@ CHOICE_GATES = {
     (176, 192): "gs_willpower >= 2",
     (185, 192): "gs_willpower >= 2",
     # Possession conditions printed in the choice text.
-    (118, 312): "(herb_pouch_items ? EzeranAcid)",
+    (118, 312): "(special_items ? EzeranAcid)",
     (118, 319): "has_magic(Alchemy) and (herb_pouch_items ? EzeranCrystals) and (herb_pouch_items ? Sulphur) and (herb_pouch_items ? Saltpetre) and (backpack_items ? PestleAndMortar)",
     (121, 102): "(special_items ? MindGem) and gs_willpower >= 1",
     (205, 231): ANY_KEY_COND,
@@ -672,8 +704,13 @@ CHOICE_GATES = {
     (118, 173): "has_magic(Sorcery) and gs_willpower >= 2",
     # Voluntary Staff / stated-cost legs whose amount lands at
     # the target entry (floored here; entry spend coded once).
+    # Sect 15 exception (review round (j)): the gather has NO
+    # ungated fallback (both printed legs cost WILLPOWER at their
+    # targets), so the cheaper leg (15->36) stays unfloored --
+    # flooring both legs left a zero-choice knot at WILLPOWER <= 0
+    # after the entry spend. The >= 2 floor on the dearer leg
+    # (15->3) stands (the plain leg remains as fallback).
     (15, 3): "gs_willpower >= 2",
-    (15, 36): "gs_willpower >= 1",
     (24, 148): "gs_willpower >= 2",
     (96, 148): "gs_willpower >= 2",
     (142, 148): "gs_willpower >= 2",
@@ -687,6 +724,27 @@ CHOICE_GATES = {
     (253, 276): "gs_willpower >= 1",
     (299, 317): "gs_willpower >= 1",
     (339, 112): "gs_willpower >= 2",
+    # Review round (j): further voluntary legs with an ungated
+    # fallback in the same gather, floored at the target-entry
+    # cost (each verified against its gather; 41/54/73 cross-seeks
+    # keep the ungated Cease/Stop leg and the ->88 hub leg, whose
+    # entry spend is 0, unfloored as before).
+    (41, 73): "gs_willpower >= 1",
+    (41, 54): "gs_willpower >= 1",
+    (54, 41): "gs_willpower >= 1",
+    (54, 73): "gs_willpower >= 1",
+    (73, 41): "gs_willpower >= 1",
+    (73, 54): "gs_willpower >= 1",
+    (70, 339): "gs_willpower >= 1",
+    (206, 339): "gs_willpower >= 1",
+    (223, 339): "gs_willpower >= 1",
+    (72, 326): "gs_willpower >= 3",
+    (130, 34): "gs_willpower >= 1",
+    (222, 334): "gs_willpower >= 2",
+    (346, 334): "gs_willpower >= 2",
+    (227, 31): "gs_willpower >= 2",
+    (267, 313): "gs_willpower >= 1",
+    (289, 313): "gs_willpower >= 1",
 }
 
 
@@ -892,6 +950,7 @@ ROUND_LIMIT_MARKER = "// P2: round limit (enrich_p2)"
 # tunnel, see decisions.log). Sect 296: win-within-3 vs not
 # beaten after 3.
 ROUND_LIMITS = {
+    194: (2, 51, 51),
     57: (3, 107, 99),
     87: (3, 150, 150),
     123: (3, 117, 117),
@@ -962,6 +1021,10 @@ PRECOMBAT_AVOID = {
 # Sect 243 only: a lost combat is the printed ending leg, not
 # the engine game_over leaf (dead branches divert there).
 PRECOMBAT_DEAD_TARGET = {243: 350}
+# Sect 97 only: the printed disregard-ENDURANCE-losses rule for
+# the door fight (review round (j); previously deferred for lack
+# of an engine hook -- gs_ignore_end_loss now provides it).
+NO_LOSS_SECTS = {97}
 
 
 def pass_precombat_avoid(data, sids):
@@ -1034,6 +1097,9 @@ def pass_precombat_avoid(data, sids):
             "+ [Fight.] **Fight.** -> %s" % gather,
             "- (%s)" % gather,
         ]
+        if sid in NO_LOSS_SECTS:
+            block.append("~ gs_ignore_end_loss = 1")
+            block.append("**ENDURANCE losses disregarded this combat.**")
         new_lines = new_lines[:pre_idx] + block + new_lines[pre_idx:]
         put_lines(data, sid, new_lines, suffix)
         done += 1
@@ -1069,6 +1135,14 @@ def pass_door118(data, sids):
         "- else:",
     ]
     block += ind(original, "    ")
+    # Review round (j): ungated fallback in the unopened branch
+    # (mirrors the opened branch's go-back choice) so a player
+    # with no door-opening means left in the gather is not faced
+    # with a zero-choice knot; BFS cannot see this state because
+    # gs_door_opened is untracked.
+    block.append(
+        "    + [Go back to the large stairway (the door stays locked).] **Go back to the large stairway (the door stays locked).** -> sect239"
+    )
     block.append("}")
     new_lines = lines[:first] + block + lines[last + 1:]
     put_lines(data, sid, new_lines, suffix)

@@ -526,6 +526,27 @@ def main():
                         break
         if not _ok:
             bad_asserts.append(f"sect{_sid} -> sect{_tgt} lacks {_needle!r} near the divert")
+    # Rules-file asserts (optional config keys): substring and
+    # ordered-pair pins for the creation/veteran tunnel in
+    # bookNN/rules.ink, which lives outside the section chunks
+    # scanned above (Book 3 review round (j): the veteran Staff
+    # leave bug was invisible to every chunk-based gate). Ordered
+    # pairs pass only when the second needle occurs after the
+    # first. Absent keys = no-op (Books 1-2 behaviour unchanged).
+    if cfg.get("rules_asserts") or cfg.get("rules_asserts_ordered"):
+        _rules_p = book_dir / "rules.ink"
+        _rules_text = ""
+        if _rules_p.exists():
+            _rules_text = _rules_p.read_text(encoding="utf-8", errors="replace")
+        for _needle in cfg.get("rules_asserts", []):
+            if str(_needle) not in _rules_text:
+                bad_asserts.append(f"rules.ink lacks {str(_needle)!r}")
+        for _entry in cfg.get("rules_asserts_ordered", []):
+            _a, _b = str(_entry[0]), str(_entry[1])
+            _ia = _rules_text.find(_a)
+            _ib = _rules_text.find(_b, _ia + len(_a)) if _ia >= 0 else -1
+            if _ia < 0 or _ib < 0:
+                bad_asserts.append(f"rules.ink lacks order {_a!r} before {_b!r}")
     # Ordered knot asserts (optional config key): [sect, first, second]
     # passes only when `first` occurs before `second` in the knot text.
     # Pins ordering the substring asserts above cannot express (e.g. a

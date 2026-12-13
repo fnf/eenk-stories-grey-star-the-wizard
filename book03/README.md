@@ -18,9 +18,9 @@ data and original Ink.
   completed-books tier, keeps the prior five Magicks plus one
   additional Magick, and transfers kept equipment (Backpack and Herb
   Pouch contents included) onto a fresh chart (see `decisions.log`).
-- `qa_config.py` — QA configuration. Phase 1 carries its structure,
-  regex tokens, and the orphan allow-list; the measured `expected_*`
-  fingerprints are filled after the full build (see `decisions.log`).
+- `qa_config.py` — QA configuration: regex tokens, the orphan
+  allow-list, measured `expected_*` fingerprints, and directed
+  knot/choice/rules asserts (see `decisions.log`).
 - `decisions.log` — short rulings and deferred items for this book.
 - `build.sh` — thin wrapper delegating to the shared orchestrator.
 
@@ -34,7 +34,9 @@ Fetch the local source materials first (see the repo-level
 or equivalently `python tools/build.py --book 03` from the repo root.
 Toolchain binary locations are supplied through environment variables
 only; never write local paths into tracked files (see
-`CONTRIBUTING.md`).
+`CONTRIBUTING.md`). Pin `SOURCE_DATE_EPOCH` (e.g. to the HEAD commit
+time) for byte-identical rebuilds; unset, the `.bin` header embeds
+the wall clock and hashes differ run to run.
 
 Build outputs and generated section drafts stay in ignored directories
 and are never committed; neither is any book prose.

@@ -39,13 +39,14 @@ Project Aon raws: never commit them (`.gitignore` enforces this).
 
     python tools/build.py --book 01
     python tools/build.py --book 02
+    python tools/build.py --book 03
 
 (requires the book's `book.json`; the pipeline steps — gen_crt,
 ingest, draft, enrich, fix_bold_cond, compile, qa — are listed
 there, and each book also has a thin `build.sh` wrapper).
 All tools need Python 3.8+. Media packing additionally needs Pillow
 (`pip install -r requirements.txt`); the Ink/QA pipeline is
-stdlib-only. A default build of either book also requires a usable
+stdlib-only. A default build of any book also requires a usable
 `inkcpp_cl` even for plain builds, because the `qa_ink_harness`
 replay gate needs it (use `--skip-qa` for a JSON-only run).
 Shipping builds require a usable
@@ -54,10 +55,10 @@ runs before packing. After any draft/enrich regeneration, run
 `tools/fix_bold_cond.py` before compiling (bare `**` at line start is
 parsed by inklecate as a choice).
 
-Books 1-2's plain `.bin` builds need no media. A `--with-media`
-shipping build additionally needs a cover image; neither book's
-source materials carry one (see each book's `decisions.log`), so
-that step stays deferred until a cover source is found. Packaged
+Books 1-3's plain `.bin` builds need no media. A `--with-media`
+shipping build additionally needs a cover image; no book's
+source materials carry one yet, so that step stays deferred
+until a cover source is found. Packaged
 `.bin` files are refused if they exceed the ~3.375MB device cache
 limit.
 

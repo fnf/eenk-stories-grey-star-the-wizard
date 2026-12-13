@@ -10,7 +10,9 @@
 // taken onto a fresh equipment chart (pouch contents included).
 // Item LISTs below are the fresh Book 3 lists: every item obtainable
 // in the earlier books (the veteran keep-all scope) plus the
-// starting gear. Every identifier sits in exactly one LIST.
+// starting gear and the Book 3-only additions coded by the enrich
+// passes (see decisions.log (h); those have no veteran toggles).
+// Every identifier sits in exactly one LIST.
 
 // ---------- Per-book state ----------
 // Backpack: carried items other than Meals (engine meals var).
@@ -24,7 +26,7 @@ VAR backpack_items = ()
 // in empty_vials and AzawoodLeaf per leaf in azawood_leaves;
 // pouch_laumspur_doses counts Laumspur doses stored in the pouch
 // (kept separate from the Backpack dose count, series pattern).
-LIST HerbPouchItems = EmptyVial, Saltpetre, Sulphur, AzawoodLeaf, KarmoPotion, EzeranAcid, EzeranCrystals, YabariOintment, SenaraBud, SenaraPotion
+LIST HerbPouchItems = EmptyVial, Saltpetre, Sulphur, AzawoodLeaf, KarmoPotion, EzeranCrystals, YabariOintment, SenaraBud, SenaraPotion
 VAR herb_pouch_items = ()
 VAR empty_vials = 0
 VAR has_herb_pouch = 0
@@ -33,7 +35,7 @@ VAR azawood_leaves = 0
 // Special Items carried outside the Backpack. Map is granted at
 // fresh creation; on the veteran path it is a keep toggle like
 // every other Special Item below.
-LIST SpecialItems = Map, JewelledDagger, GaolersKeys, Medallion, SilverCharm, Amulet, OtherWeapon, SilverKnife, BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath, MagicTalisman, Gyronome, Prism, BunchOfKeys, EagleKey, WolfKey, DragonKey, SpiderKey, EmeraldMedallion, CopperCoin, SilverCoin, GoldCoin, Spear
+LIST SpecialItems = Map, JewelledDagger, GaolersKeys, Medallion, SilverCharm, Amulet, OtherWeapon, SilverKnife, BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath, MagicTalisman, Gyronome, Prism, BunchOfKeys, EagleKey, WolfKey, DragonKey, SpiderKey, EmeraldMedallion, CopperCoin, SilverCoin, GoldCoin, Spear, EzeranAcid
 VAR special_items = ()
 
 // Dose/leaf counts (no room or set semantics would lose them).
@@ -52,6 +54,7 @@ VAR gs_key_wolf = 0
 VAR gs_key_dragon = 0
 VAR gs_key_spider = 0
 VAR gs_weapon_confiscated = 0
+VAR gs_staff_confiscated = 0
 
 // Veteran-entry scratch values (global vars, reset on entry to
 // new_character; gs_ prefix keeps them in the untracked-stat
@@ -148,9 +151,6 @@ VAR gs_vet_pouch_laumspur = 0
 {herb_pouch_items ? KarmoPotion:
     ~ hp_count = hp_count + 1
 }
-{herb_pouch_items ? EzeranAcid:
-    ~ hp_count = hp_count + 1
-}
 {herb_pouch_items ? EzeranCrystals:
     ~ hp_count = hp_count + 1
 }
@@ -198,6 +198,7 @@ VAR gs_vet_pouch_laumspur = 0
 ~ combat_round_limit = 0
 ~ combat_win_at_limit = 0
 ~ combat_ignore_first = 0
+~ gs_ignore_end_loss = 0
 ~ last_rnt = 0
 ~ temp_cs_mod = 0
 ~ temp_cs_mod_rounds = 0
@@ -225,6 +226,7 @@ VAR gs_vet_pouch_laumspur = 0
 ~ gs_key_dragon = 0
 ~ gs_key_spider = 0
 ~ gs_weapon_confiscated = 0
+~ gs_staff_confiscated = 0
 
 Choose how to start this adventure.
 + [New character.] **New character.**
@@ -632,6 +634,7 @@ Item: Wizard's Staff.
     ~ staff_lost = 0
     Wizard's Staff taken. The Staff is your automatic weapon.
 + [Leave the Wizard's Staff.] **Leave the Wizard's Staff.**
+    ~ staff_lost = 1
     Left behind: Wizard's Staff.
 -
 
@@ -768,6 +771,14 @@ Item: Magic Talisman.
     Left behind: Magic Talisman.
 -
 
+Item: Ezeran Acid (in a Vial).
++ [Take the Ezeran Acid.] **Take the Ezeran Acid.**
+    ~ special_items += EzeranAcid
+    Special Item taken: Ezeran Acid.
++ [Leave the Ezeran Acid.] **Leave the Ezeran Acid.**
+    Left behind: Ezeran Acid.
+-
+
 // Backpack keeps: the Take choice is offered only while the
 // Backpack load (maximum 8 including Meals) has room.
 Item: Pink Liquid.
@@ -897,6 +908,7 @@ Current entry: {gs_vet_laumspur} doses.
 {gs_vet_sixth_alchemy == 1: -> vet_summary}
 
 - (vet_pouch_toggles)
+~ has_herb_pouch = 1
 Herb Pouch keeps: for each item below, take it only if you held it in the Herb Pouch at the end of the earlier adventure. The Take choice is offered only while the Pouch load (maximum 8) has room.
 
 Item: Saltpetre.
@@ -915,15 +927,6 @@ Item: Sulphur.
     Herb Pouch item taken: Sulphur.
 + [Leave the Sulphur.] **Leave the Sulphur.**
     Left behind: Sulphur.
--
-
-Item: Ezeran Acid.
-+ {herb_pouch_count() < 8} [Take the Ezeran Acid.] **Take the Ezeran Acid.**
-    ~ herb_pouch_items += EzeranAcid
-    ~ has_herb_pouch = 1
-    Herb Pouch item taken: Ezeran Acid.
-+ [Leave the Ezeran Acid.] **Leave the Ezeran Acid.**
-    Left behind: Ezeran Acid.
 -
 
 Item: Ezeran Crystals.

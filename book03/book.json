@@ -33,6 +33,6 @@
     {"name": "gold", "keywords": ["gold"], "word_boundary": true},
     {"name": "evasion", "keywords": ["evade", "evasion"], "word_boundary": true}
   ],
-  "build_notes": ["Phase 1 scaffold: signals mirror Books 1-2 with word-boundary death, gold and evasion; dead meal/evocation signals dropped on the Phase 1 census, nobles retained (1 section) on census-truth (see decisions.log).",
-    "qa_config.py carries Phase 1 structure and tokens; measured expected_* fingerprints are filled in Phase 4 (see decisions.log)."]
+  "build_notes": ["Signals mirror Books 1-2 with word-boundary death, gold and evasion; dead meal/evocation signals dropped on the Phase 1 census, nobles retained (1 section) on census-truth (see decisions.log).",
+    "qa_config.py carries measured expected_* fingerprints and directed asserts from the full build plus review round (j) (see decisions.log)."]
 }

@@ -11,6 +11,14 @@
 # "danger_choices"/"notice_texts" stay absent: following Books
 # 1-2, the book has no (Danger!) choices and no notice lines,
 # so those gates are no-ops here (confirmed Phase 3).
+# Review round (j) pins below cover: veteran Staff/pouch fixes in
+# rules.ink (rules_asserts), sect57/322 staffless-penalty offsets,
+# sect49/99 Staff recovery + gs_staff_confiscated gating at
+# 191/182, sect194 round limit, sect97 disregard-losses flag,
+# sect118 unopened-door fallback, sect319 acid as Special Item,
+# sect240 full-Backpack Tanith keys, backpack_lost gates at
+# 16/30/58, sect133 wish-choice routing, and the added WILLPOWER
+# floors (sect15 cheaper leg deliberately unfloored: no fallback).
 # "nodigit_scan" stays off (no section_restore healing model in
 # this series). Monte Carlo runs the Grey Star Staff branch
 # (gs_combat_model), never the legacy sword/shield model.
@@ -48,7 +56,7 @@ QA = {
     # item/counter state (LISTs, dose/leaf counters, side-weapon
     # and staff-loss flags); Phase 3 may extend this list with any
     # scratch vars its enrich passes introduce.
-    "mech_code_re": r"gs_cs|gs_end|gs_willpower|\bnobles\b|\bmeals\b|magicks|has_magic|roll_rnt\(|spend_willpower|pay_shortfall_with_end|require_meal|check_death|add_nobles|take_nobles|combat\(|has_dagger|has_herb_pouch|laumspur_doses|pouch_laumspur_doses|empty_vials|azawood_leaves|backpack_items|herb_pouch_items|special_items|backpack_count\(|herb_pouch_count\(|staff_lost|gs_side_weapon|backpack_lost|temp_cs_mod|combat_rounds|combat_round_limit|combat_result|elessin_pipes|emerald_medallions|copper_coins|senara_buds|senara_potions|gs_gyronome_blessed|gs_door_opened|gs_key_eagle|gs_key_wolf|gs_key_dragon|gs_key_spider|gs_weapon_confiscated|EagleKey|WolfKey|DragonKey|SpiderKey|CrystalTowerKeys|PotionOfHealing|GlassRod|Gyronome",
+    "mech_code_re": r"gs_cs|gs_end|gs_willpower|\bnobles\b|\bmeals\b|magicks|has_magic|roll_rnt\(|spend_willpower|pay_shortfall_with_end|require_meal|check_death|add_nobles|take_nobles|combat\(|has_dagger|has_herb_pouch|laumspur_doses|pouch_laumspur_doses|empty_vials|azawood_leaves|backpack_items|herb_pouch_items|special_items|backpack_count\(|herb_pouch_count\(|staff_lost|gs_side_weapon|backpack_lost|temp_cs_mod|combat_rounds|combat_round_limit|combat_result|elessin_pipes|emerald_medallions|copper_coins|senara_buds|senara_potions|gs_gyronome_blessed|gs_door_opened|gs_key_eagle|gs_key_wolf|gs_key_dragon|gs_key_spider|gs_weapon_confiscated|gs_staff_confiscated|gs_ignore_end_loss|EagleKey|WolfKey|DragonKey|SpiderKey|CrystalTowerKeys|PotionOfHealing|GlassRod|Gyronome",
     # Measured structural fingerprints (Phase 3, final chunks):
     # 14 combat knots / 14 combat blocks, 14 RNT knots. The RNT
     # set is the 14 source Random Number Table sections; no
@@ -66,8 +74,8 @@ QA = {
     # Combat params fingerprint (enemy CS, enemy END, allow_evasion,
     # after_rounds, immune) per call; no tunnel offers evasion.
     # Sects 97/243 use pre-combat exit choices instead (pinned
-    # below); sect 97's printed disregard-END-losses rule has no
-    # engine hook and stays standard combat (decisions.log (h)).
+    # below); sect 97's disregard-END-losses rule is coded via
+    # gs_ignore_end_loss (review round (j), superseding (h)).
     "expected_combat_params": {"17": [[21, 28, 0, 0, 0]], "57": [[12, 25, 0, 0, 0]], "64": [[20, 24, 0, 0, 0]], "87": [[30, 30, 0, 0, 0]], "97": [[30, 45, 0, 0, 0]], "108": [[20, 25, 0, 0, 0]], "123": [[30, 30, 0, 0, 0]], "137": [[30, 25, 0, 0, 0]], "178": [[20, 20, 0, 0, 0]], "188": [[26, 30, 0, 0, 0]], "194": [[21, 25, 0, 0, 0]], "243": [[30, 35, 0, 0, 0]], "296": [[20, 26, 0, 0, 0]], "322": [[12, 25, 0, 0, 0]]},
     # CRT hash pins engine/crt.ink bytes. The Book 3 CRT PNG pair
     # is byte-identical to Books 1-2 (Phase 1 MD5 check, see
@@ -93,20 +101,31 @@ QA = {
         [319, "herb_pouch_items -= Sulphur"],
         [319, "herb_pouch_items -= Saltpetre"],
         [319, "not (backpack_items ? Tinderbox)"],
-        [319, "herb_pouch_items += EzeranAcid"],
+        [319, "~ special_items += EzeranAcid"],
+        [194, "~ combat_round_limit = 2"],
+        [97, "~ gs_ignore_end_loss = 1"],
+        [58, "{backpack_lost == 0:"],
+        [240, "carried by Tanith instead"],
+        [133, "+ {has_magic(Elementalism)} [Use Elementalism.]"],
         [319, "empty_vials = empty_vials - 1"],
         [118, "gs_door_opened != 0"],
-        [118, "(herb_pouch_items ? EzeranAcid)"],
+        [118, "(special_items ? EzeranAcid)"],
         [57, "~ combat_round_limit = 3"],
         [57, "~ combat_win_at_limit = 1"],
-        [57, "~ temp_cs_mod = -6"],
-        [57, "~ temp_cs_mod = -8"],
+        [57, "~ temp_cs_mod = -1"],
+        [57, "~ temp_cs_mod = -2"],
+        [57, "{staff_lost != 0 and has_dagger != 0:"],
+        [49, "~ staff_lost = 0"],
+        [99, "~ staff_lost = 0"],
+        [191, "~ gs_staff_confiscated = 1"],
+        [182, "{gs_staff_confiscated != 0:"],
         [57, "~ staff_lost = 1"],
         [322, "~ combat_round_limit = 3"],
         [322, "~ combat_win_at_limit = 1"],
-        [322, "~ temp_cs_mod = -6"],
-        [322, "~ temp_cs_mod = -8"],
-        [322, "~ staff_lost = 1"],
+        [322, "~ temp_cs_mod = -1"],
+        [322, "~ temp_cs_mod = -2"],
+        [322, "{staff_lost != 0 and has_dagger != 0:"],
+        # (no 322 staff_lost pin: review (j) made sect322 conditional)
         [87, "~ combat_round_limit = 3"],
         [123, "~ combat_round_limit = 3"],
         [296, "~ combat_round_limit = 3"],
@@ -174,12 +193,27 @@ QA = {
         [345, "// P5: body stat effects (enrich_p2)", "+ {gs_willpower >= 1}"],
         [78, "~ temp total = gs_willpower + roll", "~ spend_willpower(1)"],
         [278, "~ backpack_lost = 0", "+ {gs_gyronome_blessed != 0}"],
+        [118, "(special_items ? EzeranAcid)", "(the door stays locked)"],
+    ],
+    # Creation/veteran tunnel pins in rules.ink (review round (j);
+    # qa_full rules_asserts support, default-off for Books 1-2).
+    "rules_asserts": [
+        "~ gs_staff_confiscated = 0",
+        "~ gs_ignore_end_loss = 0",
+        "~ has_herb_pouch = 1",
+    ],
+    "rules_asserts_ordered": [
+        ["+ [Leave the Wizard's Staff.]", "~ staff_lost = 1"],
+        ["- (vet_pouch_toggles)", "~ has_herb_pouch = 1"],
+        ["Item: Ezeran Acid (in a Vial).", "~ special_items += EzeranAcid"],
     ],
     "choice_asserts": [
         [8, 149, "has_magic(Prophecy) and gs_willpower >= 1"],
         [10, 161, "has_magic(Prophecy) and gs_willpower >= 1"],
         [10, 193, "has_magic(Psychomancy) and gs_willpower >= 1"],
-        [15, 36, "gs_willpower >= 1"],
+        # (15->36) deliberately has NO floor assert: review round
+        # (j) unfloored the cheaper leg (no ungated fallback in
+        # the gather; flooring both legs was a zero-choice knot).
         [15, 3, "gs_willpower >= 2"],
         [16, 25, "has_magic(Sorcery) and gs_willpower >= 2"],
         [16, 49, "has_magic(Sorcery) and gs_willpower >= 3"],
@@ -262,7 +296,7 @@ QA = {
         [345, 288, "gs_willpower >= 1"],
         [118, 125, "gs_door_opened != 0"],
         [118, 239, "gs_door_opened != 0"],
-        [118, 312, "(herb_pouch_items ? EzeranAcid)"],
+        [118, 312, "(special_items ? EzeranAcid)"],
         [118, 319, "has_magic(Alchemy) and (herb_pouch_items ? EzeranCrystals)"],
         [127, 219, "(special_items ? MindGem)"],
         [219, 163, "gs_willpower > 10"],
@@ -301,6 +335,29 @@ QA = {
         [44, 59, "total >= 20"],
         [174, 86, "total >= 20"],
         [174, 156, "has_magic(Enchantment):"],
+        # Review round (j) floors/gates.
+        [127, 219, "gs_willpower >= 1"],
+        [207, 219, "gs_willpower >= 1"],
+        [41, 73, "gs_willpower >= 1"],
+        [41, 54, "gs_willpower >= 1"],
+        [54, 41, "gs_willpower >= 1"],
+        [54, 73, "gs_willpower >= 1"],
+        [73, 41, "gs_willpower >= 1"],
+        [73, 54, "gs_willpower >= 1"],
+        [70, 339, "gs_willpower >= 1"],
+        [206, 339, "gs_willpower >= 1"],
+        [223, 339, "gs_willpower >= 1"],
+        [130, 34, "gs_willpower >= 1"],
+        [267, 313, "gs_willpower >= 1"],
+        [289, 313, "gs_willpower >= 1"],
+        [72, 326, "gs_willpower >= 3"],
+        [222, 334, "gs_willpower >= 2"],
+        [346, 334, "gs_willpower >= 2"],
+        [227, 31, "gs_willpower >= 2"],
+        [30, 58, "backpack_lost == 0"],
+        [16, 69, "backpack_lost == 0"],
+        [133, 78, "has_magic(Elementalism)"],
+        [133, 188, "Fight on through the birds"],
     ],
     # RNT shapes the generic partition parser cannot express
     # (measured Phase 3: all 8 rnt_partition violations; every
@@ -322,10 +379,11 @@ QA = {
     # charge; Book 2 sect 307 precedent.
     "mech_untodoed_allow": [288],
     # Measured gated-choice census (qa_full token scan), Phase 3:
-    # 84 knots carry a token-gated choice (sect 278's blessed
+    # 97 knots carry a token-gated choice (84 at Phase 3 + 13 in
+    # review round (j) floor additions; sect 278's blessed
     # partition gates are outside the qa_full token list and do
     # not count). INFO-only warn in qa_full, kept accurate.
-    "expected_gated_count": 84,
+    "expected_gated_count": 97,
     "readability_fail": True,
     # --- qa_state_bfs ---
     # Strict mode wired, mirroring Books 1-2: the pipeline run

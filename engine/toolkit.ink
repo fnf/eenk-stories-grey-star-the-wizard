@@ -54,6 +54,12 @@ VAR combat_win_at_limit = 0
 // round 1 is ignored; Book 2 sect 99 surprise attack). Set/cleared
 // by enrich around the tunnel call; cleared by combat() on return.
 VAR combat_ignore_first = 0
+// Ignore-all-rounds ENDURANCE loss for the next combat (1 = every
+// round's Grey Star loss is disregarded; Book 3 sect 97 door fight,
+// printed disregard rule). Set by enrich around the tunnel call;
+// cleared by combat() on every return exit, like the caps above.
+// The gs_ prefix keeps it in the BFS untracked-stat class.
+VAR gs_ignore_end_loss = 0
 VAR last_rnt = 0
 
 // Shared combat state. staff_lost is set by sections that take the Staff;
@@ -204,6 +210,7 @@ VAR temp_cs_mod_rounds = 0
     ~ combat_round_limit = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
+    ~ gs_ignore_end_loss = 0
     ->->
 }
 { gs_end <= 0:
@@ -212,6 +219,7 @@ VAR temp_cs_mod_rounds = 0
     ~ combat_round_limit = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
+    ~ gs_ignore_end_loss = 0
     ->->
 }
 ~ combat_round = combat_round + 1
@@ -293,6 +301,9 @@ Choose how to fight this round.
     ~ gloss_raw = 0
     {""}**First-round ENDURANCE loss ignored.**
 }
+{ gs_ignore_end_loss != 0 and gloss_raw != 0:
+    ~ gloss_raw = 0
+}
 { gloss_raw >= 999:
     ~ gs_end = 0
 - else:
@@ -332,6 +343,7 @@ Choose how to fight this round.
     ~ combat_round_limit = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
+    ~ gs_ignore_end_loss = 0
     ->->
 }
 { evading:
@@ -339,6 +351,7 @@ Choose how to fight this round.
     ~ combat_round_limit = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
+    ~ gs_ignore_end_loss = 0
     ->->
 }
 { combat_win_at_limit != 0 and foe_end <= 0:
@@ -346,6 +359,7 @@ Choose how to fight this round.
     ~ combat_round_limit = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
+    ~ gs_ignore_end_loss = 0
     ->->
 }
 { combat_round_limit > 0 and combat_round >= combat_round_limit:
@@ -353,6 +367,7 @@ Choose how to fight this round.
     ~ combat_round_limit = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
+    ~ gs_ignore_end_loss = 0
     ->->
 }
 { foe_end <= 0:
@@ -360,6 +375,7 @@ Choose how to fight this round.
     ~ combat_round_limit = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
+    ~ gs_ignore_end_loss = 0
     ->->
 }
 -> round_loop

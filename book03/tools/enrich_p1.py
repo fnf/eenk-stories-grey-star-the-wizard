@@ -58,16 +58,16 @@ BOOK_ID = BOOK_DIR.name[4:] if BOOK_DIR.name.startswith("book") else "03"
 # no add-spend is coded here).
 NAV_GATES = {
     (16, 37): "(special_items ? MindGem)",
-    (16, 69): "(elessin_pipes > 0)",
-    (30, 58): "(backpack_items ? Rope)",
+    (16, 69): "(elessin_pipes > 0) and backpack_lost == 0",
+    (30, 58): "(backpack_items ? Rope) and backpack_lost == 0",
     (48, 244): "(backpack_items ? Rope)",
     (48, 212): "not (backpack_items ? Rope)",
-    (127, 219): "(special_items ? MindGem)",
+    (127, 219): "(special_items ? MindGem) and gs_willpower >= 1",
     (131, 82): "((special_items ? EagleKey) or gs_key_eagle != 0)",
     (131, 141): "((special_items ? WolfKey) or gs_key_wolf != 0)",
     (131, 35): "((special_items ? DragonKey) or gs_key_dragon != 0)",
     (205, 231): "((special_items ? EagleKey) or (special_items ? WolfKey) or (special_items ? DragonKey) or (special_items ? SpiderKey) or (backpack_items ? CrystalTowerKeys) or gs_key_eagle != 0 or gs_key_wolf != 0 or gs_key_dragon != 0 or gs_key_spider != 0)",
-    (207, 219): "(special_items ? MindGem)",
+    (207, 219): "(special_items ? MindGem) and gs_willpower >= 1",
     (264, 217): "(backpack_items ? Rope)",
     (264, 292): "not (backpack_items ? Rope)",
     (280, 301): "(special_items ? MindGem)",
@@ -94,15 +94,27 @@ END_THRESHOLDS = {
     225: (21, 195, 180),
 }
 
-# Temporary Combat Skill modifiers with a possession-conditional
-# amount: section -> (condition, amount if true, amount if false,
-# rounds). Both sects are weaponless fights (the Staff is lost in
-# the scene; enrich_p2 recovers it at sect107): the modifier is
-# set around the combat tunnel and expired after it.
-TEMP_MOD_COND = {
-    57: ("(special_items ? JewelledDagger)", -6, -8, 0),
-    322: ("(special_items ? JewelledDagger)", -6, -8, 0),
-}
+# Staffless-fight Combat Skill penalties (sects 57/322). The
+# printed deduction is a TOTAL for the whole fight (-8 without the
+# Staff, -6 with the Jewelled Dagger). The engine tunnel already
+# applies its own no-Staff branch penalties on top of
+# gs_cs + temp_cs_mod (dagger choice net -5, fight-without-magic
+# -6 with a side weapon or dagger held, -8 bare-handed), so the
+# pre-combat temp modifier here is only the OFFSET that makes the
+# tunnel's best branch land on the printed total: dagger held
+# -1 (dagger branch -5 -> -6 total), side weapon only -2 (-6 ->
+# -8), bare-handed 0 (-8). Sect 57 is staffless on every path
+# (scene rush from sect16), so it forces staff_lost = 1. Sect 322
+# is conditional ("if you are fighting without your Staff"): the
+# offset applies only when staff_lost is already set on arrival
+# (sect49 summon restores the Staff; the diplomatic palace entry
+# never lost it), and the tunnel's Staff spends stay available
+# when the Staff is held. Review round (j): the previous form
+# set temp_cs_mod = -6/-8 AND staff_lost = 1, double-counting the
+# penalty (-11..-16 effective) and stripping the Staff at sect322
+# even after the paid summon at sect49.
+STAFFLESS_TEMP_SECTS = (57, 322)
+FORCE_STAFFLESS_SECTS = (57,)
 TEMP_MOD_MARKER = "// P1: temporary Combat Skill modifier"
 
 # Evasion arguments per combat section: section -> (allow_evasion,
@@ -529,6 +541,49 @@ def pass_nav_mech(data, sids):
     return done
 
 
+# --- wish-choice routing: sect133 Elementalism leg ---
+# The source routes Elementalism holders to sect78 only "and wish
+# to use it"; the draft emitted a forced has_magic partition.
+# Replace it with the printed choice (use Elementalism, or fight
+# on to sect188), both targets unchanged. The optional weapon
+# gift to Tanith in the same section stays uncoded (decisions.log
+# (h) deferral: which weapon transfers is unspecified in print).
+WISH133_MARKER = "// P1: wish-choice routing (enrich_p1)"
+
+
+def pass_wish133(data, sids):
+    sid = 133
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(WISH133_MARKER in ln for ln in lines):
+        return 0
+    want = [
+        "{has_magic(Elementalism):",
+        "-> sect78",
+        "- else:",
+        "-> sect188",
+        "}",
+    ]
+    stripped = [ln.strip() for ln in lines]
+    idx = None
+    for i in range(len(stripped) - len(want) + 1):
+        if stripped[i : i + len(want)] == want:
+            idx = i
+            break
+    if idx is None:
+        warn(sid, "wish133", "partition block not found")
+        return 0
+    block = [
+        WISH133_MARKER,
+        "+ {has_magic(Elementalism)} [Use Elementalism.] **Use Elementalism.** -> sect78",
+        "+ [Fight on through the birds.] **Fight on through the birds.** -> sect188",
+    ]
+    new_lines = lines[:idx] + block + lines[idx + len(want) :]
+    put_lines(data, sid, new_lines, suffix)
+    return 1
+
+
 # --- temp-mods: temporary Combat Skill modifiers around combat() ---
 
 def temp_mod_from_lines(lines):
@@ -580,7 +635,7 @@ def temp_mod_from_lines(lines):
 def pass_temp_mods(data, sids):
     tag = "temp-mods"
     done = 0
-    targets = sorted(set(TEMP_MOD_COND) | set(sids))
+    targets = sorted(set(STAFFLESS_TEMP_SECTS) | set(sids))
     for sid in targets:
         if sid not in sids:
             continue
@@ -590,7 +645,7 @@ def pass_temp_mods(data, sids):
         text = "\n".join(lines)
         if TEMP_MOD_MARKER in text:
             continue
-        if sid not in TEMP_MOD_COND and todo_tag(tag) not in text:
+        if sid not in STAFFLESS_TEMP_SECTS and todo_tag(tag) not in text:
             continue
         combat_idx = [
             i
@@ -600,21 +655,26 @@ def pass_temp_mods(data, sids):
         if len(combat_idx) != 1:
             warn(sid, tag, "want exactly 1 combat call, got %d" % len(combat_idx))
             continue
-        if sid in TEMP_MOD_COND:
-            cond, amt_true, amt_false, rounds = TEMP_MOD_COND[sid]
+        if sid in STAFFLESS_TEMP_SECTS:
             before = [TEMP_MOD_MARKER + " for this combat (enrich_p1)"]
-            before.append("~ staff_lost = 1")
-            before.append("**Staff lost.**")
-            before.append("{%s:" % cond)
-            before.append("    ~ temp_cs_mod = %d" % amt_true)
-            before.append("- else:")
-            before.append("    ~ temp_cs_mod = %d" % amt_false)
+            if sid in FORCE_STAFFLESS_SECTS:
+                before.append("~ staff_lost = 1")
+                before.append("**Staff lost.**")
+            before.append("~ temp_cs_mod = 0")
+            before.append("{staff_lost != 0 and has_dagger != 0:")
+            before.append("    ~ temp_cs_mod = -1")
             before.append("}")
-            before.append("~ temp_cs_mod_rounds = %d" % rounds)
             before.append(
-                "**Combat Skill modifier %d/%d: this combat only.**"
-                % (amt_true, amt_false)
+                "{staff_lost != 0 and has_dagger == 0 and gs_side_weapon != 0:"
             )
+            before.append("    ~ temp_cs_mod = -2")
+            before.append("}")
+            before.append("{staff_lost != 0:")
+            before.append(
+                "    **PENALTY:** without the Staff, a Combat Skill penalty applies this combat."
+            )
+            before.append("}")
+            before.append("~ temp_cs_mod_rounds = 0")
         else:
             mod = temp_mod_from_lines(lines)
             if mod is None:
@@ -1060,6 +1120,7 @@ def main():
     counts = [
         ("trailing", pass_trailing(data, sids, src_secs)),
         ("nav-mech", pass_nav_mech(data, sids)),
+        ("wish133", pass_wish133(data, sids)),
         ("temp-mods", pass_temp_mods(data, sids)),
         ("1-link-other", pass_one_link_other(data, sids)),
         ("hand-rnt", pass_hand_rnt(data, sids)),
