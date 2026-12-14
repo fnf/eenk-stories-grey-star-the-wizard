@@ -128,8 +128,10 @@ QA = {
     # Store choices); re-measured 56 in review round 3 (qa_full
     # token list now includes the Grey Star gate tokens, and the
     # round-3 possession gates added gated knots). FAIL pin in
-    # qa_full (promoted from INFO warn; kept accurate).
-    "expected_gated_count": 56,
+    # qa_full (promoted from INFO warn; kept accurate);
+    # re-measured 57 for the sect 183 shop menu (decisions.log (s):
+    # its Buy choices carry nobles>=/item/herb-pouch gate tokens).
+    "expected_gated_count": 57,
     # --- qa_state_bfs (Phase 5a) ---
     # Strict mode wired (review round (k)): the pipeline run exits 1
     # on any unallowed graph-only section.

@@ -285,14 +285,25 @@ def split_take(take_label, body, leave_label, i=""):
     return lines
 
 
-def shop_split(take_label, price, gain_lines, leave_label, i="", prereq=None, blocked=None):
+def shop_split(take_label, price, gain_lines, leave_label, i="", prereq=None, blocked=None, cond=None, back=None):
     # Pay at body indent, then gain lines nested in the paid branch.
     # prereq (optional Ink condition) is checked BEFORE payment, so a
     # full container (or a missing Herb Pouch) refuses loudly without
     # taking the player's Nobles.
-    lines = [
-        i + "+ [%s] **%s**" % (take_label, take_label),
-    ]
+    # Menu mode (sect 183 shop menu, decisions.log (s)): cond gates
+    # choice visibility (hero-creation style: unaffordable, already
+    # owned or no-room lines are hidden) and back diverts to the
+    # shop page stitch after each purchase instead of the sequential
+    # Leave choice + gather. The prereq/pay/gain body is unchanged
+    # and still guards the purchase if cond ever lets it through.
+    if cond:
+        lines = [
+            i + "+ {%s} [%s] **%s**" % (cond, take_label, take_label),
+        ]
+    else:
+        lines = [
+            i + "+ [%s] **%s**" % (take_label, take_label),
+        ]
     if prereq:
         lines += [
             i + "    {%s:" % prereq,
@@ -319,9 +330,113 @@ def shop_split(take_label, price, gain_lines, leave_label, i="", prereq=None, bl
             i + "        **Cannot pay:** %d Nobles. Nobles held: {nobles}." % price,
             i + "    }",
         ]
+    if back:
+        lines.append(i + "    -> " + back)
+    else:
+        lines += [
+            i + "+ [%s] **%s**" % (leave_label, leave_label),
+            i + "-",
+        ]
+    return lines
+
+
+def shop183_menu():
+    # Sect 183 (Madam Tarlas' stall) as a two-page looping menu,
+    # replacing the one-at-a-time sequential splits: all lines on a
+    # page are visible at once with prices in the label (like hero
+    # creation, decisions.log (s)). One page holds 4 items + page
+    # flip + Leave = 6 visible choices, inside the 8-choice bound
+    # (8 items + Leave on one page would be 9). Each Buy choice is
+    # gated on affordability, room and not-already-owned (counted
+    # lines Laumspur/Tarama gate on their shop stock counters,
+    # reset on entry below); after a purchase the body diverts
+    # back to the same page stitch, and the page prompt reprints
+    # with the live Nobles total. The loop terminates because every
+    # purchase spends Nobles and stock is finite. Leave diverts to
+    # sect26, the knot's original fall-through exit.
+    bp = "backpack_count() < 8"
+    bp_blocked = "Backpack full (8/8)."
+    prompt = ("Nobles held: {nobles}. Backpack: {backpack_count()}/8. "
+              "Herb Pouch: {herb_pouch_count()}/8.")
+    lines = [
+        "// P2: sect183 shop menu, two pages (enrich_p2; decisions.log (s))",
+        "~ shop_laumspur_bought = 0",
+        "~ shop_tarama_bought = 0",
+        "- (shop183_page1)",
+        prompt,
+    ]
+    lines += shop_split(
+        "Buy the Ezeran Crystals - 5 Nobles.", 5,
+        pickup_pouch("EzeranCrystals", "Ezeran Crystals"), "",
+        prereq="has_herb_pouch != 0 and herb_pouch_count() < 8",
+        blocked="requires an Herb Pouch with room.",
+        cond=("nobles >= 5 and not (herb_pouch_items ? EzeranCrystals) "
+              "and has_herb_pouch != 0 and herb_pouch_count() < 8"),
+        back="shop183_page1")
+    lines += shop_split(
+        "Buy the Pestle and Mortar - 5 Nobles.", 5,
+        pickup_backpack("PestleAndMortar", "Pestle and Mortar"), "",
+        prereq=bp, blocked=bp_blocked,
+        cond=("nobles >= 5 and not (backpack_items ? PestleAndMortar) "
+              "and backpack_count() < 8"),
+        back="shop183_page1")
+    lines += shop_split(
+        "Buy the Naphtha - 2 Nobles.", 2,
+        pickup_backpack("Naphtha", "Naphtha"), "",
+        prereq=bp, blocked=bp_blocked,
+        cond=("nobles >= 2 and not (backpack_items ? Naphtha) "
+              "and backpack_count() < 8"),
+        back="shop183_page1")
+    lines += shop_split(
+        "Buy a Laumspur Vial - 2 Nobles each.", 2,
+        dose_pickup_backpack("Laumspur vial")
+        + ["~ shop_laumspur_bought = shop_laumspur_bought + 1"], "",
+        prereq=bp, blocked=bp_blocked,
+        cond=("nobles >= 2 and shop_laumspur_bought < 2 "
+              "and backpack_count() < 8"),
+        back="shop183_page1")
     lines += [
-        i + "+ [%s] **%s**" % (leave_label, leave_label),
-        i + "-",
+        "+ [More items.] **More items.**",
+        "    -> shop183_page2",
+        "+ [Leave the stall.] **Leave the stall.**",
+        "    -> sect26",
+        "-",
+        "- (shop183_page2)",
+        prompt,
+    ]
+    lines += shop_split(
+        "Buy the Graveweed Essence - 1 Noble.", 1,
+        pickup_backpack("GraveweedEssence", "Graveweed Essence"), "",
+        prereq=bp, blocked=bp_blocked,
+        cond=("nobles >= 1 and not (backpack_items ? GraveweedEssence) "
+              "and backpack_count() < 8"),
+        back="shop183_page2")
+    lines += shop_split(
+        "Buy the Alether - 2 Nobles.", 2,
+        pickup_backpack("Alether", "Alether"), "",
+        prereq=bp, blocked=bp_blocked,
+        cond=("nobles >= 2 and not (backpack_items ? Alether) "
+              "and backpack_count() < 8"),
+        back="shop183_page2")
+    lines += shop_split(
+        "Buy the Azawood Leaves - 5 Nobles.", 5,
+        pickup_backpack("AzawoodLeaves", "Azawood Leaves"), "",
+        prereq=bp, blocked=bp_blocked,
+        cond=("nobles >= 5 and not (backpack_items ? AzawoodLeaves) "
+              "and backpack_count() < 8"),
+        back="shop183_page2")
+    lines += shop_split(
+        "Buy a Tarama Seed - 3 Nobles each.", 3,
+        tarama_gain(1)
+        + ["~ shop_tarama_bought = shop_tarama_bought + 1"], "",
+        cond="nobles >= 3 and shop_tarama_bought < 3",
+        back="shop183_page2")
+    lines += [
+        "+ [First items.] **First items.**",
+        "    -> shop183_page1",
+        "+ [Leave the stall.] **Leave the stall.**",
+        "    -> sect26",
+        "-",
     ]
     return lines
 
@@ -517,25 +632,11 @@ spec(215, split_take("Take the Elixir.", pickup_backpack("RendalimElixir", "Rend
      + split_take("Take the Tarama Seeds.", tarama_gain(3), "Leave the Tarama Seeds.")
      + split_take("Take the Calacena Mushrooms.", pickup_backpack("CalacenaMushrooms", "Calacena Mushrooms"), "Leave the Calacena Mushrooms."), {"meal", "item"})
 
-# Sect 183: shop stall, one unit per offered line at its price,
-# except Laumspur (stock 2) and Tarama Seeds (stock 3), which get
-# sequential repeat splits in order (review round 2): buying the
-# first unit flows on to the next split, so 1..stock units can be
-# bought at the printed each-price; capacity/prereq checks run per
-# unit before payment (shop_split).
-_BP = "backpack_count() < 8"
-_BP_BLOCKED = "Backpack full (8/8)."
-spec(183, shop_split("Buy the Ezeran Crystals.", 5, pickup_pouch("EzeranCrystals", "Ezeran Crystals"), "Leave the Ezeran Crystals.", prereq="has_herb_pouch != 0 and herb_pouch_count() < 8", blocked="requires an Herb Pouch with room.")
-     + shop_split("Buy the Pestle and Mortar.", 5, pickup_backpack("PestleAndMortar", "Pestle and Mortar"), "Leave the Pestle and Mortar.", prereq=_BP, blocked=_BP_BLOCKED)
-     + shop_split("Buy the Naphtha.", 2, pickup_backpack("Naphtha", "Naphtha"), "Leave the Naphtha.", prereq=_BP, blocked=_BP_BLOCKED)
-     + shop_split("Buy a Laumspur Vial.", 2, dose_pickup_backpack("Laumspur vial"), "Leave the Laumspur Vial.", prereq=_BP, blocked=_BP_BLOCKED)
-     + shop_split("Buy another Laumspur Vial.", 2, dose_pickup_backpack("Laumspur vial"), "Leave the other Laumspur Vial.", prereq=_BP, blocked=_BP_BLOCKED)
-     + shop_split("Buy the Graveweed Essence.", 1, pickup_backpack("GraveweedEssence", "Graveweed Essence"), "Leave the Graveweed Essence.", prereq=_BP, blocked=_BP_BLOCKED)
-     + shop_split("Buy the Alether.", 2, pickup_backpack("Alether", "Alether"), "Leave the Alether.", prereq=_BP, blocked=_BP_BLOCKED)
-     + shop_split("Buy the Azawood Leaves.", 5, pickup_backpack("AzawoodLeaves", "Azawood Leaves"), "Leave the Azawood Leaves.", prereq=_BP, blocked=_BP_BLOCKED)
-     + shop_split("Buy a Tarama Seed.", 3, tarama_gain(1), "Leave the Tarama Seeds.")
-     + shop_split("Buy another Tarama Seed.", 3, tarama_gain(1), "Leave the other Tarama Seeds.")
-     + shop_split("Buy a third Tarama Seed.", 3, tarama_gain(1), "Leave the third Tarama Seed."), {"nobles", "item"})
+# Sect 183: shop stall as a two-page looping menu (shop183_menu,
+# decisions.log (s)); supersedes the sequential per-unit splits.
+# Printed stock/prices unchanged: Laumspur stock 2 at 2 each,
+# Tarama Seeds stock 3 at 3 each, all other lines stock 1.
+spec(183, shop183_menu(), {"nobles", "item"})
 
 # Sect 101: pass the other weapon to Shan (+2 CS) before the combats,
 # expire the modifier after them (special anchors in the driver).

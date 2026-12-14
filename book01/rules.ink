@@ -53,6 +53,13 @@ VAR laumspur_doses = 0
 // herb_pouch_count() below, separately from Backpack dose counts.
 VAR pouch_laumspur_doses = 0
 VAR tarama_seeds = 0
+// Sect 183 shop-menu stock counters (decisions.log (s)): units of
+// the counted lines already bought at Madam Tarlas' stall this
+// visit (printed stock: Laumspur 2, Tarama Seeds 3). Reset to 0 on
+// entering sect 183 by the enrich_p2 shop menu; the Buy choices
+// gate on them alongside affordability and container room.
+VAR shop_laumspur_bought = 0
+VAR shop_tarama_bought = 0
 // Scratch results for enrich_p2 meal/noble blocks (global vars, not
 // temps: inklecate rejects redeclaring one temp name per chunk file).
 VAR p2_ate_meal = 0

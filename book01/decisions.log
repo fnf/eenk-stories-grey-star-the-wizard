@@ -893,3 +893,29 @@ Deferred items
     validation left to the central rebuild.
 
 (r) Final review, shared round (parent integration): shared draft generation now emits a loud END line for draft END losses and strips a trailing turn-to-Section instruction from Story So Far; engine/crt.ink was regenerated with a corrected header comment only (table values unchanged; the expected_crt_sha256 pin in qa_config.py was updated to the new generated-file hash); engine/toolkit.ink comment tidy (stale TODO removed); package_media ZIP dates clamped to the 1980 ZIP minimum; build.py drops stale .media/.eenk before a shipping recompile so a failed QA run cannot pair a fresh .bin with old media; the converter substantive-file list now also counts ingest/fix_bold_cond/gs_common/gs_ops/gen_crt. The book-specific final-review fixes in the previous entry were regenerated centrally: plain tools/build.py build with all 10 QA gates PASS (strict BFS graph_only=0) and the --with-media shipping build PASS for this book.
+
+(s) Sect 183 shop menu: sequential splits replaced by a two-page
+    looping menu (enrich_p2 shop183_menu; shop_split menu mode).
+    Madam Tarlas' eight lines now show together, four per page with
+    prices in the labels, like hero creation: page 1 Ezeran
+    Crystals 5 / Pestle and Mortar 5 / Naphtha 2 / Laumspur 2 each;
+    page 2 Graveweed Essence 1 / Alether 2 / Azawood Leaves 5 /
+    Tarama Seeds 3 each. Page flip (More/First items) + Leave the
+    stall keeps 6 visible choices per page, inside the 8-choice
+    bound (one page would be 9). Buy choices are gated on
+    affordability, container room and not-already-owned (counted
+    lines gate on new shop_laumspur_bought/shop_tarama_bought
+    stock counters in rules.ink, reset on entry; printed stock
+    Laumspur 2 / Tarama 3 unchanged), so a duplicate can no longer
+    charge Nobles for the Already-carried refusal; the prereq/pay/
+    gain bodies are unchanged as a second guard. After each
+    purchase the choice diverts back to its page stitch and the
+    prompt reprints live Nobles/Backpack/Pouch counts; Leave
+    diverts to sect26 (the original fall-through). Loop terminates:
+    every purchase spends Nobles and stock is finite. No engine
+    change; Books 2-4 unaffected. Gated-census pin 56 -> 57
+    (sect 183 is now a gated knot).
+    Validation: two consecutive plain Book 1 builds exit 0, all
+    10 QA gates PASS (strict BFS graph_only=0, exploit cycles
+    flagged=0, gated census 57), deterministic .bin sha256
+    942d0c12... identical across both builds.
