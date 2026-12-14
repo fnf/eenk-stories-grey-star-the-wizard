@@ -29,7 +29,7 @@
     {
       "id": "01",
       "title": "Book 1: Grey Star the Wizard",
-      "lastUpdateTime": "2026-12-14T09:37:37Z",
+      "lastUpdateTime": "2026-12-14T10:13:38Z",
       "outputInk": "book01/build/full/book01_full.ink",
       "outputName": "greystar01",
       "downloads": [
@@ -51,7 +51,7 @@
     {
       "id": "02",
       "title": "Book 2: The Forbidden City",
-      "lastUpdateTime": "2026-12-14T09:37:37Z",
+      "lastUpdateTime": "2026-12-14T10:13:38Z",
       "outputInk": "book02/build/full/book02_full.ink",
       "outputName": "greystar02",
       "downloads": [
@@ -73,7 +73,7 @@
     {
       "id": "03",
       "title": "Book 3: Beyond the Nightmare Gate",
-      "lastUpdateTime": "2026-12-14T09:37:37Z",
+      "lastUpdateTime": "2026-12-14T10:13:38Z",
       "outputInk": "book03/build/full/book03_full.ink",
       "outputName": "greystar03",
       "downloads": [
@@ -95,7 +95,7 @@
     {
       "id": "04",
       "title": "Book 4: War of the Wizards",
-      "lastUpdateTime": "2026-12-14T09:37:37Z",
+      "lastUpdateTime": "2026-12-14T10:13:38Z",
       "outputInk": "book04/build/full/book04_full.ink",
       "outputName": "greystar04",
       "downloads": [
