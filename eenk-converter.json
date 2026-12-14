@@ -29,7 +29,7 @@
     {
       "id": "01",
       "title": "Book 1: Grey Star the Wizard",
-      "lastUpdateTime": "2026-12-13T22:56:48Z",
+      "lastUpdateTime": "2026-12-14T08:02:23Z",
       "outputInk": "book01/build/full/book01_full.ink",
       "outputName": "greystar01",
       "downloads": [
@@ -47,7 +47,7 @@
     {
       "id": "02",
       "title": "Book 2: The Forbidden City",
-      "lastUpdateTime": "2026-12-13T22:56:48Z",
+      "lastUpdateTime": "2026-12-14T08:02:23Z",
       "outputInk": "book02/build/full/book02_full.ink",
       "outputName": "greystar02",
       "downloads": [
@@ -65,7 +65,7 @@
     {
       "id": "03",
       "title": "Book 3: Beyond the Nightmare Gate",
-      "lastUpdateTime": "2026-12-13T22:56:48Z",
+      "lastUpdateTime": "2026-12-14T08:02:23Z",
       "outputInk": "book03/build/full/book03_full.ink",
       "outputName": "greystar03",
       "downloads": [
@@ -77,6 +77,24 @@
           "url": "https://www.projectaon.org/en/xhtml/gs/03btng/03btng.zip",
           "dest": "03 - Beyond the Nightmare Gate/03btng.xhtml.zip",
           "extractTo": "03 - Beyond the Nightmare Gate/xhtml"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Book 4: War of the Wizards",
+      "lastUpdateTime": "2026-12-14T08:02:23Z",
+      "outputInk": "book04/build/full/book04_full.ink",
+      "outputName": "greystar04",
+      "downloads": [
+        {
+          "url": "https://www.projectaon.org/en/epub/gs/04wotw.epub",
+          "dest": "04 - War of the Wizards/04wotw.epub"
+        },
+        {
+          "url": "https://www.projectaon.org/en/xhtml/gs/04wotw/04wotw.zip",
+          "dest": "04 - War of the Wizards/04wotw.xhtml.zip",
+          "extractTo": "04 - War of the Wizards/xhtml"
         }
       ]
     }

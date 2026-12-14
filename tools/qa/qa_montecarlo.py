@@ -122,6 +122,24 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     cs_off = _off("gs_cs", 10)
     end_off = _off("gs_end", 20)
     will_off = _off("gs_willpower", 20)
+    # Fixed creation scores (War of the Wizards: WILLPOWER 50,
+    # ENDURANCE 30): a bare positive literal assignment at end of
+    # line. The = 0 creation resets and the veteran "= 50 + carried"
+    # formula do not match; Books 1-3 (rolled scores) have none, so
+    # their offsets/trials are unchanged. CS stays RNT + 10 there.
+    def _fixed_val(var):
+        vals = [int(x) for x in re.findall(
+            r"\b%s\s*=\s*(\d+)\s*$" % re.escape(var), rules_txt, re.M)]
+        vals = [v for v in vals if v > 0]
+        return collections.Counter(vals).most_common(1)[0][0] if vals else None
+    will_fixed = _fixed_val("gs_willpower")
+    end_fixed = _fixed_val("gs_end")
+    if will_fixed is not None:
+        will_off = will_fixed
+    if end_fixed is not None:
+        end_off = end_fixed
+    _fixed_note = (f" will_fixed={will_fixed} end_fixed={end_fixed}"
+                   if (will_fixed is not None or end_fixed is not None) else "")
     # parse combat calls (balanced-paren, quote-aware; foe arg ignored)
     cells = []
     parse_fail = 0
@@ -205,7 +223,7 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     exp_blocks = cfg.get("expected_combat_blocks")
     exp_knots = cfg.get("expected_combat_knots")
     got_knots = len({c[0] for c in cells})
-    print(f"BOOK {book} GS-MONTECARLO N={n} cells={len(cells)} knots={got_knots} parse_fail={parse_fail} cs_off={cs_off} end_off={end_off} will_off={will_off}")
+    print(f"BOOK {book} GS-MONTECARLO N={n} cells={len(cells)} knots={got_knots} parse_fail={parse_fail} cs_off={cs_off} end_off={end_off} will_off={will_off}{_fixed_note}")
     print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout,limit+ignore+first+staffless-modelled")
     fails = []
     if parse_fail:
@@ -226,8 +244,8 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
         rounds_sum = 0
         for _ in range(n):
             cs = cs_off + rng.randint(0, 9)
-            end = end_off + rng.randint(0, 9)
-            will = will_off + rng.randint(0, 9)
+            end = end_fixed if end_fixed is not None else end_off + rng.randint(0, 9)
+            will = will_fixed if will_fixed is not None else will_off + rng.randint(0, 9)
             foe = eend
             outcome = "timeout"
             for rnd in range(1, 501):

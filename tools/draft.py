@@ -101,6 +101,32 @@ MAGIC_MAP = {
     "psychomancy": "Psychomancy",
     "evocation": "Evocation",
 }
+HIGHER_MAGIC_MAP = {
+    "thaumaturgy": "Thaumaturgy",
+    "telergy": "Telergy",
+    "physiurgy": "Physiurgy",
+    "theurgy": "Theurgy",
+    "visionary": "Visionary",
+    "necromancy": "Necromancy",
+}
+ALL_MAGIC_MAP = dict(MAGIC_MAP)
+ALL_MAGIC_MAP.update(HIGHER_MAGIC_MAP)
+
+
+def magic_predicate(name):
+    """Ink possession predicate for a Magick name (Book 4 aware).
+
+    Higher Magicks live in the separate engine HigherMagicks LIST,
+    so they must be gated with has_higher_magic(), never has_magic()
+    (which only searches the Lesser LIST). Lesser names return the
+    legacy has_magic() form unchanged, so Books 1-3 draft output is
+    byte-identical.
+    """
+    if name in HIGHER_MAGIC_MAP.values():
+        return "has_higher_magic(%s)" % name
+    return "has_magic(%s)" % name
+
+
 # P8: DISC_RE removed (unused; magic_of uses MAGIC_MAP direct).
 # P8: evaded/evading forms (Book1 0 new).
 EVADE_RE = re.compile(r"\bevade[sd]?\b|\bevading\b", re.IGNORECASE)
@@ -502,12 +528,16 @@ def parse_choice(inner):
 
 def magic_of(text):
     low = text.lower()
+    # Book 4 only: Higher Magick names join the search vocabulary.
+    # Books 1-3 keep the Lesser-only map, so their draft output is
+    # unchanged even where a Higher name occurs as an ordinary word.
+    _map = ALL_MAGIC_MAP if BOOK_ID == "04" else MAGIC_MAP
     if "lesser magick" not in low and "higher magick" not in low:
-        for k in sorted(MAGIC_MAP.keys(), key=len, reverse=True):
+        for k in sorted(_map.keys(), key=len, reverse=True):
             if re.search(r"\b" + re.escape(k) + r"\b", low):
                 # require discipline context to avoid false hits
                 if "magick" in low or "spell" in low:
-                    return MAGIC_MAP[k]
+                    return _map[k]
                 # Possession template: possess/have ... of <discipline>
                 # (Book 1 choice form; the magick/spell gate missed it).
                 if re.search(
@@ -516,11 +546,11 @@ def magic_of(text):
                     + r"\b",
                     low,
                 ):
-                    return MAGIC_MAP[k]
+                    return _map[k]
         return None
-    for k in sorted(MAGIC_MAP.keys(), key=len, reverse=True):
+    for k in sorted(_map.keys(), key=len, reverse=True):
         if re.search(r"\b" + re.escape(k) + r"\b", low):
-            return MAGIC_MAP[k]
+            return _map[k]
     return None
 
 
@@ -790,7 +820,8 @@ def rnt_modifier(bodies):
             disc = magic_of(dtxt)
             low = dtxt.lower()
             WB = chr(92) + "b"  # word-boundary backslash-b (avoid literal backslash)
-            n_magic = sum(1 for k in MAGIC_MAP if re.search(WB + re.escape(k) + WB, low))
+            _mm = ALL_MAGIC_MAP if BOOK_ID == "04" else MAGIC_MAP
+            n_magic = sum(1 for k in _mm if re.search(WB + re.escape(k) + WB, low))
             multi = n_magic > 1
             item_cond = (disc is None and "if" in low and "endurance" not in low)
             end_mod = "endurance" in low
@@ -806,7 +837,7 @@ def emit_rnt_roll(L, mod_amt, mod_magic, indent="", silent=False):
         L.append(f"{indent}~ temp roll = roll_rnt() + {mod_amt}")
     else:
         L.append(f"{indent}~ temp roll = roll_rnt()")
-        L.append(f"{indent}{{ has_magic({mod_magic}):")
+        L.append(f"{indent}{{ {magic_predicate(mod_magic)}:")
         L.append(f"{indent}    ~ roll = roll + {mod_amt}")
         L.append(f"{indent}}}")
     if silent:
@@ -1634,7 +1665,7 @@ def emit_knot(sid, sec, fl):
                     L.append("// silent RNT plain branches (boring turn-to, no stakes text)")
                 _g = choices[_gated_idx[0]]
                 _gd = magic_of(_g["full"])
-                L.append(f"{{has_magic({_gd}):")
+                L.append(f"{{{magic_predicate(_gd)}:")
                 L.append(f"    -> sect{_g['target']}")
                 diverts.append(_g["target"])
                 L.append("- else:")
@@ -1878,9 +1909,9 @@ def emit_knot(sid, sec, fl):
                 # Book3 P1: negation fallback (36/290 "do not possess/have X" -> not-gated, no softlock).
                 _low1 = c["full"].lower()
                 if "do not" in _low1 and ("possess" in _low1 or "have" in _low1):
-                    L.append(format_choice(f"{{not has_magic({d})}} ", lb, c['target']))
+                    L.append(format_choice(f"{{not {magic_predicate(d)}}} ", lb, c['target']))
                 else:
-                    L.append(format_choice(f"{{has_magic({d})}} ", lb, c['target']))
+                    L.append(format_choice(f"{{{magic_predicate(d)}}} ", lb, c['target']))
             else:
                 L.append(format_choice("", lb, c['target']))
             diverts.append(c["target"])
@@ -1918,7 +1949,7 @@ def emit_knot(sid, sec, fl):
 
     if fl["mandatory"]:
         d = fl["mandatory"]
-        L.append(f"{{has_magic({d}):")
+        L.append(f"{{{magic_predicate(d)}:")
         L.append(f"    -> sect{choices[0]['target']}")
         diverts.append(choices[0]["target"])
         L.append("- else:")
@@ -2012,9 +2043,9 @@ def emit_knot(sid, sec, fl):
             # Book3 P1: negation fallback (36/290 "do not possess/have X" -> not-gated, no softlock).
             _low2 = c["full"].lower()
             if "do not" in _low2 and ("possess" in _low2 or "have" in _low2):
-                cond = f"{{not has_magic({d})}} "
+                cond = f"{{not {magic_predicate(d)}}} "
             else:
-                cond = f"{{has_magic({d})}} "
+                cond = f"{{{magic_predicate(d)}}} "
         elif fl["nobles_gate"] and c is choices[0] and fl["nobles_thr"] is not None:
             cond = f"{{nobles >= {fl['nobles_thr']}}} "
         L.append(format_choice(cond, lb, c['target']))

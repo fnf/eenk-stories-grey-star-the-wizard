@@ -7,8 +7,13 @@
 // Mechanics encoded here are the series-level summary (verify against each
 // book's printed rules before gating):
 //   CS = RNT + 10, ENDURANCE = RNT + 20, WILLPOWER = RNT + 20
-//   (War of the Wizards: WILLPOWER fixed 50, ENDURANCE 30)
-//   choose 5 of 7 Lesser Magicks; Wizard's Staff is automatic (only weapon)
+//   (War of the Wizards: WILLPOWER fixed 50, ENDURANCE 30, CS still
+//   RNT + 10; see book04/rules.ink)
+//   choose 5 of 7 Lesser Magicks (War of the Wizards fresh: also
+//   choose 4 of 6 Higher Magicks, kept in the separate
+//   HigherMagicks LIST below -- never merged into LesserMagicks, as
+//   Higher-gated sections check both lists); Wizard's Staff is
+//   automatic (only weapon)
 //   Staff combat: each round choose a WILLPOWER spend (menu capped at 5,
 //   see the combat tunnel below); enemy ENDURANCE loss = CRT table value
 //   x WILLPOWER spent that round; Grey Star loss is the unscaled value
@@ -34,6 +39,13 @@ VAR gs_dead = 0
 
 LIST LesserMagicks = Sorcery, Enchantment, Elementalism, Alchemy, Prophecy, Psychomancy, Evocation
 VAR magicks = ()
+
+// Higher Magicks (War of the Wizards only; empty in Books 1-3).
+// Separate LIST from LesserMagicks on purpose: a Higher pick must
+// never satisfy a Lesser has_magic() gate and vice versa. Spelling
+// follows the Book 4 printed rules (see book04/decisions.log).
+LIST HigherMagicks = Thaumaturgy, Telergy, Physiurgy, Theurgy, Visionary, Necromancy
+VAR higher_magicks = ()
 
 VAR nobles = 0
 VAR meals = 0
@@ -94,6 +106,9 @@ VAR temp_cs_mod_rounds = 0
 // ---------- Magicks ----------
 === function has_magic(m) ===
 ~ return magicks ? m
+
+=== function has_higher_magic(m) ===
+~ return higher_magicks ? m
 
 === function can_cast() ===
 ~ return gs_willpower > 0

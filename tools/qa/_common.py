@@ -22,6 +22,7 @@ CHOICE_RE = re.compile(r"^\s*\+\s*(.*?)->\s*sect(\d+)")
 CHOICE_ANY_RE = re.compile(r"^\s*\+\s*(.*?)->\s*(\w+)")
 STITCH_RE = re.compile(r"^-\s*\((\w+)\)")
 HAS_MAGIC_RE = re.compile(r"has_magic\((\w+)\)")
+HAS_HIGHER_MAGIC_RE = re.compile(r"has_higher_magic\((\w+)\)")
 HASDISC_RE = HAS_MAGIC_RE  # legacy alias (has_disc checks); same has_magic regex semantics
 TODO_RE = re.compile(r"//\s*TODO\(([^)]+)\)")
 
@@ -37,9 +38,16 @@ def strip_ink_comment(line):
     return line[:i] if i >= 0 else line
 
 
-# Grey Star: choose 5 of 7 Lesser Magicks (Higher Magicks only in War of the Wizards).
+# Grey Star: choose 5 of 7 Lesser Magicks. War of the Wizards only:
+# also choose 4 of 6 Higher Magicks, kept in a SEPARATE vocabulary
+# (engine HigherMagicks LIST / has_higher_magic()); a Higher token in
+# a preset never satisfies a Lesser gate and vice versa. Books 1-3
+# configs set no Higher pick, so their preset sets are unchanged.
 MAGICKS = ["Sorcery", "Enchantment", "Elementalism", "Alchemy",
            "Prophecy", "Psychomancy", "Evocation"]
+HIGHER_MAGICKS = ["Thaumaturgy", "Telergy", "Physiurgy", "Theurgy",
+                  "Visionary", "Necromancy"]
+ALL_MAGICKS = MAGICKS + HIGHER_MAGICKS
 DISCS = MAGICKS  # legacy alias for ported QA helpers; prefer MAGICKS
 
 CHUNK_NAMES = ()  # no series-wide defaults; derive per-book from book.json

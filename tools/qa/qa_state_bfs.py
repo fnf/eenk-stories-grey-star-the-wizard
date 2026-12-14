@@ -1728,7 +1728,12 @@ class Model:
         if kind == "listhas":
             _k, lst, tok = ast
             if lst in ("disciplines", "magicks"):
-                return True, tok in preset
+                # A Higher token can never satisfy a Lesser LIST check.
+                return True, (tok in preset and tok in _common.MAGICKS)
+            if lst == "higher_magicks":
+                if tok in _common.HIGHER_MAGICKS:
+                    return True, tok in preset
+                return True, False
             if lst == "magnakai" or lst.endswith("_disciplines"):
                 if tok in _common.MAGICKS:
                     return True, tok in preset
@@ -1876,17 +1881,24 @@ class Model:
         _k, name, args = ast
         if name == "LIST_COUNT" and len(args) == 1 and args[0][0] == "var":
             lst = args[0][1]
-            if lst in ("disciplines", "magnakai", "magicks"):
+            if lst == "magicks":
+                return True, sum(1 for _t in preset if _t in _common.MAGICKS)
+            if lst == "higher_magicks":
+                return True, sum(1 for _t in preset if _t in _common.HIGHER_MAGICKS)
+            if lst in ("disciplines", "magnakai"):
                 return True, len(preset)
             self.unknown_cond.add("LIST_COUNT:%s" % lst)
             return False, None
         if name == "pack_used":
             self.unknown_cond.add("pack_used")
             return False, None
-        if name in ("has_magic",) or name.endswith("_has_magic"):
+        if name in ("has_magic", "has_higher_magic") or name.endswith("_has_magic") or name.endswith("_has_higher_magic"):
             tok = self._arg_token(args[0]) if args else None
+            _higher_call = "higher" in name
+            if tok and tok in _common.HIGHER_MAGICKS:
+                return True, (tok in preset) if _higher_call else False
             if tok and tok in _common.MAGICKS:
-                return True, tok in preset
+                return True, False if _higher_call else (tok in preset)
             self.unknown_cond.add("disc:%s:%s" % (name, tok))
             return False, None
         if depth < 2 and name in self.defs:
@@ -2843,16 +2855,16 @@ class Model:
         expanded template conditions."""
         def is_disc_atom(node):
             if node[0] == "listhas" and len(node) >= 3 and (
-                    node[1] in ("disciplines", "magnakai", "magicks")
+                    node[1] in ("disciplines", "magnakai", "magicks", "higher_magicks")
                     or node[1].endswith("_disciplines")):
                 return "atom"
             if node[0] == "call" and len(node) >= 3:
-                if node[1] == "has_magic" or node[1].endswith("_has_magic"):
+                if node[1] in ("has_magic", "has_higher_magic") or node[1].endswith("_has_magic") or node[1].endswith("_has_higher_magic"):
                     return "atom"
                 if node[1] == "LIST_COUNT":
                     for a in node[2]:
                         if isinstance(a, tuple) and a and a[0] == "var" \
-                                and a[1] in ("disciplines", "magnakai", "magicks"):
+                                and a[1] in ("disciplines", "magnakai", "magicks", "higher_magicks"):
                             return "count"
             return None
 
@@ -3072,14 +3084,33 @@ class Model:
             "executed": len(run_presets),
         }
 
-def book_configs():
+def book_configs(cfg=None):
     """Grey Star creation presets: every choose-5-of-7 Lesser Magick
     combination (C(7,5) = 21). Printed creation allows exactly 5 of
     the 7 Lesser Magicks, so illegal sizes (0/1/7) and random
     samples are not presets. Stat start ranges are seeded as
-    initial-state variants from qa_config creation_stat_corners."""
-    combos = list(itertools.combinations(_common.MAGICKS, 5))
-    return [("combo-%02d" % (i + 1), set(c)) for i, c in enumerate(combos)]
+    initial-state variants from qa_config creation_stat_corners.
+
+    Book 4 (cfg higher_preset_pick=4): the product of the fresh
+    Lesser combos with every choose-4-of-6 Higher combination
+    (21 x 15 = 315 presets; a preset set is the union, and the
+    has_magic/has_higher_magic evaluators above keep the two
+    vocabularies separate). Configs without higher_preset_pick
+    (Books 1-3) return the unchanged 21 Lesser-only presets."""
+    cfg = cfg or {}
+    lesser_pick = int(cfg.get("fuzz_preset_pick", 5) or 5)
+    combos = list(itertools.combinations(_common.MAGICKS, lesser_pick))
+    higher_pick = int(cfg.get("higher_preset_pick", 0) or 0)
+    if not higher_pick:
+        return [("combo-%02d" % (i + 1), set(c)) for i, c in enumerate(combos)]
+    higher_combos = list(itertools.combinations(_common.HIGHER_MAGICKS, higher_pick))
+    presets = []
+    idx = 0
+    for lesser in combos:
+        for higher in higher_combos:
+            idx += 1
+            presets.append(("combo-%03d" % idx, set(lesser) | set(higher)))
+    return presets
 
 
 def _book_label(book_dir, cfg):
@@ -3143,7 +3174,7 @@ def main():
     print("BOOK %s dir=%s" % (book, book_dir.name))
 
     model = Model(book_dir, cfg)
-    presets = book_configs()
+    presets = book_configs(cfg)
     model._compute_dominance()
     print("INFO rel_items=%d rel_flags=%d counters=%d nobles_cap=%d "
           "init_nobles=%s templates=%d nobles_dominated=%d dom_counters=%s "

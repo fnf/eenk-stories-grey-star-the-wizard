@@ -78,6 +78,7 @@ def main():
     three_stage_21 = bool(cfg.get("rnt21_three_stage", False))
     gs_model = bool(cfg.get("gs_combat_model", False))
     fuzz_preset_pick = int(cfg.get("fuzz_preset_pick", 0) or 0)
+    higher_preset_pick = int(cfg.get("higher_preset_pick", 0) or 0)
 
     DIVERT_RE = _common.DIVERT_RE
     CHOICE_RE = _common.CHOICE_RE
@@ -85,6 +86,7 @@ def main():
     CHOICE_ANY_RE = _common.CHOICE_ANY_RE
     STITCH_RE = _common.STITCH_RE
     HASDISC_RE = _common.HASDISC_RE
+    HAS_HIGHER_RE = _common.HAS_HIGHER_MAGIC_RE
     COMBAT_ANY_RE = re.compile(cfg.get("combat_call_re", r"->\s*combat\("))
 
     knots, order = _common.load_knots(book_dir)
@@ -116,6 +118,23 @@ def main():
     if end_off == 20:
         end_off = _mode_off(r"gs_end_max\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", 20)
     will_off = _mode_off_var("gs_willpower", 20)
+    # Fixed creation scores (War of the Wizards: WILLPOWER 50,
+    # ENDURANCE 30, no RNT): a bare positive literal assignment
+    # "~ gs_willpower = 50" at end of line. The = 0 creation resets
+    # and the veteran "= 50 + carried" formula do not match, and
+    # Books 1-3 (rolled scores) have no such literal, so their
+    # offsets are unchanged.
+    def _fixed_val(var):
+        vals = [int(x) for x in re.findall(
+            r"%s\s*=\s*(\d+)\s*$" % re.escape(var), _rules_txt, re.M)]
+        vals = [v for v in vals if v > 0]
+        return collections.Counter(vals).most_common(1)[0][0] if vals else None
+    will_fixed = _fixed_val("gs_willpower")
+    end_fixed = _fixed_val("gs_end")
+    if will_fixed is not None:
+        will_off = will_fixed
+    if end_fixed is not None:
+        end_off = end_fixed
     _nobles_vals = [int(x) for x in re.findall(
         r"\bnobles\s*=\s*roll_rnt\(\)\s*\+\s*(\d+)", _rules_txt)]
     _nobles_roll = bool(_nobles_vals) or bool(
@@ -255,7 +274,7 @@ def main():
                 if m:
                     cond_label = m.group(1)
                     tgt = int(m.group(2))
-                    dm = HASDISC_RE.search(cond_label)
+                    dm = HAS_HIGHER_RE.search(cond_label) or HASDISC_RE.search(cond_label)
                     disc = dm.group(1) if dm else None
                     gm = re.search(r"nobles\s*>=\s*(\d+)", cond_label)
                     nobles = int(gm.group(1)) if gm else None
@@ -275,7 +294,7 @@ def main():
                         if len(uniq) != 1:
                             continue
                         tgt = uniq[0]
-                    dm = HASDISC_RE.search(cond_label)
+                    dm = HAS_HIGHER_RE.search(cond_label) or HASDISC_RE.search(cond_label)
                     if dm:
                         if negation and "not has_magic" in cond_label:
                             disc = "!" + dm.group(1)
@@ -290,9 +309,9 @@ def main():
         has_rnt = "roll_rnt()" in txt
         has_mandatory = False
         mand_disc = None
-        if not choices and "has_magic" in txt and len(div_targets) == 2:
-            mm = HASDISC_RE.search(txt)
-            if mm and "{has_magic" in txt:
+        if not choices and ("has_magic" in txt or "has_higher_magic" in txt) and len(div_targets) == 2:
+            mm = HAS_HIGHER_RE.search(txt) or HASDISC_RE.search(txt)
+            if mm and ("{has_magic" in txt or "{has_higher_magic" in txt):
                 has_mandatory = True
                 mand_disc = mm.group(1)
         rnt_conds = re.findall(r"roll\d*\s*(<=|>=|>|<|==)\s*(\d+)", txt)
@@ -390,7 +409,9 @@ def main():
     _cb_var = sum(1 for v in info.values() for c in v["combats"]
                   if c["ecs"] is None or c["eend"] is None)
     _ev_var = sum(v["end_var"] for v in info.values())
-    print(f"STATEFUL census (info only): cs_off={cs_off} end_off={end_off} will_off={will_off} gs_model={gs_model} "
+    _fixed_note = (f" will_fixed={will_fixed} end_fixed={end_fixed}"
+                   if (will_fixed is not None or end_fixed is not None) else "")
+    print(f"STATEFUL census (info only): cs_off={cs_off} end_off={end_off} will_off={will_off} gs_model={gs_model}{_fixed_note} "
           f"nobles_roll={_nobles_roll} nobles_off={nobles_off} nobles_cap={nobles_cap} "
           f"crt={'ok' if crt_enemy else 'MISSING'} combats={_cb_total} "
           f"combat_var={_cb_var} end_var_lines={_ev_var}")
@@ -552,8 +573,10 @@ def main():
         cur = start
         if stateful:
             st = {"cs": cs_off + rng.randint(0, 9),
-                  "willpower": will_off + rng.randint(0, 9),
-                  "end_max": end_off + rng.randint(0, 9),
+                  "willpower": (will_fixed if will_fixed is not None
+                                else will_off + rng.randint(0, 9)),
+                  "end_max": (end_fixed if end_fixed is not None
+                              else end_off + rng.randint(0, 9)),
                   "nobles": (nobles_off + rng.randint(0, 9)) if _nobles_roll else 0,
                   "meals": 1}
             st["end"] = st["end_max"]
@@ -694,8 +717,22 @@ def main():
         # Magick set (21). Empty/singleton presets are not legal and
         # softlock by construction at fully-gated hub sects (cf.
         # qa_state_bfs Phase 5a preset adaptation).
-        for combo in itertools.combinations(discs, fuzz_preset_pick):
-            configs.append(("choose%d-%s" % (fuzz_preset_pick, "+".join(combo)), set(combo)))
+        if higher_preset_pick:
+            # Book 4 fresh characters: choose-5-of-7 Lesser AND
+            # choose-4-of-6 Higher (21 x 15 presets; the unified set
+            # is checked against has_magic/has_higher_magic tokens
+            # separately by the walk's disc parsing).
+            for combo in itertools.combinations(discs, fuzz_preset_pick):
+                for hcombo in itertools.combinations(
+                        _common.HIGHER_MAGICKS, higher_preset_pick):
+                    configs.append((
+                        "choose%d+%d-%s+%s" % (
+                            fuzz_preset_pick, higher_preset_pick,
+                            "+".join(combo), "+".join(hcombo)),
+                        set(combo) | set(hcombo)))
+        else:
+            for combo in itertools.combinations(discs, fuzz_preset_pick):
+                configs.append(("choose%d-%s" % (fuzz_preset_pick, "+".join(combo)), set(combo)))
     else:
         configs.append(("all-empty", set()))
         configs.append(("all-full", set(discs)))

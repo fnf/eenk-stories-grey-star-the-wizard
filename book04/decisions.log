@@ -1,0 +1,329 @@
+Grey Star Book 4 - decisions log
+Plain-text rulings for the Book 4 port. Short rule facts only; no book prose.
+
+(a) Combat Results Table byte-identity [Phase 1]
+    Book 4 crtneg.png/crtpos.png are byte-identical to the
+    Books 1-3 OCR-verified pair (MD5 neg
+    a54a501624d2fa07059f895307abf8fa, pos
+    f793e921ef0c4b3e0bbc1eed6a15d3e6, re-verified Phase 1 against
+    all four books' loose source files). engine/crt.ink (sha256
+    016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1)
+    is therefore reused unchanged; no new OCR for this book.
+    Source sect files verified Phase 1: 360 files, ids 1-360 with
+    no missing or extra ids.
+
+(b) Veteran carryover [Phase 1]
+    COMBAT SKILL: both readings offered (Book 3 hybrid) -- retain
+    the carried score by stepper (range 10-19, default 15), or
+    re-roll all COMBAT SKILL anew (RNT + 10). WILLPOWER (either CS
+    path): 50 + the final carried WILLPOWER score, entered by
+    stepper (range -20 to 40, default 0; range mirrors the Book 2
+    final-WILLPOWER stepper). ENDURANCE (either CS path): 30 + the
+    final carried ENDURANCE score (stepper range 0-29, default 0),
+    with gs_end_max set to that total. Lesser Magicks: keep the
+    prior five (entered by pick, as in Books 2-3) and choose one
+    additional (6 total). Higher Magicks: the printed veteran
+    scope is five Higher Magicks; since no Higher Magick can arise
+    from Books 1-3, the implementation first offers a prior-pick
+    loop (enter any Higher Magick already held, or Done for none)
+    and then takes picks until five Higher Magicks are held in
+    total, keyed on the held count so prior entries can only
+    shorten the pick loop. Fresh creation stays 5 Lesser + 4
+    Higher. Equipment: keep-all onto a fresh chart by take/leave
+    toggles (Book 3 style), Backpack and Herb Pouch contents
+    included, backpack/pouch caps (8 each) enforced at the toggles,
+    counted items (doses, vials, leaves, pipes, second-and-later
+    medallions, Senara units, Copper Coins) by cap-checked
+    steppers, Nobles reset to 0, and no fresh issue of Staff, Map
+    or Meals. The only fresh-issue exceptions are a Herb Pouch
+    granted with starting contents when Alchemy is the new sixth
+    Lesser Magick, or when Alchemy is not held but Theurgy is
+    selected (newly or as a prior entry); pouch-content keeps are
+    offered only when Alchemy was among the prior five. The
+    Moonstone choice (entry (d)) is also made on this path: the
+    Moonstone is this book's start item, not a prior-book keep.
+
+(c) Fresh creation [Phase 1]
+    New characters roll only COMBAT SKILL (RNT + 10, 10-19).
+    WILLPOWER is fixed at 50 and ENDURANCE fixed at 30 with
+    gs_end_max = 30 at creation (the cap thereafter moves only if
+    a section rule raises gs_end_max itself). They choose 5 of 7
+    Lesser Magicks and 4 of 6 Higher Magicks (Thaumaturgy, Telergy,
+    the weather Higher Magick spelled as in the printed rules,
+    Theurgy, Visionary, Necromancy -- a separate engine LIST,
+    never merged into Lesser Magicks), and start with Staff + Map
+    + 4 Meals + 0 Nobles, a Herb Pouch iff Alchemy or Theurgy
+    (2 empty Vials, Saltpetre, Sulphur; pouch maximum 8), plus the
+    Moonstone (entry (d)). No creation gift in this book.
+
+(d) Moonstone start item [Phase 1]
+    Every character (fresh or veteran) chooses once at creation
+    whether the Moonstone is carried in hand (no Backpack slot) or
+    in the Backpack (1 slot, counted by backpack_count() only
+    while gs_moonstone_in_backpack != 0). Single LIST home is
+    BackpackItems (membership = held). The location is then fixed:
+    it is not freely switchable in play unless a section text
+    requires a move, which Phase 2 codes at that site. Uses are
+    tracked in gs_moonstone_uses, incremented by Phase 2 at each
+    coded use site (the Dimension Door use is the tracked example;
+    its WILLPOWER cost is coded at the site, not here).
+
+(e) Signal census and adjustments vs Books 1-3 [Phase 1]
+    Phase 1 census over the 360 section files (sections carrying
+    each signal, counts only, ingest whitespace-collapsed method):
+    death (word boundary) 22, combat skill 39, magic umbrella 101,
+    sorcery 13, enchantment 7, elementalism 8, alchemy 2, prophecy
+    9, psychomancy 3, thaumaturgy 26, telergy 5, the weather Higher
+    Magick 10, theurgy 4, visionary 7, necromancy 10, willpower
+    122, endurance 72, nobles 4, rnt 10, evasion (word boundary)
+    20; meal 0, evocation 0, gold (word boundary) 0. Adjustments:
+    meal, evocation and gold signals dropped (0 sections each);
+    evocation also stays out of the magic umbrella keywords (Book
+    3 precedent). The magic umbrella keeps the Book 3 keyword set
+    (101 sections); each Higher Magick is added as its own named
+    signal instead of joining the umbrella. The combat signal is
+    the phrase "combat skill" only, never bare "combat". Death and
+    evasion stay word-boundary. Currency stays Nobles (no gold
+    var). Phase 3 adjudicates any flavour-only signal sects
+    (signal_nocode_allow) from the final chunks.
+
+(f) Mechanics carried into Phase 2 [Phase 1]
+    Mandated-magic shortfall (series ruling (a2), sect 175 class;
+    Book 4 sites include sects 104/112/139/193 and the general
+    footnote treatment): at every mandated cast where WILLPOWER may
+    be short, Phase 2 offers BOTH choices -- subtract the full cost
+    (WILLPOWER may go negative), or pay the shortfall with
+    ENDURANCE at 2 END per point lacking (gs_willpower set to 0,
+    END clamped to a minimum of 1, engine pay_shortfall_with_end).
+    The Book 4 literal death payment is not hard-coded. Sword,
+    spear and dagger pickups are generic side weapons (the engine
+    side-weapon flag / Jewelled Dagger handling); no bonus is
+    invented for named side weapons. Phinomel Pods: each pod thrown
+    in gives a permanent +1 COMBAT SKILL (gs_cs += 1 at the site,
+    pod removed; counted item phinomel_pods, Backpack home).
+    Tarama Seeds: each seed casts exactly one spell, or powers the
+    Staff outside close combat, for free; seeds are never a
+    close-combat WILLPOWER spend (Special home, counted in
+    tarama_seeds, no Backpack/Herb Pouch slot). Close combat itself
+    is unchanged: Staff WILLPOWER spends x CRT with enemy loss
+    scaled and Grey Star loss unscaled, CS -6 without Staff magic
+    (-8 bare-handed), evasion handling as in Books 1-3. Meals and
+    death handling are likewise identical to Books 1-3.
+
+(g) Phase 1 scaffold scope; cover and illustrations [Phase 1]
+    Created fresh: book.json, rules.ink, qa_config.py, build.sh,
+    README.md, decisions.log, and tools/enrich_p1.py /
+    enrich_p2.py as no-op stubs on the shared gs_common harness
+    skeleton (they load and census the chunks and write nothing;
+    the real passes are Phase 2). No ingest, draft, enrich or build
+    run for this book, no converter edit and no commit are part of
+    this phase. Shared-engine/tool changes made for this scaffold:
+    HigherMagicks as a separate engine LIST with
+    has_higher_magic(); draft.py Higher-name recognition for book
+    04 with has_higher_magic() emission (Books 1-3 draft output
+    unchanged); qa _common Higher vocabulary; qa_state_bfs and
+    qa_fuzz Lesser x Higher preset products; qa_fuzz/qa_montecarlo
+    fixed-score (bare literal) creation parsing alongside the
+    rolled-offset parsing. Books 1-3 are regression-built after
+    these changes.
+    Cover/illustrations (TOOLCHAIN.md media rules): book.json
+    cover_src/cover_epub pin the loose real front cover in the
+    materials book dir (the American front fetched by the download
+    tooling, verified present locally Phase 1: one cover file,
+    630x1020) with the EPUB name as the preferred source, exactly
+    as in Books 1-3 -- interior art is never a cover fallback.
+    draft.py emits an IMAGE marker at the source position of each
+    illustration section (20 sections, ill1..ill20 sequential, no
+    small art files in this book); qa_config.py pins the scaffold
+    census target at 20 markers / 20 files for Phase 3 to
+    re-measure from the drafted chunks. The cover file itself is
+    local materials and is never committed.
+    Provisional qa_config.py values for Phase 3 to measure: all
+    expected_combat_*/expected_rnt_* fingerprints and
+    expected_gated_count are None; expected_image_* (20/20) and
+    expected_terminals (24 sects) are Phase 1 source-census pins
+    to re-verify from final chunks; directed knot/choice asserts
+    are empty until the Phase 2 passes exist. expected_crt_sha256
+    is final (entry (a)).
+
+(h) Phase 2 enrich rulings and verification [Phase 2]
+    Footnote map by number: 1-5 rules opener, 6-7 powers,
+    8-10 equipment, 11-12 sect25, 13 sect47, 14 sect104,
+    15 sect112, 16 sect139, 17 sect145, 18 sect193, 19 sect328,
+    20 sect331, 21 sect336, 22 sect355, 23 passing. Section-
+    footnote handling coded in Phase 2: sect25 split-take
+    pickups; sect47 choice gate to sect88 (WILLPOWER floor 2);
+    sects 104/112/139/193 mandated splits below (sect175 is the
+    general mandated site); sect328 teleport legs (Thaumaturgy
+    cost 2 / Moonstone cost 4, each with its gate); sects
+    331/336 split-take pickups with the sect355 route gated on
+    phinomel_pods > 0 (sect359 leg on phinomel_pods == 0);
+    sect355 Phinomel use below. Sect145 has no separate pass:
+    it is the target of the sect92 Moonstone branch (cost 1,
+    one tracked Moonstone use).
+    Moonstone / Dimension Door at sect12: three legs, all to
+    sect39 -- Thaumaturgy (has_higher_magic gate, WILLPOWER
+    >= 2, spend 2); Temeris Potion flag consumed, no WILLPOWER
+    spend; Moonstone Dimension Door ((backpack_items ?
+    Moonstone) and WILLPOWER >= 4, spend 4, gs_moonstone_uses
+    + 1). Chunk census (increments): gs_moonstone_uses + 1 at
+    14 sites (sects 5, 12, 21, 92, 180, 190, 209, 328 x1 each;
+    sects 112 and 139 x3 each, one per mandated leg).
+    Mandated-magic shortfall (ruling (a2), entry (f)):
+    costs by sect {104: 2, 112: 1, 139: 1, 175: 9, 193: 2}.
+    Where WILLPOWER may be short, BOTH choices are offered --
+    spend the full cost (WILLPOWER may go negative), or
+    pay_shortfall_with_end (WILLPOWER set to 0, ENDURANCE
+    -2 per point lacking, ENDURANCE clamped to a minimum
+    of 1 by the engine function) -- gathering at
+    pay<sect>_done before the original divert. Sect104 first
+    fades gs_protection; sects 112/139 are also Moonstone
+    mandated sites (one tracked use per leg). Five
+    pay_shortfall_with_end sites in the chunks.
+    Phinomel Pods: pickups grant 9 (sect11), 6 (sect16) and
+    3 (sect40) pods (counted item, Backpack home); at sect355
+    a held pod count gives a permanent +1 COMBAT SKILL per
+    pod (gs_cs += phinomel_pods), pods then set to 0 and the
+    PhinomelPod Backpack entry removed. Chunk census:
+    phinomel_pods occurrences 44.
+    Tarama Seeds: pickup by split-take at sects 331/336
+    (+2 seeds, Special home, no Backpack/Herb Pouch slot);
+    free out-of-combat seed choices only (sect347 legs to
+    sects 338/332 and sect358 leg to sect157, decrementing
+    tarama_seeds, Special entry removed at 0, no WILLPOWER
+    spend). Close-combat exclusion: no tarama_seeds gate or
+    spend in any combat knot (seed sects 331/336/347/358 carry
+    no combat call); seeds never pay a close-combat WILLPOWER
+    spend. Chunk census: tarama_seeds occurrences 21.
+    Generic side weapons: OtherWeapon / SilverKnife / Spear
+    pickups set gs_side_weapon = 1 (JewelledDagger sets
+    has_dagger = 1 as well); no bonus is invented for any
+    named side weapon. Chunk census: gs_side_weapon
+    occurrences 8 (sect25 x6, sect29 x2).
+    Illustrations and cover: 20 IMAGE markers ill1..ill20
+    sequential at sects 1, 23, 39, 61, 67, 121, 131, 139, 147,
+    186, 201, 216, 242, 254, 270, 289, 316, 328, 342, 352,
+    with 20 matching PNG files beside the chunks (0 missing).
+    build/full/cover.jpg is present as a real front cover
+    (480x800 JPEG, distinct bytes and size from ill1.png,
+    386x641) -- not an interior-art fallback.
+    Verification (Phase 2 final): py_compile of enrich_p1,
+    enrich_p2 and qa_config passes; check_no_local_paths
+    passes. Enrich rerun (enrich_p1, enrich_p2, then
+    fix_bold_cond --book 04) is byte-identical on all three
+    section chunks (enrich_p1 all zero except the 2 verified
+    evade-rounds asserts; enrich_p2 all zero; bold sections
+    fixed 0); TODO census 0 in all three chunks. Inklecate
+    compile of the assembled book exits 0 and reproduces
+    book04_full.json byte-identically (559390 B). No Phase 3
+    fingerprint is pinned here: expected_combat_*,
+    expected_rnt_* , expected_combat_params and
+    expected_gated_count in qa_config.py remain None for
+    Phase 3 to measure.
+(i) Phase 3 measured fingerprints, asserts, fixes and gate
+    results [Phase 3]
+    Measured from final chunks and pinned in qa_config.py:
+    combat 36 knots / 36 blocks, sects 28, 33, 51, 72, 78, 82,
+    87, 111, 123, 126, 128, 129, 131, 152, 161, 166, 184, 202,
+    216, 221, 226, 233, 235, 236, 244, 256, 264, 265, 269, 270,
+    288, 296, 302, 317, 342, 345; RNT 10 knots, sects 3, 4, 62,
+    148, 149, 238, 255, 259, 295, 318; combat params pinned
+    per sect (evasion-allowed sects 28/123/216 only;
+    cross-checked against the montecarlo cells). Gated-choice
+    census 71 knots (includes the sect310 sum gates below).
+    Re-verified unchanged on final chunks: terminals 24 sects
+    (entry (g) list) and the CRT sha256 (entry (a)); images
+    20 markers / 20 files, 0 missing.
+    Directed asserts added (knot/choice/ordered): mandated
+    shortfall sects 104/112/139/175/193 (costs 2/1/1/9/2,
+    pay_shortfall_with_end lines, pay<N>_done gathers, sect104
+    protection fade before the spend choices); Moonstone
+    Dimension Door sect12 (Thaumaturgy 2 / Temeris flag /
+    Moonstone 4 legs) and gs_moonstone_uses increments at
+    sects 5/12/21/92/180/190/209/328 x1 and 112/139 x3 each
+    (presence pinned; multiplicity by census); Phinomel
+    pickups sects 11/16/40 and the sect355 permanent gain
+    (gs_cs += phinomel_pods, pods set 0, PhinomelPod entry
+    removed); Tarama free legs sect347 (to 338/332) and
+    sect358 (to 157) plus pickups sects 331/336 (+2 each) --
+    exclusion census: tarama_seeds tokens occur only in
+    sects 331/336/347/358, in no combat knot; Higher gates
+    pinned at sects 12/19/81/203/328/347; gs_protection set
+    pinned at sects 19/91 (set-1 token census sects
+    8/19/84/91/294), fade at 104, ignore-losses combats at
+    sects 161/184/233; generic side weapons at sects 25/29
+    (gs_side_weapon = 1); sect170 conditional costs for
+    sect165 (Thaumaturgy 1 / Sorcery 2, MindGem gate);
+    stat-total RNT formulas and thresholds (sect4 bands
+    50/30, sect62 12, sect238 13, sect259 12, sect318 25).
+    Allows/skips (each sect-specific, measured):
+    rnt_mix_skip [4,62,238,259,318] -- stat-total shapes
+    (roll added to gs_end and/or gs_willpower, total
+    thresholded), pinned by the asserts above, Book 3
+    precedent; rnt_bespoke_skip [] (no bypass/parity shape).
+    mech_untodoed_allow [157,165,332,338] -- body restates a
+    cost coded inbound (157 at the 358 spend-1/free-seed
+    legs; 165 at the 170 conditional legs; 332/338 at the
+    347 spend/free-seed legs); no second charge at target.
+    signal_nocode_allow nobles [43,201,206,297] -- adjective
+    sense only, no currency delta (agrees with the entry (h)
+    NOBLES_DROP_SECTS census). choice_many_allow [] (max 6
+    choices, sect9); orphan_allow [] (360/360 reachable);
+    combat signal-only sects 331/336/355 are info-only (no
+    combat call at those route/pickup sects).
+    Bugs fixed in book04/tools/enrich_p2.py only (no shared
+    engine/tool change): 6 uncoded body effects added --
+    sects 133/303/304/324 willpower spend 2, sect38 endurance
+    gain 1, sect127 endurance loss 1 (unconditional body
+    costs with no inbound spend); sect310 sum-threshold
+    choices gated as (gs_end + gs_willpower) > 10 / <= 10
+    (test only, no chart change; Books 1-3 sum-choice
+    precedent); long-knot pagination for sects
+    1/25/38/201/260/282/298/312/328 (the 9 measured
+    over-limit knots; pages at most 1150 chars, Book 3
+    pattern). Gate results (full build exit 0, all 10 PASS):
+    qa_full PASS (combat 36/36, RNT 10, gated 71, readability
+    0 over-limit); qa_state_bfs strict PASS (315 presets,
+    visited/expansions 198675, capped 0, graph_only 0,
+    softlock_risk 0, starve 0; widened 33, all pagination
+    page-divert/tunnel-continuation tokens); qa_ink_harness
+    PASS; qa_fuzz PASS (visited 332/360 sampling, RNT_UNIT
+    10/10 static); qa_montecarlo PASS (overall win 84%,
+    72000 trials); qa_exploit_cycles PASS (flagged 0);
+    qa_gaps PASS; qa_unvisited PASS (360/360); qa_detail
+    PASS; qa_signals PASS. Enrich rerun after the fixes is
+    all-zero and byte-identical on the three chunks (sha256
+    9454addb..., 7e8cb453..., f86610a7...);
+    check_no_local_paths passes. No converter item, no .bin
+    hash pin and no commit in this phase.
+(j) Phase 4 deterministic double build, media and converter
+    [Phase 4]
+    Two consecutive full builds, both
+    `python tools/build.py --book 04 --with-media`, with
+    SOURCE_DATE_EPOCH=1797202637 pinned in the shell (HEAD
+    8fe896f committer time; INKLECATE / INKCPP_CL likewise
+    shell-only env vars) for both runs, each exit 0. Both runs
+    comparable --with-media builds (a plain run would carry a
+    different header media flag): .bin 502560 B, sha256
+    c77b1cae81eebd8444114a8327dd8c1d6a082719555655a431f79ba317127f75
+    on run 1 and run 2, identical; .media 662660 B, sha256
+    4946b999bef1db53c092f845247639a4d9f2e4607724df4b6b9c5fd8ae07946a
+    on run 1 and run 2, identical (22 entries); no .eenk
+    (--with-media only, not --with-eenk). Gate summary both
+    runs: all 10 QA scripts PASS (qa_full combat 36/36, RNT
+    10, gated 71, terminals 24; qa_state_bfs 315 presets,
+    198675 visited, graph_only 0, capped 0; qa_fuzz PASS;
+    qa_montecarlo 72000 trials, win 84%; qa_exploit_cycles
+    flagged 0; qa_gaps, qa_unvisited, qa_detail, qa_signals,
+    qa_ink_harness PASS).
+    Media check (inside both shipping builds, plus
+    standalone): package_media --check PASS, Images 20 inline
+    + cover=cover.jpg thumbnail=cover.jpg, 0 missing. Census:
+    cover.jpg present as a real front cover (480x800 JPEG,
+    170364 B, sha256 prefix c00c8a44) distinct in bytes and
+    size from ill1.png (386x641, 33538 B); ill1..ill20.png
+    20/20 present. Converter: eenk-converter.json item 04
+    added (Book 4: War of the Wizards, greystar04, fresh
+    lastUpdateTime 2026-12-14T07:59:39Z, not copied from
+    items 01-03); JSON parses, items 01-04.
+    check_no_local_paths passes. No commit in this phase.

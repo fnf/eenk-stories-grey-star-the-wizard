@@ -311,7 +311,7 @@ def main():
             # P6: +B5 tokens (mirror qa_config mech_code_re; INFO-only, B4 33->36 precedent). P10: +b6_ (nobles skipped, would drift B2/B5 counts).
             if ln.strip().startswith("+") and any(
                 k in ln for k in (
-                    "has_magic", "rank_", "has_torch", "has_firesphere",
+                    "has_magic", "has_higher_magic", "rank_", "has_torch", "has_firesphere",
                     "has_pick", "has_badge", "b4_has_dval", "b4_visited_gorn",
                     "has_the staff", "special ?",
                     "weapons ?", "pack ?", "has_backpack",
