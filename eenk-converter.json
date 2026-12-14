@@ -41,6 +41,10 @@
           "url": "https://www.projectaon.org/en/xhtml/gs/01gstw/01gstw.zip",
           "dest": "01 - Grey Star the Wizard/01gstw.xhtml.zip",
           "extractTo": "01 - Grey Star the Wizard/xhtml"
+        },
+        {
+          "url": "https://gamebooks.org/gallery/wolw1a.jpg",
+          "dest": "01 - Grey Star the Wizard/cover.jpg"
         }
       ]
     },
@@ -59,6 +63,10 @@
           "url": "https://www.projectaon.org/en/xhtml/gs/02tfc/02tfc.zip",
           "dest": "02 - The Forbidden City/02tfc.xhtml.zip",
           "extractTo": "02 - The Forbidden City/xhtml"
+        },
+        {
+          "url": "https://gamebooks.org/gallery/wolw2a.jpg",
+          "dest": "02 - The Forbidden City/cover.jpg"
         }
       ]
     },
@@ -77,6 +85,10 @@
           "url": "https://www.projectaon.org/en/xhtml/gs/03btng/03btng.zip",
           "dest": "03 - Beyond the Nightmare Gate/03btng.xhtml.zip",
           "extractTo": "03 - Beyond the Nightmare Gate/xhtml"
+        },
+        {
+          "url": "https://gamebooks.org/gallery/wolw3a.jpg",
+          "dest": "03 - Beyond the Nightmare Gate/cover.jpg"
         }
       ]
     },
@@ -95,6 +107,10 @@
           "url": "https://www.projectaon.org/en/xhtml/gs/04wotw/04wotw.zip",
           "dest": "04 - War of the Wizards/04wotw.xhtml.zip",
           "extractTo": "04 - War of the Wizards/xhtml"
+        },
+        {
+          "url": "https://gamebooks.org/gallery/wolw4a.jpg",
+          "dest": "04 - War of the Wizards/cover.jpg"
         }
       ]
     }

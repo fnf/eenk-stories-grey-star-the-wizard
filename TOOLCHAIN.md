@@ -86,7 +86,13 @@ with no manifest item and PA hosts only a vector `cover.svgz`, so
 no Project Aon raster cover exists. Interior art is never
 substituted as a cover: `ill1.png` is not a fallback (a missing
 cover warns, drops any stale build cover, and shipping media
-builds need the fetched cover). British Beaver Books fronts are
+builds need the fetched cover). The converter manifest lists the
+same gamebooks.org front per book as a `cover.jpg` download
+(`items[*].downloads`): eenky never runs `download_materials.py`,
+it only fetches manifest downloads before `build.py`, and the
+Project Aon EPUB/XHTML carry no raster cover — without that entry
+`draft.py` warns, writes a dangling `@cover cover.jpg`, and
+eenky's packer fails. British Beaver Books fronts are
 the same gallery's `wolwNb.jpg` scans if that ruling ever changes
 (one suffix in `COVER_SOURCES`). Refresh/repair covers alone with
 `tools/download_materials.py --covers-only` (or `./download_books.sh
