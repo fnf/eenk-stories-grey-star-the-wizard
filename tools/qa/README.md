@@ -69,8 +69,9 @@ Exit codes: 0 pass (or SKIP), 1 genuine violation, 2 usage/env error.
   RNT partition violations, `mech_untodoed` (minus ALLOW), danger /
   notice legs listed in config, expected combat/RNT counts and lists,
   missing compiled JSON, bold phantom, intro shape, any remaining
-  TODO. Readability is
-  INFO-only unless the book config sets `readability_fail`.
+  TODO, gated-count census mismatch (when `expected_gated_count`
+  is pinned). Readability is INFO-only unless the book config
+  sets `readability_fail`.
 - `qa_fuzz` FAILS on: walk softlocks, static RNT_UNIT misses.
   Coverage and walk statistics are INFO-only (directed tests are
   skipped for Book 1: `DIRECTED_SKIPPED=OK`).

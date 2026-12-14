@@ -18,7 +18,8 @@ FAIL (genuine violations, minus explicit per-book ALLOW):
   todo (any TODO(..) remaining in sections_*.ink),
   image census/missing (media round: pinned marker/file counts when
   expected_image_* set; any referenced PNG absent beside the chunks).
-INFO (never fails): terminals, fanout, gated/continue, checkpoint missing,
+  gated census (expected_gated_count pin when set).
+INFO (never fails): terminals, fanout, continue, checkpoint missing,
   restore counts, readability stats, mech suppressed.
 """
 import argparse
@@ -331,10 +332,14 @@ def main():
                 gated_knots.append(sid)
                 break
     print(f"GATED_CHOICE knots count={len(gated_knots)} list={sorted(gated_knots)}")
-    # P10: INFO-only drift WARN (not FAIL, to avoid brittle; B5 expects 46).
+    # Gated census is a FAIL when the book pins expected_gated_count
+    # (promoted from INFO WARN after all four books' counts were
+    # re-verified current; a stale pin once shipped in Book 4 (m)
+    # because the WARN did not gate).
     exp_gated = cfg.get("expected_gated_count")
     if exp_gated is not None and len(gated_knots) != exp_gated:
-        print(f"WARN: gated count {len(gated_knots)} != expected {exp_gated} (INFO-only, not FAIL)")
+        print(f"FAIL: gated count {len(gated_knots)} != expected {exp_gated}")
+        fails.append("gated_count")
 
     continue_knots = []
     for sid, lines in knots.items():

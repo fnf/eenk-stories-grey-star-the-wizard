@@ -96,9 +96,9 @@ def run_book(book):
 
 
 def main(argv=None):
-    """CLI: --book 01 (repeatable for future books)."""
+    """CLI: --book NN (repeatable; 01-04)."""
     ap = argparse.ArgumentParser(description='Prune useless CHECKPOINTs.')
-    ap.add_argument('--book', action='append', choices=['01'], default=[],
+    ap.add_argument('--book', action='append', choices=['01', '02', '03', '04'], default=[],
                     help='book number (repeatable)')
     args = ap.parse_args(argv)
     if not args.book:

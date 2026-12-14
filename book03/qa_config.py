@@ -497,7 +497,7 @@ QA = {
     # review round (j) floor additions + 8 guard hubs in (k);
     # sect 278's blessed
     # partition gates are outside the qa_full token list and do
-    # not count). INFO-only warn in qa_full, kept accurate.
+    # not count). FAIL pin in qa_full (promoted from INFO warn).
     "expected_gated_count": 105,
     # Media round (m): inline illustration census from the
     # source (39 IMAGE markers, 30 unique files: 20 ill + 10

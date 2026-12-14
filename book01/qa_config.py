@@ -121,8 +121,8 @@ QA = {
     # re-measured 28 in review round 2 (sects 38/58 gained gated
     # Store choices); re-measured 56 in review round 3 (qa_full
     # token list now includes the Grey Star gate tokens, and the
-    # round-3 possession gates added gated knots). INFO-only warn
-    # in qa_full, kept accurate.
+    # round-3 possession gates added gated knots). FAIL pin in
+    # qa_full (promoted from INFO warn; kept accurate).
     "expected_gated_count": 56,
     # --- qa_state_bfs (Phase 5a) ---
     # Strict mode wired (review round (k)): the pipeline run exits 1
