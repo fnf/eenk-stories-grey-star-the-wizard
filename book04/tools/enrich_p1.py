@@ -113,7 +113,7 @@ EVADE_DEFERRED = {60: 286, 114: 106, 125: 129}
 IMMUNITY_SECTS = (211, 217)
 
 CHOICE_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*->\s*sect(\d+)\s*$"
 )
 COMBAT_RE = re.compile(
     r'-> combat\(("[^"]*")\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)'
@@ -209,7 +209,7 @@ def pass_one_link_other(data, sids):
 # --- nav-mech: coded gates / branch spends on choices ---
 
 def _branch_choice(label, target, cond, body):
-    lines = ["+ {%s} [%s] **%s**" % (cond, label, label)]
+    lines = ["+ {%s} [%s] **%s**<br>" % (cond, label, label)]
     lines += ["    " + b for b in body]
     lines.append("    -> sect%d" % target)
     return lines
@@ -264,7 +264,7 @@ def pass_nav_mech(data, sids):
             for i, p in choices:
                 if (sid, p["target"]) in NAV_POTION_GATES and not p["cond"]:
                     replacements[i] = [
-                        "+ {gs_invuln_potion != 0} [%s] **%s** -> sect%d"
+                        "+ {gs_invuln_potion != 0} [%s] **%s**<br> -> sect%d"
                         % (p["label"], p["label"], p["target"])
                     ]
                     applied = True

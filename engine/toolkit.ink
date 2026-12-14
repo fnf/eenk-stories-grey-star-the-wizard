@@ -282,27 +282,27 @@ VAR temp_cs_mod_rounds = 0
 ~ temp foe_multiplier = 1
 ~ temp evading = 0
 Choose how to fight this round.
-+ {not staff_lost and gs_willpower >= 1} [Spend 1 WILLPOWER on the Staff.] **Spend 1 WILLPOWER on the Staff.**
++ {not staff_lost and gs_willpower >= 1} [Spend 1 WILLPOWER on the Staff.] **Spend 1 WILLPOWER on the Staff.**<br>
     ~ eff_cs = eff_base
     ~ willpower_spend = 1
     ~ foe_multiplier = 1
-+ {not staff_lost and gs_willpower >= 2} [Spend 2 WILLPOWER on the Staff.] **Spend 2 WILLPOWER on the Staff.**
++ {not staff_lost and gs_willpower >= 2} [Spend 2 WILLPOWER on the Staff.] **Spend 2 WILLPOWER on the Staff.**<br>
     ~ eff_cs = eff_base
     ~ willpower_spend = 2
     ~ foe_multiplier = 2
-+ {not staff_lost and gs_willpower >= 3} [Spend 3 WILLPOWER on the Staff.] **Spend 3 WILLPOWER on the Staff.**
++ {not staff_lost and gs_willpower >= 3} [Spend 3 WILLPOWER on the Staff.] **Spend 3 WILLPOWER on the Staff.**<br>
     ~ eff_cs = eff_base
     ~ willpower_spend = 3
     ~ foe_multiplier = 3
-+ {not staff_lost and gs_willpower >= 4} [Spend 4 WILLPOWER on the Staff.] **Spend 4 WILLPOWER on the Staff.**
++ {not staff_lost and gs_willpower >= 4} [Spend 4 WILLPOWER on the Staff.] **Spend 4 WILLPOWER on the Staff.**<br>
     ~ eff_cs = eff_base
     ~ willpower_spend = 4
     ~ foe_multiplier = 4
-+ {not staff_lost and gs_willpower >= 5} [Spend 5 WILLPOWER on the Staff.] **Spend 5 WILLPOWER on the Staff.**
++ {not staff_lost and gs_willpower >= 5} [Spend 5 WILLPOWER on the Staff.] **Spend 5 WILLPOWER on the Staff.**<br>
     ~ eff_cs = eff_base
     ~ willpower_spend = 5
     ~ foe_multiplier = 5
-+ {staff_lost or gs_willpower <= 0} [Fight without Staff magic.] **Fight without Staff magic.**
++ {staff_lost or gs_willpower <= 0} [Fight without Staff magic.] **Fight without Staff magic.**<br>
     {staff_lost and has_dagger == 0 and gs_side_weapon == 0:
         ~ eff_cs = eff_base - 8
     - else:
@@ -310,7 +310,7 @@ Choose how to fight this round.
     }
     ~ willpower_spend = 0
     ~ foe_multiplier = 1
-+ {has_dagger != 0} [Fight with the Jewelled Dagger.] **Fight with the Jewelled Dagger.**
++ {has_dagger != 0} [Fight with the Jewelled Dagger.] **Fight with the Jewelled Dagger.**<br>
     {staff_lost:
         ~ eff_cs = eff_base - 5
     - else:
@@ -318,7 +318,7 @@ Choose how to fight this round.
     }
     ~ willpower_spend = 0
     ~ foe_multiplier = 1
-+ {allow_evasion != 0 and (after_rounds <= 0 or combat_round > after_rounds) and (gs_combat_evasion_last_round <= 0 or combat_round <= gs_combat_evasion_last_round) and (gs_combat_evasion_cond == 0 or (combat_round > 1 and gs_combat_first_gloss < gs_combat_first_eloss))} [Evade combat.] **Evade combat.**
++ {allow_evasion != 0 and (after_rounds <= 0 or combat_round > after_rounds) and (gs_combat_evasion_last_round <= 0 or combat_round <= gs_combat_evasion_last_round) and (gs_combat_evasion_cond == 0 or (combat_round > 1 and gs_combat_first_gloss < gs_combat_first_eloss))} [Evade combat.] **Evade combat.**<br>
     {staff_lost and has_dagger == 0 and gs_side_weapon == 0:
         ~ eff_cs = eff_base - 8
     - else:

@@ -919,3 +919,35 @@ Deferred items
     10 QA gates PASS (strict BFS graph_only=0, exploit cycles
     flagged=0, gated census 57), deterministic .bin sha256
     942d0c12... identical across both builds.
+
+(t) Chosen-choice line break [FINAL]
+    Owner ruling: after picking a choice, the bold echoed choice
+    prints correctly but the next paragraph glues onto it; the
+    chosen choice must print on its own line after selecting.
+    - Cause/census: only the paged [Continue.] choices in the
+      main file carried the trailing <br> that ends the echoed
+      line on eenk (2 of 493 choices); every other choice
+      (section diverts, Begin, wizard, combat) lacked it.
+      Post-fix census: 493/493 choices carry **Label**<br>
+      (444 in the generated chunks, 3 in the main file, 38 in
+      book01/rules.ink, 8 in engine/toolkit.ink).
+    - Code: tools/draft.py format_choice and the Begin-your-journey
+      lines; tools/gs_ops.py danger/ungated choice patterns now
+      accept and re-emit <br>; book01/tools/enrich_p1.py/p2.py choice templates (4 + 22 sites) and their CHOICE_RE parsers relaxed for <br>; hand-written choices in
+      engine/toolkit.ink (8 combat choices, shared) and
+      book01/rules.ink (creation wizard). Presentation only:
+      labels, gating conditions and divert targets unchanged.
+    - QA: qa_full GATE choice_newline scans the section chunks,
+      the main file, engine/toolkit.ink and book01/rules.ink for
+      a bold-echo choice without the trailing <br> (mutation-proven
+      on Book 1: stripping <br> from one chunk choice fails
+      choice_newline rc 1 naming its section, restored passes);
+      qa_full/qa_detail label-stripping regexes accept the
+      trailing <br>.
+    - Verification (2026-12-14): full plain build, all 10 wired
+      gates pass; BFS visited=2535465 violations=0 strict
+      (graph_only=0, unchanged), exploit flagged=0, TODOs 0;
+      deterministic double --with-media build byte-identical
+      (.bin 433136 B sha256 460b8488b69679d3..., .media 714051 B
+      sha256 02ecd54b5cb3d777... unchanged, at SOURCE_DATE_EPOCH
+      of the pre-commit HEAD).

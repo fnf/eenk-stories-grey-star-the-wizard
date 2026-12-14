@@ -156,9 +156,9 @@ VAR gs_ate_meal = 0
 ~ gs_vet_will_roll = 0
 
 Choose how to start this adventure.
-+ [New character.] **New character.**
++ [New character.] **New character.**<br>
     -> fresh_creation
-+ [Veteran of Book 1.] **Veteran of Book 1.**
++ [Veteran of Book 1.] **Veteran of Book 1.**<br>
     -> vet_cs_loop
 - (fresh_creation)
 // Fresh creation: identical stat rolls to Book 1, no gift choice.
@@ -174,121 +174,121 @@ WILLPOWER: {gs_willpower}
 ENDURANCE: {gs_end}
 
 Choose a Lesser Magick (1 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Lesser Magick (2 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Lesser Magick (3 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Lesser Magick (4 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Lesser Magick (5 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
@@ -325,45 +325,45 @@ Nobles: {nobles}
 - (vet_cs_loop)
 Enter the COMBAT SKILL carried over from Book 1.
 Current entry: {gs_vet_cs} (range 10 to 19).
-+ {gs_vet_cs < 19} [Raise by 1.] **Raise by 1.**
++ {gs_vet_cs < 19} [Raise by 1.] **Raise by 1.**<br>
     ~ gs_vet_cs = gs_vet_cs + 1
     -> vet_cs_loop
-+ {gs_vet_cs > 10} [Lower by 1.] **Lower by 1.**
++ {gs_vet_cs > 10} [Lower by 1.] **Lower by 1.**<br>
     ~ gs_vet_cs = gs_vet_cs - 1
     -> vet_cs_loop
-+ [Done.] **Done.**
++ [Done.] **Done.**<br>
 -
 - (vet_end_loop)
 Enter the ENDURANCE carried over from Book 1.
 Current entry: {gs_vet_end} (range 1 to 29).
-+ {gs_vet_end < 29} [Raise by 1.] **Raise by 1.**
++ {gs_vet_end < 29} [Raise by 1.] **Raise by 1.**<br>
     ~ gs_vet_end = gs_vet_end + 1
     -> vet_end_loop
-+ {gs_vet_end > 1} [Lower by 1.] **Lower by 1.**
++ {gs_vet_end > 1} [Lower by 1.] **Lower by 1.**<br>
     ~ gs_vet_end = gs_vet_end - 1
     -> vet_end_loop
-+ [Done.] **Done.**
++ [Done.] **Done.**<br>
 -
 - (vet_will_menu)
 Choose how WILLPOWER is set. Carrying over the final Book 1 WILLPOWER adds 10 to it.
-+ [Use final Book 1 WILLPOWER + 10.] **Use final Book 1 WILLPOWER + 10.**
++ [Use final Book 1 WILLPOWER + 10.] **Use final Book 1 WILLPOWER + 10.**<br>
     -> vet_will_end_loop
-+ [Roll a new WILLPOWER score.] **Roll a new WILLPOWER score.**
++ [Roll a new WILLPOWER score.] **Roll a new WILLPOWER score.**<br>
     ~ gs_vet_will_roll = roll_rnt() + 20
     New WILLPOWER rolled: {gs_vet_will_roll}.
     -> vet_will_roll_bonus
-+ [Use original Book 1 starting WILLPOWER + 10.] **Use original Book 1 starting WILLPOWER + 10.**
++ [Use original Book 1 starting WILLPOWER + 10.] **Use original Book 1 starting WILLPOWER + 10.**<br>
     -> vet_will_start_loop
 - (vet_will_end_loop)
 Enter the final Book 1 WILLPOWER.
 Current entry: {gs_vet_will_end} (range -20 to 40).
-+ {gs_vet_will_end < 40} [Raise by 1.] **Raise by 1.**
++ {gs_vet_will_end < 40} [Raise by 1.] **Raise by 1.**<br>
     ~ gs_vet_will_end = gs_vet_will_end + 1
     -> vet_will_end_loop
-+ {gs_vet_will_end > -20} [Lower by 1.] **Lower by 1.**
++ {gs_vet_will_end > -20} [Lower by 1.] **Lower by 1.**<br>
     ~ gs_vet_will_end = gs_vet_will_end - 1
     -> vet_will_end_loop
-+ [Done.] **Done.**
++ [Done.] **Done.**<br>
     ~ gs_willpower = gs_vet_will_end + 10
     WILLPOWER: {gs_willpower}.
     -> vet_after_will
@@ -371,24 +371,24 @@ Current entry: {gs_vet_will_end} (range -20 to 40).
 - (vet_will_start_loop)
 Enter the original Book 1 starting WILLPOWER.
 Current entry: {gs_vet_will_start} (range 20 to 31).
-+ {gs_vet_will_start < 31} [Raise by 1.] **Raise by 1.**
++ {gs_vet_will_start < 31} [Raise by 1.] **Raise by 1.**<br>
     ~ gs_vet_will_start = gs_vet_will_start + 1
     -> vet_will_start_loop
-+ {gs_vet_will_start > 20} [Lower by 1.] **Lower by 1.**
++ {gs_vet_will_start > 20} [Lower by 1.] **Lower by 1.**<br>
     ~ gs_vet_will_start = gs_vet_will_start - 1
     -> vet_will_start_loop
-+ [Done.] **Done.**
++ [Done.] **Done.**<br>
     ~ gs_willpower = gs_vet_will_start + 10
     WILLPOWER: {gs_willpower}.
     -> vet_after_will
 -
 - (vet_will_roll_bonus)
 The rolled WILLPOWER may also take the +10 bonus.
-+ [Add the +10 bonus.] **Add the +10 bonus.**
++ [Add the +10 bonus.] **Add the +10 bonus.**<br>
     ~ gs_willpower = gs_vet_will_roll + 10
     WILLPOWER: {gs_willpower}.
     -> vet_after_will
-+ [Keep the rolled WILLPOWER as is.] **Keep the rolled WILLPOWER as is.**
++ [Keep the rolled WILLPOWER as is.] **Keep the rolled WILLPOWER as is.**<br>
     ~ gs_willpower = gs_vet_will_roll
     WILLPOWER: {gs_willpower}.
     -> vet_after_will
@@ -402,145 +402,145 @@ ENDURANCE: {gs_end}
 
 Choose the five Lesser Magicks held from Book 1.
 Choose a Book 1 Lesser Magick (1 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Book 1 Lesser Magick (2 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Book 1 Lesser Magick (3 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Book 1 Lesser Magick (4 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose a Book 1 Lesser Magick (5 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 
 Choose one additional Lesser Magick (6 of 6).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
@@ -564,21 +564,21 @@ Special Item taken: Map.
 
 Transfer from Book 1: for each item below, take it only if you held it at the end of Book 1. Backpack and Herb Pouch contents are not carried over. Only items obtainable in Book 1 are offered (review round (n); items first appearing in this book are taken in play).
 Book 1 item: Jewelled Dagger.
-+ [Take the Jewelled Dagger.] **Take the Jewelled Dagger.**
++ [Take the Jewelled Dagger.] **Take the Jewelled Dagger.**<br>
     ~ special_items += JewelledDagger
     ~ has_dagger = 1
     ~ gs_side_weapon = 1
     Special Item taken: Jewelled Dagger.
-+ [Leave the Jewelled Dagger.] **Leave the Jewelled Dagger.**
++ [Leave the Jewelled Dagger.] **Leave the Jewelled Dagger.**<br>
     Left behind: Jewelled Dagger.
 -
 
 Book 1 item: Other Weapon.
-+ [Take the Other Weapon.] **Take the Other Weapon.**
++ [Take the Other Weapon.] **Take the Other Weapon.**<br>
     ~ special_items += OtherWeapon
     ~ gs_side_weapon = 1
     Special Item taken: Other Weapon.
-+ [Leave the Other Weapon.] **Leave the Other Weapon.**
++ [Leave the Other Weapon.] **Leave the Other Weapon.**<br>
     Left behind: Other Weapon.
 -
 
@@ -589,42 +589,42 @@ Book 1 item: Other Weapon.
 
 
 Book 1 item: Magic Talisman.
-+ [Take the Magic Talisman.] **Take the Magic Talisman.**
++ [Take the Magic Talisman.] **Take the Magic Talisman.**<br>
     ~ special_items += MagicTalisman
     Special Item taken: Magic Talisman.
-+ [Leave the Magic Talisman.] **Leave the Magic Talisman.**
++ [Leave the Magic Talisman.] **Leave the Magic Talisman.**<br>
     Left behind: Magic Talisman.
 -
 
 Book 1 item: Silver Charm.
-+ [Take the Silver Charm.] **Take the Silver Charm.**
++ [Take the Silver Charm.] **Take the Silver Charm.**<br>
     ~ special_items += SilverCharm
     Special Item taken: Silver Charm.
-+ [Leave the Silver Charm.] **Leave the Silver Charm.**
++ [Leave the Silver Charm.] **Leave the Silver Charm.**<br>
     Left behind: Silver Charm.
 -
 
 Book 1 item: Gaoler's Keys.
-+ [Take the Gaoler's Keys.] **Take the Gaoler's Keys.**
++ [Take the Gaoler's Keys.] **Take the Gaoler's Keys.**<br>
     ~ special_items += GaolersKeys
     Special Item taken: Gaoler's Keys.
-+ [Leave the Gaoler's Keys.] **Leave the Gaoler's Keys.**
++ [Leave the Gaoler's Keys.] **Leave the Gaoler's Keys.**<br>
     Left behind: Gaoler's Keys.
 -
 
 Book 1 item: Medallion.
-+ [Take the Medallion.] **Take the Medallion.**
++ [Take the Medallion.] **Take the Medallion.**<br>
     ~ special_items += Medallion
     Special Item taken: Medallion.
-+ [Leave the Medallion.] **Leave the Medallion.**
++ [Leave the Medallion.] **Leave the Medallion.**<br>
     Left behind: Medallion.
 -
 
 Book 1 item: Amulet.
-+ [Take the Amulet.] **Take the Amulet.**
++ [Take the Amulet.] **Take the Amulet.**<br>
     ~ special_items += Amulet
     Special Item taken: Amulet.
-+ [Leave the Amulet.] **Leave the Amulet.**
++ [Leave the Amulet.] **Leave the Amulet.**<br>
     Left behind: Amulet.
 -
 

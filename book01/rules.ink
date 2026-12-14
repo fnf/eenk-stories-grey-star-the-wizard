@@ -191,117 +191,117 @@ WILLPOWER: {gs_willpower}
 ENDURANCE: {gs_end}
 
 Choose a Lesser Magick (1 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 Choose a Lesser Magick (2 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 Choose a Lesser Magick (3 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 Choose a Lesser Magick (4 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
 Choose a Lesser Magick (5 of 5).
-+ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**
++ {not (magicks ? Sorcery)} [Sorcery.] **Sorcery.**<br>
     ~ magicks += Sorcery
     Lesser Magick chosen: Sorcery.
-+ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**
++ {not (magicks ? Enchantment)} [Enchantment.] **Enchantment.**<br>
     ~ magicks += Enchantment
     Lesser Magick chosen: Enchantment.
-+ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**
++ {not (magicks ? Elementalism)} [Elementalism.] **Elementalism.**<br>
     ~ magicks += Elementalism
     Lesser Magick chosen: Elementalism.
-+ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**
++ {not (magicks ? Alchemy)} [Alchemy.] **Alchemy.**<br>
     ~ magicks += Alchemy
     Lesser Magick chosen: Alchemy.
-+ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**
++ {not (magicks ? Prophecy)} [Prophecy.] **Prophecy.**<br>
     ~ magicks += Prophecy
     Lesser Magick chosen: Prophecy.
-+ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**
++ {not (magicks ? Psychomancy)} [Psychomancy.] **Psychomancy.**<br>
     ~ magicks += Psychomancy
     Lesser Magick chosen: Psychomancy.
-+ {not (magicks ? Evocation)} [Evocation.] **Evocation.**
++ {not (magicks ? Evocation)} [Evocation.] **Evocation.**<br>
     ~ magicks += Evocation
     Lesser Magick chosen: Evocation.
 -
@@ -323,17 +323,17 @@ Special Item taken: Map.
 }
 
 Choose one gift.
-+ [Jewelled Dagger.] **Jewelled Dagger.**
++ [Jewelled Dagger.] **Jewelled Dagger.**<br>
     ~ has_dagger = 1
     ~ gs_side_weapon = 1
     ~ special_items += JewelledDagger
     Jewelled Dagger taken. It may be wielded together with the Wizard's Staff; when used as your weapon it gives COMBAT SKILL +1.
-+ [Magic Talisman.] **Magic Talisman.**
++ [Magic Talisman.] **Magic Talisman.**<br>
     ~ has_talisman = 1
     ~ gs_willpower = gs_willpower + 2
     Magic Talisman taken.
     WILLPOWER: {gs_willpower}
-+ [Vial of Laumspur.] **Vial of Laumspur.**
++ [Vial of Laumspur.] **Vial of Laumspur.**<br>
     ~ laumspur_doses = 1
     ~ backpack_items += LaumspurDose
     Vial of Laumspur taken: restore 4 ENDURANCE, one dose only.

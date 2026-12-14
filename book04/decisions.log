@@ -602,3 +602,35 @@ Plain-text rulings for the Book 4 port. Short rule facts only; no book prose.
     gates await the central regeneration.
 
 (o) Final review, shared round (parent integration): shared draft generation now emits a loud END line for draft END losses and strips a trailing turn-to-Section instruction from Story So Far; engine/crt.ink was regenerated with a corrected header comment only (table values unchanged; the expected_crt_sha256 pin in qa_config.py was updated to the new generated-file hash); engine/toolkit.ink comment tidy (stale TODO removed); package_media ZIP dates clamped to the 1980 ZIP minimum; build.py drops stale .media/.eenk before a shipping recompile so a failed QA run cannot pair a fresh .bin with old media; the converter substantive-file list now also counts ingest/fix_bold_cond/gs_common/gs_ops/gen_crt. The book-specific final-review fixes in the previous entry were regenerated centrally: plain tools/build.py build with all 10 QA gates PASS (strict BFS graph_only=0) and the --with-media shipping build PASS for this book. The Book 4 .bin fingerprint in (m) is superseded by this round (521168 B at the pre-commit HEAD epoch); the .media is unchanged from (m) (662660 B). A rebuild at the landed commit HEAD will stamp the new epoch.
+
+(p) Chosen-choice line break [FINAL]
+    Owner ruling: after picking a choice, the bold echoed choice
+    prints correctly but the next paragraph glues onto it; the
+    chosen choice must print on its own line after selecting.
+    - Cause/census: only the paged [Continue.] choices in the
+      main file carried the trailing <br> that ends the echoed
+      line on eenk (3 of 713 choices); every other choice
+      (section diverts, Begin, wizard, combat) lacked it.
+      Post-fix census: 713/713 choices carry **Label**<br>
+      (444 in the generated chunks, 4 in the main file, 257 in
+      book04/rules.ink, 8 in engine/toolkit.ink).
+    - Code: tools/draft.py format_choice and the Begin-your-journey
+      lines; tools/gs_ops.py danger/ungated choice patterns now
+      accept and re-emit <br>; book04/tools/enrich_p1.py/p2.py choice templates (2 + 24 sites) and their CHOICE_RE parsers relaxed for <br>; book04/qa_config.py sect359 knot pin updated to the <br> form; hand-written choices in
+      engine/toolkit.ink (8 combat choices, shared) and
+      book04/rules.ink (creation wizard). Presentation only:
+      labels, gating conditions and divert targets unchanged.
+    - QA: qa_full GATE choice_newline scans the section chunks,
+      the main file, engine/toolkit.ink and book04/rules.ink for
+      a bold-echo choice without the trailing <br> (mutation-proven
+      on Book 1: stripping <br> from one chunk choice fails
+      choice_newline rc 1 naming its section, restored passes);
+      qa_full/qa_detail label-stripping regexes accept the
+      trailing <br>.
+    - Verification (2026-12-14): full plain build, all 10 wired
+      gates pass; BFS visited=198675 violations=0 strict
+      (graph_only=0, unchanged), exploit flagged=0, TODOs 0;
+      deterministic double --with-media build verified on Book 1
+      for the shared code path (.bin 433136 B at SOURCE_DATE_EPOCH
+      of the pre-commit HEAD; this book plain .bin 524000 B
+      sha256 321238c71a63...).

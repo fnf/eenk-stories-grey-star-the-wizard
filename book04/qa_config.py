@@ -113,7 +113,7 @@ QA = {
         [355, "~ gs_cs = gs_cs + 1"],
         [355, "~ phinomel_pods = phinomel_pods - 1"],
         [355, "- (pool355_loop)"],
-        [355, "+ [Leave the pool.] **Leave the pool.** -> sect359"],
+        [355, "+ [Leave the pool.] **Leave the pool.**<br> -> sect359"],
         [355, "~ backpack_items -= PhinomelPod"],
         [11, "~ phinomel_pods = phinomel_pods + 1"],
         [16, "~ phinomel_pods = phinomel_pods + 1"],

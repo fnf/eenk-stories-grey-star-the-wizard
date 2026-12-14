@@ -47,7 +47,7 @@ CHUNKS = BP.chunks
 
 TAGS = ("mech-meal", "mech-nobles", "mech-item")
 CHOICE_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*->\s*sect(\d+)\s*$"
 )
 DIVERT_RE = re.compile(r"->\s*sect(\d+)")
 
@@ -275,11 +275,11 @@ def split_take(take_label, body, leave_label, i=""):
     # Fall-through take/leave choice split; the gather keeps the
     # section's original following divert(s) as the only exits.
     lines = [
-        i + "+ [%s] **%s**" % (take_label, take_label),
+        i + "+ [%s] **%s**<br>" % (take_label, take_label),
     ]
     lines += ind(body)
     lines += [
-        i + "+ [%s] **%s**" % (leave_label, leave_label),
+        i + "+ [%s] **%s**<br>" % (leave_label, leave_label),
         i + "-",
     ]
     return lines
@@ -298,11 +298,11 @@ def shop_split(take_label, price, gain_lines, leave_label, i="", prereq=None, bl
     # and still guards the purchase if cond ever lets it through.
     if cond:
         lines = [
-            i + "+ {%s} [%s] **%s**" % (cond, take_label, take_label),
+            i + "+ {%s} [%s] **%s**<br>" % (cond, take_label, take_label),
         ]
     else:
         lines = [
-            i + "+ [%s] **%s**" % (take_label, take_label),
+            i + "+ [%s] **%s**<br>" % (take_label, take_label),
         ]
     if prereq:
         lines += [
@@ -334,7 +334,7 @@ def shop_split(take_label, price, gain_lines, leave_label, i="", prereq=None, bl
         lines.append(i + "    -> " + back)
     else:
         lines += [
-            i + "+ [%s] **%s**" % (leave_label, leave_label),
+            i + "+ [%s] **%s**<br>" % (leave_label, leave_label),
             i + "-",
         ]
     return lines
@@ -396,9 +396,9 @@ def shop183_menu():
               "and backpack_count() < 8"),
         back="shop183_page1")
     lines += [
-        "+ [More items.] **More items.**",
+        "+ [More items.] **More items.**<br>",
         "    -> shop183_page2",
-        "+ [Leave the stall.] **Leave the stall.**",
+        "+ [Leave the stall.] **Leave the stall.**<br>",
         "    -> sect26",
         "-",
         "- (shop183_page2)",
@@ -432,9 +432,9 @@ def shop183_menu():
         cond="nobles >= 3 and shop_tarama_bought < 3",
         back="shop183_page2")
     lines += [
-        "+ [First items.] **First items.**",
+        "+ [First items.] **First items.**<br>",
         "    -> shop183_page1",
-        "+ [Leave the stall.] **Leave the stall.**",
+        "+ [Leave the stall.] **Leave the stall.**<br>",
         "    -> sect26",
         "-",
     ]
@@ -473,7 +473,7 @@ def laumspur_branch(i=""):
     # on-demand dose use stays out of the model (decisions.log (g)).
     return [
         i + "// P2: Laumspur pick/store/swallow (enrich_p2)",
-        i + "+ {has_magic(Alchemy)} [Store the Laumspur in your Herb Pouch.] **Store the Laumspur in your Herb Pouch.**",
+        i + "+ {has_magic(Alchemy)} [Store the Laumspur in your Herb Pouch.] **Store the Laumspur in your Herb Pouch.**<br>",
         i + "    {herb_pouch_count() < 8:",
         i + "        ~ pouch_laumspur_doses = pouch_laumspur_doses + 1",
         i + "        **Stored:** Laumspur dose (Herb Pouch). Pouch doses: {pouch_laumspur_doses}. Pouch: {herb_pouch_count()}/8.",
@@ -484,7 +484,7 @@ def laumspur_branch(i=""):
         i + "        }",
         i + "        **Herb Pouch full (8/8): Laumspur swallowed fresh instead:** +4 ENDURANCE (capped). ENDURANCE: {gs_end}.",
         i + "    }",
-        i + "+ [Swallow the Laumspur fresh.] **Swallow the Laumspur fresh.**",
+        i + "+ [Swallow the Laumspur fresh.] **Swallow the Laumspur fresh.**<br>",
         i + "    ~ gs_end = gs_end + 4",
         i + "    {gs_end > gs_end_max:",
         i + "        ~ gs_end = gs_end_max",
@@ -787,7 +787,7 @@ def pass_choice_bodies(data, sids):
                     # least 1 WILLPOWER to spend (printed rules bar
                     # choosing Staff magic without sufficient
                     # WILLPOWER); the darkness choice stays ungated.
-                    "+ {%s} [%s] **%s**" % (
+                    "+ {%s} [%s] **%s**<br>" % (
                         "((backpack_items ? Torch) and (backpack_items ? Tinderbox)) or gs_willpower >= 1",
                         p["label"], p["label"]),
                     "    // P2: torch else staff light (enrich_p2)",
@@ -822,7 +822,7 @@ def pass_choice_bodies(data, sids):
                     matches += 1
                 if p and p["target"] == 16 and not p["cond"] and not applied:
                     new_lines += [
-                        "+ [%s] **%s**" % (p["label"], p["label"]),
+                        "+ [%s] **%s**<br>" % (p["label"], p["label"]),
                         "    // P2: boat sale price (enrich_p2)",
                         "    ~ add_nobles(20)",
                         "    **Gained:** 20 Nobles. Nobles: {nobles}.",
@@ -855,7 +855,7 @@ def pass_discipline_gates(data, sids):
             if p and p["target"] in keys and not p["cond"]:
                 cond = "has_magic(%s)" % keys[p["target"]]
                 new_lines.append(
-                    "+ {%s} [%s] **%s** -> sect%d"
+                    "+ {%s} [%s] **%s**<br> -> sect%d"
                     % (cond, p["label"], p["label"], p["target"])
                 )
                 applied += 1
@@ -1173,13 +1173,13 @@ def pass_choice_stats(data, sids):
                 gate = gates[p["target"]]
                 if gate is not None and p["cond"] != gate:
                     new_lines.append(
-                        "+ {%s} [%s] **%s** -> sect%d"
+                        "+ {%s} [%s] **%s**<br> -> sect%d"
                         % (gate, p["label"], p["label"], p["target"])
                     )
                     applied += 1
                 elif gate is None and p["cond"]:
                     new_lines.append(
-                        "+ [%s] **%s** -> sect%d"
+                        "+ [%s] **%s**<br> -> sect%d"
                         % (p["label"], p["label"], p["target"])
                     )
                     applied += 1
@@ -1188,7 +1188,7 @@ def pass_choice_stats(data, sids):
             elif p and not p["cond"] and p["target"] in spends:
                 n = spends[p["target"]]
                 new_lines.append(
-                    "+ {gs_willpower >= %d} [%s] **%s**"
+                    "+ {gs_willpower >= %d} [%s] **%s**<br>"
                     % (n, p["label"], p["label"])
                 )
                 new_lines.append("    " + CHOICE_MARKER)
@@ -1265,21 +1265,21 @@ def pass_shortfall_split(data, sids):
         # it, and pass_body_effects keys idempotency on its presence.
         block = [BODY_MARKER, SHORTFALL_MARKER]
         block.append(
-            "+ {has_magic(%s) and gs_willpower >= %d} [%s Spend %d WILLPOWER.] **%s Spend %d WILLPOWER.**"
+            "+ {has_magic(%s) and gs_willpower >= %d} [%s Spend %d WILLPOWER.] **%s Spend %d WILLPOWER.**<br>"
             % (disc, cost, label, cost, label, cost))
         block += notes
         block.append("    ~ spend_willpower(%d)" % cost)
         block.append("    " + spent)
         block.append("    -> sect%d" % target)
         block.append(
-            "+ {has_magic(%s) and gs_willpower < %d} [%s Lose %d WILLPOWER.] **%s Lose %d WILLPOWER.**"
+            "+ {has_magic(%s) and gs_willpower < %d} [%s Lose %d WILLPOWER.] **%s Lose %d WILLPOWER.**<br>"
             % (disc, cost, label, cost, label, cost))
         block += notes
         block.append("    ~ spend_willpower(%d)" % cost)
         block.append("    " + spent)
         block.append("    -> sect%d" % target)
         block.append(
-            "+ {has_magic(%s) and gs_willpower < %d} [%s Pay shortfall with ENDURANCE.] **%s Pay shortfall with ENDURANCE.**"
+            "+ {has_magic(%s) and gs_willpower < %d} [%s Pay shortfall with ENDURANCE.] **%s Pay shortfall with ENDURANCE.**<br>"
             % (disc, cost, label, label))
         block += notes
         block.append("    ~ temp shortfall = %d - gs_willpower" % cost)
@@ -1479,7 +1479,7 @@ def _rewrite_divert_choice(lines, target, body_lines, marker, sid=None):
             head = "+ "
             if p["cond"]:
                 head += "{%s} " % p["cond"]
-            head += "[%s] **%s**" % (p["label"], p["label"])
+            head += "[%s] **%s**<br>" % (p["label"], p["label"])
             new_lines.append(head)
             new_lines.append("    " + marker)
             new_lines += [("    " + b) if b else b for b in body_lines]
@@ -1582,7 +1582,7 @@ def pass_sect350_pagination(data, sids):
             # sect-based QA parsers keep sect350 as one knot (page
             # turns are not sect edges) while full-ink parsers
             # (BFS/fuzz/harness) traverse the page knots directly.
-            new_lines.append("+ [Continue.] **Continue.** -> finalpage%d" % (pi + 2))
+            new_lines.append("+ [Continue.] **Continue.**<br> -> finalpage%d" % (pi + 2))
             new_lines.append("")
             new_lines.append("=== finalpage%d ===" % (pi + 2))
     new_lines += lines[tail_idx:]

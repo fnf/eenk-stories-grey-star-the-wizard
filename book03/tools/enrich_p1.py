@@ -226,7 +226,7 @@ WORD_NUMS = {
 }
 
 CHOICE_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*->\s*sect(\d+)\s*$"
 )
 COMBAT_RE = re.compile(
     r'-> combat\(("[^"]*")\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)'
@@ -396,7 +396,7 @@ def pass_trailing(data, sids, src_secs):
                 note = re.sub(r"^\.\s*", "", post) if post.startswith(".") else post
                 note = ink_escape_body(note)
                 replacements[idx] = [
-                    "+ %s[%s] **%s**" % (cond_prefix, p["label"], p["label"]),
+                    "+ %s[%s] **%s**<br>" % (cond_prefix, p["label"], p["label"]),
                     "    " + note,
                     "    -> sect%d" % tgt,
                 ]
@@ -407,7 +407,7 @@ def pass_trailing(data, sids, src_secs):
                 if not new_label.endswith("."):
                     new_label += "."
                 replacements[idx] = [
-                    "+ %s[%s] **%s** -> sect%d"
+                    "+ %s[%s] **%s**<br> -> sect%d"
                     % (cond_prefix, new_label, new_label, tgt)
                 ]
             else:
@@ -498,7 +498,7 @@ def pass_nav_mech(data, sids):
                     "{gs_willpower}.**" % amt
                 )
                 replacements[i] = [
-                    "+ [%s] **%s**" % (p["label"], p["label"]),
+                    "+ [%s] **%s**<br>" % (p["label"], p["label"]),
                     "    ~ spend_willpower(%d)" % amt,
                     "    " + loud,
                     "    -> sect%d" % p["target"],
@@ -507,7 +507,7 @@ def pass_nav_mech(data, sids):
             elif key in NAV_GATES:
                 cond = NAV_GATES[key]
                 replacements[i] = [
-                    "+ {%s} [%s] **%s** -> sect%d"
+                    "+ {%s} [%s] **%s**<br> -> sect%d"
                     % (cond, p["label"], p["label"], p["target"])
                 ]
                 applied = True
@@ -576,8 +576,8 @@ def pass_wish133(data, sids):
         return 0
     block = [
         WISH133_MARKER,
-        "+ {has_magic(Elementalism)} [Use Elementalism.] **Use Elementalism.** -> sect78",
-        "+ [Fight on through the birds.] **Fight on through the birds.** -> sect188",
+        "+ {has_magic(Elementalism)} [Use Elementalism.] **Use Elementalism.**<br> -> sect78",
+        "+ [Fight on through the birds.] **Fight on through the birds.**<br> -> sect188",
     ]
     new_lines = lines[:idx] + block + lines[idx + len(want) :]
     put_lines(data, sid, new_lines, suffix)
@@ -632,7 +632,7 @@ def pass_guard_backpack(data, sids):
                 if p["cond"]:
                     cond = "(%s) and %s" % (p["cond"], cond)
                 new_lines.append(
-                    "+ {%s} [%s] **%s** -> sect%d"
+                    "+ {%s} [%s] **%s**<br> -> sect%d"
                     % (cond, p["label"], p["label"], p["target"])
                 )
                 applied = True
@@ -683,7 +683,7 @@ GENERIC_PASS_RE = re.compile(r"^Use it to pass the guard undetected(?: \(\d+\))?
 # too (the sect121 MindGem case is handled by the enrich_p2
 # sweep instead: its gate is authored after this pass).
 CHOICE_BODY_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*$"
 )
 
 
@@ -729,14 +729,14 @@ def pass_choice_labels(data, sids):
                     new_label = generic_use_label(p["label"], cond)
             if new_label:
                 prefix = "+ {%s} " % p["cond"] if p["cond"] else "+ "
-                new_lines.append("%s[%s] **%s** -> sect%d" % (prefix, new_label, new_label, p["target"]))
+                new_lines.append("%s[%s] **%s**<br> -> sect%d" % (prefix, new_label, new_label, p["target"]))
                 changed = True
             else:
                 mb = CHOICE_BODY_RE.match(ln)
                 body_label = generic_use_label(mb.group(3), mb.group(2) or "") if mb else None
                 if body_label:
                     prefix = "+ {%s} " % mb.group(2) if mb.group(2) else "+ "
-                    new_lines.append("%s[%s] **%s**" % (prefix, body_label, body_label))
+                    new_lines.append("%s[%s] **%s**<br>" % (prefix, body_label, body_label))
                     changed = True
                 else:
                     new_lines.append(ln)
@@ -1105,12 +1105,12 @@ def pass_hand_rnt(data, sids):
                 p = parse_choice(ln)
                 if p and p["target"] == low_tgt:
                     built.append(
-                        "+ {roll <= %d} [%s] **%s** -> sect%d"
+                        "+ {roll <= %d} [%s] **%s**<br> -> sect%d"
                         % (split, p["label"], p["label"], low_tgt)
                     )
                 elif p and p["target"] == high_tgt:
                     built.append(
-                        "+ {roll >= %d} [%s] **%s** -> sect%d"
+                        "+ {roll >= %d} [%s] **%s**<br> -> sect%d"
                         % (split + 1, p["label"], p["label"], high_tgt)
                     )
                 else:
@@ -1148,7 +1148,7 @@ def pass_hand_rnt(data, sids):
                 continue
             gather = "rnt%d_done" % sid
             block = [
-                "+ [Continue.] **Continue.** -> %s" % gather,
+                "+ [Continue.] **Continue.**<br> -> %s" % gather,
                 "- (%s)" % gather,
             ] + hand_rnt_stat_block(stat, thr, high_tgt, low_tgt)
             built = []

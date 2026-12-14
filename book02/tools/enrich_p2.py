@@ -54,7 +54,7 @@ CHUNKS = BP.chunks
 
 TAGS = ("mech-meal", "mech-nobles", "mech-item")
 CHOICE_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*->\s*sect(\d+)\s*$"
 )
 
 
@@ -276,11 +276,11 @@ def split_take(take_label, body, leave_label, i="", cond=None):
     take_head = i + "+ "
     if cond:
         take_head += "{%s} " % cond
-    take_head += "[%s] **%s**" % (take_label, take_label)
+    take_head += "[%s] **%s**<br>" % (take_label, take_label)
     lines = [take_head]
     lines += ind(body, i + "    ")
     lines += [
-        i + "+ [%s] **%s**" % (leave_label, leave_label),
+        i + "+ [%s] **%s**<br>" % (leave_label, leave_label),
         i + "-",
     ]
     return lines
@@ -540,7 +540,7 @@ def pass_choice_pickups(data, sids):
             head = "+ "
             if p["cond"]:
                 head += "{%s} " % p["cond"]
-            head += "[%s] **%s**" % (p["label"], p["label"])
+            head += "[%s] **%s**<br>" % (p["label"], p["label"])
             new_lines.append(head)
             new_lines.append("    " + CHOICE_PICKUP_MARKER)
             new_lines += ind(pickup_special("MindGem", "Mind Gem"))
@@ -671,7 +671,7 @@ def pass_choice_gates(data, sids):
             p = parse_choice(ln)
             if p and p["target"] == target and p["cond"] != cond:
                 new_lines.append(
-                    "+ {%s} [%s] **%s** -> sect%d"
+                    "+ {%s} [%s] **%s**<br> -> sect%d"
                     % (cond, p["label"], p["label"], target)
                 )
                 applied += 1
@@ -896,7 +896,7 @@ def _spend_choice_pass(data, sids, table, floored):
                 head = "+ "
                 if floored:
                     head += "{gs_willpower >= %d} " % n
-                head += "[%s] **%s**" % (p["label"], p["label"])
+                head += "[%s] **%s**<br>" % (p["label"], p["label"])
                 new_lines.append(head)
                 new_lines.append("    " + CHOICE_SPEND_MARKER)
                 new_lines += _effect_lines([("will_spend", n)], i="    ")
@@ -989,11 +989,11 @@ def pass_hub_shortfall(data, sids):
         spent = "**WILLPOWER spent:** %d. WILLPOWER remaining: {gs_willpower}." % cost
         block = [SHORTFALL_MARKER]
         block.append(
-            "+ {has_magic(%s) and gs_willpower >= %d} [%s] **%s** -> sect%d"
+            "+ {has_magic(%s) and gs_willpower >= %d} [%s] **%s**<br> -> sect%d"
             % (disc, cost, label, label, target)
         )
         block.append(
-            "+ {has_magic(%s) and gs_willpower < %d} [%s Lose %d WILLPOWER.] **%s Lose %d WILLPOWER.**"
+            "+ {has_magic(%s) and gs_willpower < %d} [%s Lose %d WILLPOWER.] **%s Lose %d WILLPOWER.**<br>"
             % (disc, cost, label, cost, label, cost)
         )
         block.append("    ~ spend_willpower(%d)" % cost)
@@ -1001,7 +1001,7 @@ def pass_hub_shortfall(data, sids):
         block.append("    " + spent)
         block.append("    -> sect%d" % target)
         block.append(
-            "+ {has_magic(%s) and gs_willpower < %d} [%s Pay shortfall with ENDURANCE.] **%s Pay shortfall with ENDURANCE.**"
+            "+ {has_magic(%s) and gs_willpower < %d} [%s Pay shortfall with ENDURANCE.] **%s Pay shortfall with ENDURANCE.**<br>"
             % (disc, cost, label, label)
         )
         block += _shortfall_end_lines(cost)
@@ -1029,21 +1029,21 @@ def pass_entry_shortfall(data, sids):
         spent = "**WILLPOWER spent:** %d. WILLPOWER remaining: {gs_willpower}." % cost
         block = [SHORTFALL_MARKER]
         block.append(
-            "+ {gs_willpower >= %d} [Spend %d WILLPOWER.] **Spend %d WILLPOWER.**"
+            "+ {gs_willpower >= %d} [Spend %d WILLPOWER.] **Spend %d WILLPOWER.**<br>"
             % (cost, cost, cost)
         )
         block.append("    ~ spend_willpower(%d)" % cost)
         block.append("    " + spent)
         block.append("    -> %s" % gather)
         block.append(
-            "+ {gs_willpower < %d} [Lose %d WILLPOWER.] **Lose %d WILLPOWER.**"
+            "+ {gs_willpower < %d} [Lose %d WILLPOWER.] **Lose %d WILLPOWER.**<br>"
             % (cost, cost, cost)
         )
         block.append("    ~ spend_willpower(%d)" % cost)
         block.append("    " + spent)
         block.append("    -> %s" % gather)
         block.append(
-            "+ {gs_willpower < %d} [Pay shortfall with ENDURANCE.] **Pay shortfall with ENDURANCE.**"
+            "+ {gs_willpower < %d} [Pay shortfall with ENDURANCE.] **Pay shortfall with ENDURANCE.**<br>"
             % cost
         )
         block += _shortfall_end_lines(cost)
@@ -1105,7 +1105,7 @@ def pass_round_limits(data, sids):
                 cond = 'combat_result == "win" and combat_rounds <= %d' % limit
                 if p["cond"] != cond:
                     new_lines.append(
-                        "+ {%s} [%s] **%s** -> sect%d"
+                        "+ {%s} [%s] **%s**<br> -> sect%d"
                         % (cond, p["label"], p["label"], win_tgt)
                     )
                     applied += 1
@@ -1117,7 +1117,7 @@ def pass_round_limits(data, sids):
                 cond = 'combat_result == "survived"'
                 if p["cond"] != cond:
                     new_lines.append(
-                        "+ {%s} [%s] **%s** -> sect%d"
+                        "+ {%s} [%s] **%s**<br> -> sect%d"
                         % (cond, p["label"], p["label"], stop_tgt)
                     )
                     applied += 1
@@ -1174,14 +1174,14 @@ def pass_karmo_hook(data, sids):
             continue
         before = [
             KARMO_TAKE_MARKER,
-            "+ {herb_pouch_items ? KarmoPotion} [Take the Karmo potion.] **Take the Karmo potion.**",
+            "+ {herb_pouch_items ? KarmoPotion} [Take the Karmo potion.] **Take the Karmo potion.**<br>",
             "    ~ herb_pouch_items -= KarmoPotion",
             "    ~ gs_karmo_roll = roll_rnt()",
             "    ~ gs_end = gs_end * 2",
             "    ~ gs_willpower = gs_willpower * 2",
             "    ~ gs_karmo_active = 1",
             "    **Karmo potion taken:** ENDURANCE and WILLPOWER doubled for this combat. Pick: {gs_karmo_roll}.",
-            "+ {herb_pouch_items ? KarmoPotion} [Keep the Karmo potion.] **Keep the Karmo potion.**",
+            "+ {herb_pouch_items ? KarmoPotion} [Keep the Karmo potion.] **Keep the Karmo potion.**<br>",
             "-",
         ]
         after = [
@@ -1268,7 +1268,7 @@ def pass_avoid254(data, sids):
             continue
         if p and p["target"] == 158:
             new_lines.append(
-                '+ {combat_result == "win"} [%s] **%s** -> sect158'
+                '+ {combat_result == "win"} [%s] **%s**<br> -> sect158'
                 % (p["label"], p["label"])
             )
             continue
@@ -1291,8 +1291,8 @@ def pass_avoid254(data, sids):
     # (and the whole fight) unreachable in Ink flow.
     block = [
         AVOID254_MARKER,
-        "+ [%s] **%s** -> sect92" % (avoid_label, avoid_label),
-        "+ [Fight the Gatekeeper.] **Fight the Gatekeeper.** -> fight_254",
+        "+ [%s] **%s**<br> -> sect92" % (avoid_label, avoid_label),
+        "+ [Fight the Gatekeeper.] **Fight the Gatekeeper.**<br> -> fight_254",
         "- (fight_254)",
     ]
     new_lines = new_lines[:pre_idx] + block + new_lines[pre_idx:]
@@ -1318,7 +1318,7 @@ def pass_enter119(data, sids):
                 p = parse_choice(ln)
                 if p and p["target"] == 39:
                     new_lines.append(ENTER119_MARKER)
-                    new_lines.append("+ [%s] **%s**" % (p["label"], p["label"]))
+                    new_lines.append("+ [%s] **%s**<br>" % (p["label"], p["label"]))
                     new_lines.append("    ~ temp_cs_mod = 2")
                     new_lines.append("    ~ temp_cs_mod_rounds = 0")
                     new_lines.append("    {\"\"}**Combat Skill modifier +2: this combat only.**")
@@ -1402,8 +1402,8 @@ def pass_wish51(data, sids):
         return 0
     block = [
         WISH51_MARKER,
-        "+ {has_magic(Sorcery) and gs_willpower >= 4} [Create a Shield of Sorcery about yourself.] **Create a Shield of Sorcery about yourself.** -> sect226",
-        "+ [Do not create it.] **Do not create it.** -> sect56",
+        "+ {has_magic(Sorcery) and gs_willpower >= 4} [Create a Shield of Sorcery about yourself.] **Create a Shield of Sorcery about yourself.**<br> -> sect226",
+        "+ [Do not create it.] **Do not create it.**<br> -> sect56",
     ]
     put_lines(data, sid, lines[:start] + block + lines[end + 1:], suffix)
     return 1
@@ -1432,7 +1432,7 @@ def pass_trance67(data, sids):
         if p and p["target"] == 79:
             # Single-sourced from CHOICE_GATES[(67, 79)].
             new_lines.append(
-                "+ {%s} [%s] **%s**"
+                "+ {%s} [%s] **%s**<br>"
                 % (CHOICE_GATES[(67, 79)], p["label"], p["label"])
             )
             new_lines.append("    " + TRANCE67_MARKER)
@@ -1506,8 +1506,8 @@ def pass_evoke163(data, sids):
         return 0
     block = [
         EVADE163_MARKER,
-        "+ [Evade the combat altogether.] **Evade the combat altogether.** -> sect30",
-        "+ [Fight the Shadakine Warrior.] **Fight the Shadakine Warrior.** -> fight_163",
+        "+ [Evade the combat altogether.] **Evade the combat altogether.**<br> -> sect30",
+        "+ [Fight the Shadakine Warrior.] **Fight the Shadakine Warrior.**<br> -> fight_163",
         "- (fight_163)",
     ]
     new_lines = new_lines[:pre_idx] + block + new_lines[pre_idx:]
@@ -1623,7 +1623,7 @@ def pass_pagination(data, sids):
                 and page_chars + _qa_prose_len(s) > PAGE_TARGET
             ):
                 page_no += 1
-                new_lines.append("+ [Continue.] **Continue.** -> page%d_%d" % (sid, page_no))
+                new_lines.append("+ [Continue.] **Continue.**<br> -> page%d_%d" % (sid, page_no))
                 new_lines.append("")
                 new_lines.append("=== page%d_%d ===" % (sid, page_no))
                 page_chars = 0

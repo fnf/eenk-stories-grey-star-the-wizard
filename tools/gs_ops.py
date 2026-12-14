@@ -444,21 +444,21 @@ def add_danger(label, danger=DANGER_TAG):
 
 
 def danger_choice_re(target, indented=False):
-    """Bold ``+ [Label] **Label** -> sect<target>`` choice pattern.
+    """Bold ``+ [Label] **Label**<br> -> sect<target>`` choice pattern.
 
     ``indented`` allows leading whitespace (book03 p9 shape); otherwise
     the line must start at column 0 (book02 p10/p11 shape).
     """
     prefix = r"^(\s*\+ (?:\{[^{}]*\} )?)" if indented else r"^(\+ (?:\{[^{}]*\} )?)"
     return re.compile(
-        prefix + r"\[([^\]]+)\] \*\*([^*]+)\*\* -> sect" + str(target) + r"[ \t]*$",
+        prefix + r"\[([^\]]+)\] \*\*([^*]+)\*\*(?:<br>)? -> sect" + str(target) + r"[ \t]*$",
         re.M,
     )
 
 
 def danger_choice_line(prefix, label, target):
-    """Rebuild a danger-suffixed choice line (``[L] **L** -> sectT``)."""
-    return f"{prefix}[{label}] **{label}** -> sect{target}"
+    """Rebuild a danger-suffixed choice line (``[L] **L**<br> -> sectT``)."""
+    return f"{prefix}[{label}] **{label}**<br> -> sect{target}"
 
 
 # ---------------------------------------------------------------------------
@@ -466,9 +466,9 @@ def danger_choice_line(prefix, label, target):
 # ---------------------------------------------------------------------------
 
 def ungated_bold_choice_re(target):
-    """Ungated P8-bold ``+ [..] **..** -> sect<target>`` line pattern."""
+    """Ungated P8-bold ``+ [..] **..**<br> -> sect<target>`` line pattern."""
     return re.compile(
-        r"^\+ \[[^\]]+\] \*\*[^*]+\*\* -> sect" + str(target) + r"[ \t]*$",
+        r"^\+ \[[^\]]+\] \*\*[^*]+\*\*(?:<br>)? -> sect" + str(target) + r"[ \t]*$",
         re.M,
     )
 

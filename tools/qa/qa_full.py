@@ -14,6 +14,7 @@ FAIL (genuine violations, minus explicit per-book ALLOW):
   expected combat/RNT counts/lists mismatch, final JSON inkVersion mismatch,
   final JSON missing (review round 2: formerly a silent SKIP/PASS),
   bold_phantom (bare ** at line start => Ink * flg-18 phantom choice),
+  choice_newline (bold choice echo without trailing <br>),
   intro (main book_intro knot missing or start chain broken),
   todo (any TODO(..) remaining in sections_*.ink),
   image census/missing (media round: pinned marker/file counts when
@@ -222,6 +223,31 @@ def main():
     print(f"CONTINUE paging_no_br={sorted(set(_cont_bad), key=str)} (want [])")
     print(f"GATE continue_newline {fail_tag('continue_newline', bool(_cont_bad))}")
 
+    # CHOICE_NEWLINE gate: every bold-echo choice (`+ [Label] **Label**`)
+    # must carry the trailing <br> that ends its echoed line on eenk;
+    # without it the chosen choice glues onto the next paragraph.
+    _CHOICE_BOLD_RE = re.compile(r"^\+\s+(?:\{[^}]*\}\s+)?\[.*?\]\s*\*\*.*?\*\*(<br>)?\s*(?:->.*)?$")
+    _choice_bad = []
+    _choice_total = 0
+    _choice_sources = []
+    for _sid, _lines in knots.items():
+        _choice_sources.append((_sid, _lines))
+    _choice_sources.append(("main", main_txt.splitlines()))
+    for _extra, _tag in ((book_dir.parent / "engine" / "toolkit.ink", "toolkit.ink"), (book_dir / "rules.ink", "rules.ink")):
+        try:
+            _choice_sources.append((_tag, _extra.read_text(encoding="utf-8").splitlines()))
+        except FileNotFoundError:
+            pass
+    for _origin, _lines in _choice_sources:
+        for _ln in _lines:
+            _em = _CHOICE_BOLD_RE.match(_strip(_ln).strip())
+            if _em:
+                _choice_total += 1
+                if not _em.group(1):
+                    _choice_bad.append(_origin)
+    print(f"CHOICE_NEWLINE choices={_choice_total} no_br={sorted(set(_choice_bad), key=str)} (want [])")
+    print(f"GATE choice_newline {fail_tag('choice_newline', bool(_choice_bad))}")
+
     fan_distinct = collections.Counter()
     fan_total = collections.Counter()
     for s in knots:
@@ -242,7 +268,7 @@ def main():
             m = CHOICE_RE.match(_strip(ln))
             if m:
                 lab = re.sub(r"^\{[^}]*\}\s*", "", m.group(1).strip()).strip()
-                bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*\s*$", lab)
+                bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*(?:<br>)?\s*$", lab)
                 if bm:
                     lab = bm.group(1).strip()
                 labels.append(lab)
@@ -347,7 +373,7 @@ def main():
             m = CHOICE_RE.match(_strip(ln))
             if m:
                 lab = re.sub(r"^\{[^}]*\}\s*", "", m.group(1).strip()).strip()
-                bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*\s*$", lab)
+                bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*(?:<br>)?\s*$", lab)
                 if bm:
                     lab = bm.group(1).strip()
                 if lab == "Continue.":

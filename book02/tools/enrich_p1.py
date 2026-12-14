@@ -219,7 +219,7 @@ WORD_NUMS = {
 }
 
 CHOICE_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*->\s*sect(\d+)\s*$"
 )
 COMBAT_RE = re.compile(
     r'-> combat\(("[^"]*")\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)'
@@ -389,7 +389,7 @@ def pass_trailing(data, sids, src_secs):
                 note = re.sub(r"^\.\s*", "", post) if post.startswith(".") else post
                 note = ink_escape_body(note)
                 replacements[idx] = [
-                    "+ %s[%s] **%s**" % (cond_prefix, p["label"], p["label"]),
+                    "+ %s[%s] **%s**<br>" % (cond_prefix, p["label"], p["label"]),
                     "    " + note,
                     "    -> sect%d" % tgt,
                 ]
@@ -400,7 +400,7 @@ def pass_trailing(data, sids, src_secs):
                 if not new_label.endswith("."):
                     new_label += "."
                 replacements[idx] = [
-                    "+ %s[%s] **%s** -> sect%d"
+                    "+ %s[%s] **%s**<br> -> sect%d"
                     % (cond_prefix, new_label, new_label, tgt)
                 ]
             else:
@@ -500,7 +500,7 @@ def pass_nav_mech(data, sids):
                     "{gs_willpower}.**" % amt
                 )
                 replacements[i] = [
-                    "+ [%s] **%s**" % (p["label"], p["label"]),
+                    "+ [%s] **%s**<br>" % (p["label"], p["label"]),
                     "    ~ spend_willpower(%d)" % amt,
                     "    " + loud,
                     "    -> sect%d" % p["target"],
@@ -509,7 +509,7 @@ def pass_nav_mech(data, sids):
             elif key in NAV_GATES:
                 cond = NAV_GATES[key]
                 replacements[i] = [
-                    "+ {%s} [%s] **%s** -> sect%d"
+                    "+ {%s} [%s] **%s**<br> -> sect%d"
                     % (cond, p["label"], p["label"], p["target"])
                 ]
                 applied = True

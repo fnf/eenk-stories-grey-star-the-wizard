@@ -34,7 +34,7 @@ for sid in sorted(knots):
         m = CHOICE_RE.match(ln)
         if m:
             lab = re.sub(r"^\{[^}]*\}\s*", "", m.group(1).strip()).strip()
-            bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*\s*$", lab)
+            bm = re.match(r"^\[(.*?)\]\s*\*\*(.*?)\*\*(?:<br>)?\s*$", lab)
             if bm:
                 lab = bm.group(1).strip()
             labs.append(len(lab))

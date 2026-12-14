@@ -11,7 +11,7 @@ section numbers only — never book prose.
 - `qa_full.py` — main structural gate: knots, unresolved diverts,
   orphans/unreachable (minus config allows), choice audit, RNT
   partitions, uncoded-mechanic prose scan (`mech_untodoed`), TODO
-  census, bold-phantom and intro checks, expected combat/RNT
+  census, bold-phantom, choice-newline and intro checks, expected combat/RNT
   fingerprints, readability stats.
 - `qa_fuzz.py` — random-walk coverage plus static RNT unit checks.
   Grey Star model (`gs_combat_model` in qa_config): Staff
@@ -68,7 +68,7 @@ Exit codes: 0 pass (or SKIP), 1 genuine violation, 2 usage/env error.
   unreachable sections (excl. config allows), choice-audit violations,
   RNT partition violations, `mech_untodoed` (minus ALLOW), danger /
   notice legs listed in config, expected combat/RNT counts and lists,
-  missing compiled JSON, bold phantom, intro shape, any remaining
+  missing compiled JSON, bold phantom, choice-newline, intro shape, any remaining
   TODO, gated-count census mismatch (when `expected_gated_count`
   is pinned). Readability is INFO-only unless the book config
   sets `readability_fail`.

@@ -47,7 +47,7 @@ CHUNKS = BP.chunks
 
 TAGS = ("mech-item", "mech-nobles")
 CHOICE_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*->\s*sect(\d+)\s*$"
 )
 TOP_DIVERT_RE = re.compile(r"^->\s*sect\d+\s*$")
 BODY_MARKER = "// P2: body stat effects (enrich_p2)"
@@ -223,10 +223,10 @@ def tarama_gain(n, i=""):
 
 
 def split_take(take_label, body, leave_label, i=""):
-    lines = [i + "+ [%s] **%s**" % (take_label, take_label)]
+    lines = [i + "+ [%s] **%s**<br>" % (take_label, take_label)]
     lines += ind(body, i + "    ")
     lines += [
-        i + "+ [%s] **%s**" % (leave_label, leave_label),
+        i + "+ [%s] **%s**<br>" % (leave_label, leave_label),
         i + "-",
     ]
     return lines
@@ -431,11 +431,11 @@ def pass_item_specs(data, sids):
             for ln in new_lines:
                 p = parse_choice(ln)
                 if p and p["target"] == 355 and not p["cond"]:
-                    gated.append("+ {phinomel_pods > 0} [%s] **%s** -> sect355"
+                    gated.append("+ {phinomel_pods > 0} [%s] **%s**<br> -> sect355"
                                  % (p["label"], p["label"]))
                 elif p and p["target"] == 359 and not p["cond"]:
                     gated.append(
-                        "+ {phinomel_pods == 0} [%s] **%s** -> sect359"
+                        "+ {phinomel_pods == 0} [%s] **%s**<br> -> sect359"
                         % (p["label"], p["label"]))
                 else:
                     gated.append(ln)
@@ -779,7 +779,7 @@ def pass_choice_gates(data, sids):
                     continue
                 indent = new_lines[i][:len(new_lines[i])
                                         - len(new_lines[i].lstrip())]
-                new_lines[i] = "%s+ {%s} [%s] **%s** -> sect%d" % (
+                new_lines[i] = "%s+ {%s} [%s] **%s**<br> -> sect%d" % (
                     indent, base, p["label"], p["label"], target)
                 changed = True
         if changed:
@@ -826,7 +826,7 @@ SEED_BRANCHES = [
 
 
 def _branch_block(label, target, cond, body):
-    lines = ["+ {%s} [%s] **%s**" % (cond, label, label)]
+    lines = ["+ {%s} [%s] **%s**<br>" % (cond, label, label)]
     lines += ["    " + b for b in body]
     lines.append("    -> sect%d" % target)
     return lines
@@ -844,7 +844,7 @@ def _seed_block(target, disc):
         "**Tarama Seed used. Seeds: {tarama_seeds}.**",
     ]
     # Seed body lines are indented one level under the choice.
-    lines = ["+ {%s} [Use a Tarama Seed.] **Use a Tarama Seed.**" % cond]
+    lines = ["+ {%s} [Use a Tarama Seed.] **Use a Tarama Seed.**<br>" % cond]
     for b in body:
         lines.append("    " + b if b != "    ~ special_items -= TaramaSeed"
                      else "        ~ special_items -= TaramaSeed")
@@ -928,7 +928,7 @@ def pass_sect165(data, sids):
             "(special_items ? MindGem)")
     block = [
         BRANCH_MARKER,
-        "+ {%s} [%s] **%s**" % (cond, p["label"], p["label"]),
+        "+ {%s} [%s] **%s**<br>" % (cond, p["label"], p["label"]),
         "    {has_higher_magic(Thaumaturgy):",
         "        ~ spend_willpower(1)",
         "        **WILLPOWER spent:** 1. WILLPOWER remaining: {gs_willpower}.",
@@ -964,17 +964,17 @@ def pass_sect328(data, sids):
     block = [
         marker,
         "+ {has_higher_magic(Thaumaturgy) and gs_willpower >= 2} "
-        "[Use Thaumaturgy to teleport.] **Use Thaumaturgy to teleport.**",
+        "[Use Thaumaturgy to teleport.] **Use Thaumaturgy to teleport.**<br>",
         "    ~ spend_willpower(2)",
         "    **WILLPOWER spent:** 2. WILLPOWER remaining: {gs_willpower}.",
         "    -> sect191",
         "+ {gs_temeris_potion != 0} [Use the Temeris Potion to teleport.] "
-        "**Use the Temeris Potion to teleport.**",
+        "**Use the Temeris Potion to teleport.**<br>",
         "    ~ gs_temeris_potion = 0",
         "    **Temeris Potion used.**",
         "    -> sect191",
         "+ {(backpack_items ? Moonstone) and gs_willpower >= 4} "
-        "[%s] **%s**" % (p["label"], p["label"]),
+        "[%s] **%s**<br>" % (p["label"], p["label"]),
         "    ~ spend_willpower(4)",
         "    **WILLPOWER spent:** 4. WILLPOWER remaining: {gs_willpower}.",
         "    ~ gs_moonstone_uses = gs_moonstone_uses + 1",
@@ -1020,19 +1020,19 @@ def pass_mandated(data, sids):
                 "}",
             ]
         block.append("+ {gs_willpower >= %d} [Spend %d WILLPOWER.] "
-                     "**Spend %d WILLPOWER.**" % (cost, cost, cost))
+                     "**Spend %d WILLPOWER.**<br>" % (cost, cost, cost))
         block.append("    ~ spend_willpower(%d)" % cost)
         block.append("    " + spent)
         block += uses
         block.append("    -> %s" % gather)
         block.append("+ {gs_willpower < %d} [Lose %d WILLPOWER.] "
-                     "**Lose %d WILLPOWER.**" % (cost, cost, cost))
+                     "**Lose %d WILLPOWER.**<br>" % (cost, cost, cost))
         block.append("    ~ spend_willpower(%d)" % cost)
         block.append("    " + spent)
         block += uses
         block.append("    -> %s" % gather)
         block.append("+ {gs_willpower < %d} [Pay shortfall with "
-                     "ENDURANCE.] **Pay shortfall with ENDURANCE.**" % cost)
+                     "ENDURANCE.] **Pay shortfall with ENDURANCE.**<br>" % cost)
         block.append("    **Shortfall:** {%d - gs_willpower} WILLPOWER "
                      "lacking: {2 * (%d - gs_willpower)} ENDURANCE due "
                      "(2 per point)." % (cost, cost))
@@ -1071,7 +1071,7 @@ def pass_phinomel_use(data, sids):
         "- (pool355_loop)",
         "{phinomel_pods > 0:",
         "    + [Cast a Phinomel Pod into the pool.] "
-        "**Cast a Phinomel Pod into the pool.**",
+        "**Cast a Phinomel Pod into the pool.**<br>",
         "        ~ gs_cs = gs_cs + 1",
         "        ~ phinomel_pods = phinomel_pods - 1",
         "        {phinomel_pods == 0:",
@@ -1080,7 +1080,7 @@ def pass_phinomel_use(data, sids):
         "        **Pod cast into the pool: COMBAT SKILL +1 "
         "(now {gs_cs}). Phinomel Pods remaining: {phinomel_pods}.**",
         "        -> pool355_loop",
-        "    + [Leave the pool.] **Leave the pool.** -> sect359",
+        "    + [Leave the pool.] **Leave the pool.**<br> -> sect359",
         "}",
     ]
     put_lines(data, sid, lines[:idx] + block + lines[idx:], suffix)
@@ -1175,14 +1175,14 @@ def pass_round_limits(data, sids):
                 cond = ('combat_result == "win" and combat_rounds <= %d'
                         % limit)
                 if p["cond"] != cond:
-                    new_lines.append("+ {%s} [%s] **%s** -> sect%d"
+                    new_lines.append("+ {%s} [%s] **%s**<br> -> sect%d"
                                      % (cond, p["label"], p["label"], win_tgt))
                     applied += 1
                     continue
             if p and p["target"] == stop_tgt:
                 cond = 'combat_result == "survived"'
                 if p["cond"] != cond:
-                    new_lines.append("+ {%s} [%s] **%s** -> sect%d"
+                    new_lines.append("+ {%s} [%s] **%s**<br> -> sect%d"
                                      % (cond, p["label"], p["label"], stop_tgt))
                     applied += 1
                     continue
@@ -1214,7 +1214,7 @@ def pass_round_gate51(data, sids):
         for ln in lines:
             p = parse_choice(ln)
             if p and p["target"] in conds and p["cond"] != conds[p["target"]]:
-                new_lines.append("+ {%s} [%s] **%s** -> sect%d"
+                new_lines.append("+ {%s} [%s] **%s**<br> -> sect%d"
                                  % (conds[p["target"]], p["label"],
                                     p["label"], p["target"]))
                 changed = True
@@ -1251,7 +1251,7 @@ def pass_fail12(data, sids):
     block = [
         FAIL12_MARKER,
         "+ {%s} [You are unable to teleport.] "
-        "**You are unable to teleport.**" % cond,
+        "**You are unable to teleport.**<br>" % cond,
         "    -> fail12",
         "- (fail12)",
         "BOLDHERE**You have failed in your quest; your adventure is over.**",
@@ -1333,9 +1333,9 @@ def pass_evasion216(data, sids):
     new_lines[idx] = new_lines[idx].replace(", 1, 0, 0)", ", 0, 0, 0)", 1)
     block = [
         EVADE216_MARKER,
-        "+ [Evade combat now.] **Evade combat now.** -> sect290",
+        "+ [Evade combat now.] **Evade combat now.**<br> -> sect290",
         "+ [Fight the Shadakine Officer.] "
-        "**Fight the Shadakine Officer.** -> fight_216",
+        "**Fight the Shadakine Officer.**<br> -> fight_216",
         "- (fight_216)",
     ]
     put_lines(data, sid, new_lines[:idx] + block + new_lines[idx:], suffix)
@@ -1505,7 +1505,7 @@ def pass_sect237(data, sids):
         cond += " and gs_willpower >= 2"
     block = [
         SECT237_MARKER,
-        "+ {%s} [%s] **%s**" % (cond, p["label"], p["label"]),
+        "+ {%s} [%s] **%s**<br>" % (cond, p["label"], p["label"]),
         "    {gs_necro_incantation != 0:",
         "        ~ gs_necro_incantation = 0",
         "        **Necromancy protection given up.**",
@@ -1706,7 +1706,7 @@ def pass_pagination(data, sids):
                 and page_chars + _qa_prose_len(s) > PAGE_TARGET
             ):
                 page_no += 1
-                new_lines.append("+ [Continue.] **Continue.** -> page%d_%d" % (sid, page_no))
+                new_lines.append("+ [Continue.] **Continue.**<br> -> page%d_%d" % (sid, page_no))
                 new_lines.append("")
                 new_lines.append("=== page%d_%d ===" % (sid, page_no))
                 page_chars = 0

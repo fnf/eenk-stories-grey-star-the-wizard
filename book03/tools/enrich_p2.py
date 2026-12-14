@@ -53,7 +53,7 @@ CHUNKS = BP.chunks
 
 TAGS = ("mech-meal", "mech-nobles", "mech-item")
 CHOICE_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*->\s*sect(\d+)\s*$"
 )
 
 
@@ -169,10 +169,10 @@ def remove_item(listvar, item, display, verb, i=""):
 
 
 def split_take(take_label, body, leave_label, i=""):
-    lines = [i + "+ [%s] **%s**" % (take_label, take_label)]
+    lines = [i + "+ [%s] **%s**<br>" % (take_label, take_label)]
     lines += ind(body, i + "    ")
     lines += [
-        i + "+ [%s] **%s**" % (leave_label, leave_label),
+        i + "+ [%s] **%s**<br>" % (leave_label, leave_label),
         i + "-",
     ]
     return lines
@@ -216,7 +216,7 @@ def keys240_block():
     # Backpack item, or given to Tanith to carry (noted flag).
     return [
         "// P2: remaining Keys kept (enrich_p2)",
-        "+ [Keep the Keys to the Crystal Tower.] **Keep the Keys to the Crystal Tower.**",
+        "+ [Keep the Keys to the Crystal Tower.] **Keep the Keys to the Crystal Tower.**<br>",
         "    {backpack_items ? CrystalTowerKeys:",
         "        **Already carried:** Keys to the Crystal Tower. Backpack: {backpack_count()}/8.",
         "        ~ gs_key_eagle = 1",
@@ -239,7 +239,7 @@ def keys240_block():
         "            **Backpack full (8/8): Keys to the Crystal Tower carried by Tanith instead.**",
         "        }",
         "    }",
-        "+ [Leave the Keys with Tanith.] **Leave the Keys with Tanith.**",
+        "+ [Leave the Keys with Tanith.] **Leave the Keys with Tanith.**<br>",
         "    ~ gs_key_eagle = 1",
         "    ~ gs_key_wolf = 1",
         "    ~ gs_key_dragon = 1",
@@ -255,11 +255,11 @@ def senara177_block():
     # round (l): previously both + choices were takable in
     # sequence, so the XOR footnote was unenforced).
     lines = ["// P2: Senara buds or potions (enrich_p2)"]
-    lines.append("+ [Pick the Senara buds.] **Pick the Senara buds.**")
+    lines.append("+ [Pick the Senara buds.] **Pick the Senara buds.**<br>")
     for _ in range(5):
         lines += ind(senara_bud_pickup_block(), "    ")
     lines.append("    -> sect293")
-    lines.append("+ [Mix Senara potions.] **Mix Senara potions.**")
+    lines.append("+ [Mix Senara potions.] **Mix Senara potions.**<br>")
     mix = [
         "{(backpack_items ? PestleAndMortar) and empty_vials > 0:",
     ]
@@ -503,7 +503,7 @@ def pass_acid319(data, sids):
         "    ~ spend_willpower(1)",
         "    **WILLPOWER spent:** 1. WILLPOWER remaining: {gs_willpower}.",
         "}",
-        "+ {empty_vials > 0} [Keep the acid in a Vial.] **Keep the acid in a Vial.**",
+        "+ {empty_vials > 0} [Keep the acid in a Vial.] **Keep the acid in a Vial.**<br>",
         "    {empty_vials > 0:",
         "        ~ empty_vials = empty_vials - 1",
         "        {empty_vials == 0:",
@@ -515,7 +515,7 @@ def pass_acid319(data, sids):
         "        **Acid kept:** Ezeran Acid in a Vial. Special Item.",
         "    }",
         "    -> sect312",
-        "+ [Use all the acid on the lock.] **Use all the acid on the lock.** -> sect312",
+        "+ [Use all the acid on the lock.] **Use all the acid on the lock.**<br> -> sect312",
     ]
     new_lines = lines[:todo_i] + block + lines[div_i + 1:]
     put_lines(data, sid, new_lines, suffix)
@@ -843,7 +843,7 @@ CHOICE_GATES = {
 GENERIC_LABEL_RE = re.compile(r"^Use it(?: \(\d+\))?\.$")
 GENERIC_PASS_LABEL_RE = re.compile(r"^Use it to pass the guard undetected(?: \(\d+\))?\.$")
 CHOICE_BODY_LABEL_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*$"
+    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(?:<br>)?\s*$"
 )
 
 
@@ -881,14 +881,14 @@ def pass_choice_labels(data, sids):
             new_label = generic_label(p["label"], p["cond"] or "") if p else None
             if new_label:
                 prefix = "+ {%s} " % p["cond"] if p["cond"] else "+ "
-                new_lines.append("%s[%s] **%s** -> sect%d" % (prefix, new_label, new_label, p["target"]))
+                new_lines.append("%s[%s] **%s**<br> -> sect%d" % (prefix, new_label, new_label, p["target"]))
                 changed = True
             else:
                 mb = CHOICE_BODY_LABEL_RE.match(ln)
                 body_label = generic_label(mb.group(3), mb.group(2) or "") if mb else None
                 if body_label:
                     prefix = "+ {%s} " % mb.group(2) if mb.group(2) else "+ "
-                    new_lines.append("%s[%s] **%s**" % (prefix, body_label, body_label))
+                    new_lines.append("%s[%s] **%s**<br>" % (prefix, body_label, body_label))
                     changed = True
                 else:
                     new_lines.append(ln)
@@ -913,7 +913,7 @@ def pass_choice_gates(data, sids):
             p = parse_choice(ln)
             if p and p["target"] in gates and p["cond"] != gates[p["target"]]:
                 new_lines.append(
-                    "+ {%s} [%s] **%s** -> sect%d"
+                    "+ {%s} [%s] **%s**<br> -> sect%d"
                     % (gates[p["target"]], p["label"], p["label"], p["target"])
                 )
                 applied += 1
@@ -1061,7 +1061,7 @@ def pass_spend_choices(data, sids):
             ):
                 n = spends[p["target"]]
                 new_lines.append(
-                    "+ {gs_willpower >= %d} [%s] **%s**" % (n, p["label"], p["label"])
+                    "+ {gs_willpower >= %d} [%s] **%s**<br>" % (n, p["label"], p["label"])
                 )
                 new_lines.append("    " + CHOICE_SPEND_MARKER)
                 new_lines += _effect_lines([("will_spend", n)], i="    ")
@@ -1075,7 +1075,7 @@ def pass_spend_choices(data, sids):
                 n = spends[p["target"]]
                 cond = "%s and gs_willpower >= %d" % (p["cond"], n)
                 new_lines.append(
-                    "+ {%s} [%s] **%s**" % (cond, p["label"], p["label"])
+                    "+ {%s} [%s] **%s**<br>" % (cond, p["label"], p["label"])
                 )
                 new_lines.append("    " + CHOICE_SPEND_MARKER)
                 new_lines += _effect_lines([("will_spend", n)], i="    ")
@@ -1139,7 +1139,7 @@ def pass_round_limits(data, sids):
                 cond = 'combat_result == "win" and combat_rounds <= %d' % limit
                 if p["cond"] != cond:
                     new_lines.append(
-                        "+ {%s} [%s] **%s** -> sect%d"
+                        "+ {%s} [%s] **%s**<br> -> sect%d"
                         % (cond, p["label"], p["label"], win_tgt)
                     )
                     applied += 1
@@ -1148,7 +1148,7 @@ def pass_round_limits(data, sids):
                 cond = 'combat_result == "survived"'
                 if p["cond"] != cond:
                     new_lines.append(
-                        "+ {%s} [%s] **%s** -> sect%d"
+                        "+ {%s} [%s] **%s**<br> -> sect%d"
                         % (cond, p["label"], p["label"], stop_tgt)
                     )
                     applied += 1
@@ -1196,7 +1196,7 @@ def pass_precombat_avoid(data, sids):
                 cond = 'combat_result == "win"'
                 if p["cond"] != cond:
                     new_lines.append(
-                        "+ {%s} [%s] **%s** -> sect%d"
+                        "+ {%s} [%s] **%s**<br> -> sect%d"
                         % (cond, p["label"], p["label"], win_tgt)
                     )
                     continue
@@ -1242,8 +1242,8 @@ def pass_precombat_avoid(data, sids):
         gather = "fight_%d" % sid
         block = [
             PRECOMBAT_MARKER,
-            "+ [%s] **%s** -> sect%d" % (exit_label, exit_label, exit_tgt),
-            "+ [Fight.] **Fight.** -> %s" % gather,
+            "+ [%s] **%s**<br> -> sect%d" % (exit_label, exit_label, exit_tgt),
+            "+ [Fight.] **Fight.**<br> -> %s" % gather,
             "- (%s)" % gather,
         ]
         if sid in NO_LOSS_SECTS:
@@ -1279,8 +1279,8 @@ def pass_door118(data, sids):
     block = [
         DOOR118_MARKER,
         "{gs_door_opened != 0:",
-        "    + [Step through the open door.] **Step through the open door.** -> sect125",
-        "    + [Go back to the large stairway.] **Go back to the large stairway.** -> sect239",
+        "    + [Step through the open door.] **Step through the open door.**<br> -> sect125",
+        "    + [Go back to the large stairway.] **Go back to the large stairway.**<br> -> sect239",
         "- else:",
     ]
     block += ind(original, "    ")
@@ -1290,7 +1290,7 @@ def pass_door118(data, sids):
     # with a zero-choice knot; BFS cannot see this state because
     # gs_door_opened is untracked.
     block.append(
-        "    + [Go back to the large stairway (the door stays locked).] **Go back to the large stairway (the door stays locked).** -> sect239"
+        "    + [Go back to the large stairway (the door stays locked).] **Go back to the large stairway (the door stays locked).**<br> -> sect239"
     )
     block.append("}")
     new_lines = lines[:first] + block + lines[last + 1:]
@@ -1365,7 +1365,7 @@ def pass_pagination(data, sids):
                 and page_chars + _qa_prose_len(s) > PAGE_TARGET
             ):
                 page_no += 1
-                new_lines.append("+ [Continue.] **Continue.** -> page%d_%d" % (sid, page_no))
+                new_lines.append("+ [Continue.] **Continue.**<br> -> page%d_%d" % (sid, page_no))
                 new_lines.append("")
                 new_lines.append("=== page%d_%d ===" % (sid, page_no))
                 page_chars = 0
