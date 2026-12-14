@@ -37,7 +37,7 @@
 // veteran keep-all scope, as assembled for Book 3) plus the Book 4
 // additions coded from Phase 2: Moonstone (Backpack home;
 // membership means held, the slot depends on
-// gs_moonstone_in_backpack), PhinomelPod (Backpack, counted per pod
+// gs_moonstone_in_backpack), PhinomelPod (Backpack, three pods per slot, counted
 // in phinomel_pods) and TaramaSeed (Special, counted per seed in
 // tarama_seeds; free out-of-combat spell use only -- never a
 // close-combat WILLPOWER spend, decisions.log (f)). Every identifier
@@ -61,7 +61,7 @@ VAR backpack_items = ()
 // senara_buds/senara_potions, and Laumspur doses kept in the pouch
 // count in pouch_laumspur_doses (separate from the Backpack dose
 // count, series pattern).
-LIST HerbPouchItems = EmptyVial, Saltpetre, Sulphur, AzawoodLeaf, KarmoPotion, EzeranCrystals, YabariOintment, SenaraBud, SenaraPotion
+LIST HerbPouchItems = EmptyVial, Saltpetre, Sulphur, AzawoodLeaf, KarmoPotion, EzeranCrystals, YabariOintment, SenaraBud, SenaraPotion, ZakutskFlower, DemerilRoot
 VAR herb_pouch_items = ()
 VAR empty_vials = 0
 VAR has_herb_pouch = 0
@@ -71,7 +71,7 @@ VAR azawood_leaves = 0
 // fresh creation; on the veteran path it is a keep toggle like
 // every other Special Item below. TaramaSeed counts per seed in
 // tarama_seeds (Special membership is set with the first seed).
-LIST SpecialItems = Map, JewelledDagger, GaolersKeys, Medallion, SilverCharm, Amulet, OtherWeapon, SilverKnife, BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath, MagicTalisman, Gyronome, Prism, BunchOfKeys, EagleKey, WolfKey, DragonKey, SpiderKey, EmeraldMedallion, CopperCoin, SilverCoin, GoldCoin, Spear, EzeranAcid, TaramaSeed
+LIST SpecialItems = Map, JewelledDagger, GaolersKeys, Medallion, SilverCharm, Amulet, OtherWeapon, SilverKnife, BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath, MagicTalisman, Gyronome, Prism, BunchOfKeys, EagleKey, WolfKey, DragonKey, SpiderKey, EmeraldMedallion, CopperCoin, SilverCoin, GoldCoin, Spear, EzeranAcid, TaramaSeed, WaterBottle, BattleHorn, MustowPotion
 VAR special_items = ()
 
 // Dose/leaf/pod/seed/coin counts (no room or set semantics would
@@ -106,17 +106,27 @@ VAR gs_invuln_potion = 0
 VAR gs_protection = 0
 VAR gs_temeris_potion = 0
 VAR gs_necro_incantation = 0
+// Simar stallion state: set by enrich at the sects whose text kills
+// the horse (272, 353); the sects 17/220/186 partitions test it.
+VAR gs_stallion_dead = 0
 
 // Veteran-entry scratch values (global vars, reset on entry to
 // new_character; gs_ prefix keeps them in the untracked-stat class
 // like the other gs_ engine state). Carried ranges mirror the
-// Book 2 final-WILLPOWER stepper (-20 to 40, default 0); the final
-// ENDURANCE entry runs 0 to 29 (default 0). The Copper stepper is
+// Book 2 final-WILLPOWER stepper (-20 to 40, default 0; the round 3
+// attainability audit keeps it -- decisions.log (m)); the final
+// ENDURANCE entry runs 1 to 29 (default 1; rounds 2-3: the carried
+// score is a final ENDURANCE from Books 1-3, whose caps are the
+// creation roll 20-29 and never move in play (the B2/B3 veteran
+// steppers are likewise 1-29), added to the fixed 30 by footnote 5;
+// ZakutskFlower/DemerilRoot in the pouch LIST above are sect34
+// offers with no veteran toggle, like PhinomelPod/TaramaSeed).
+// The Copper stepper is
 // unbounded above (Special Items have no printed cap in this
 // series; the player stops with Done).
 VAR gs_vet_cs = 15
 VAR gs_vet_will_carry = 0
-VAR gs_vet_end_carry = 0
+VAR gs_vet_end_carry = 1
 VAR gs_vet_retain = 0
 VAR gs_vet_alch_prior = 0
 VAR gs_vet_sixth_alchemy = 0
@@ -198,7 +208,17 @@ VAR gs_vet_senara_potions = 0
     ~ bp_count = bp_count + 1
 }
 {backpack_items ? PhinomelPod:
-    ~ bp_count = bp_count + phinomel_pods
+    // Three pods occupy one slot (printed Herb Pouch measure; the
+    // Backpack overflow carries the same measure, review round).
+    {phinomel_pods > 0:
+        ~ bp_count = bp_count + 1
+        {phinomel_pods > 3:
+            ~ bp_count = bp_count + 1
+            {phinomel_pods > 6:
+                ~ bp_count = bp_count + 1
+            }
+        }
+    }
 }
 ~ bp_count = bp_count + emerald_medallions
 ~ return bp_count
@@ -275,6 +295,7 @@ VAR gs_vet_senara_potions = 0
 ~ gs_moonstone_uses = 0
 ~ gs_invuln_potion = 0
 ~ gs_protection = 0
+~ gs_stallion_dead = 0
 ~ gs_temeris_potion = 0
 ~ gs_necro_incantation = 0
 ~ combat_result = ""
@@ -288,7 +309,7 @@ VAR gs_vet_senara_potions = 0
 ~ temp_cs_mod_rounds = 0
 ~ gs_vet_cs = 15
 ~ gs_vet_will_carry = 0
-~ gs_vet_end_carry = 0
+~ gs_vet_end_carry = 1
 ~ gs_vet_retain = 0
 ~ gs_vet_alch_prior = 0
 ~ gs_vet_sixth_alchemy = 0
@@ -550,7 +571,7 @@ Choose how to carry the Moonstone.
     ~ gs_moonstone_held = 1
     ~ gs_moonstone_in_backpack = 0
     Moonstone carried in hand (no Backpack slot).
-+ [Carry the Moonstone in your Backpack.] **Carry the Moonstone in your Backpack.**
++ {backpack_count() < 8} [Carry the Moonstone in your Backpack.] **Carry the Moonstone in your Backpack.**
     ~ backpack_items += Moonstone
     ~ gs_moonstone_held = 1
     ~ gs_moonstone_in_backpack = 1
@@ -581,7 +602,7 @@ Backpack load: {backpack_count()} of 8.
 // by stepper on either CS path.
 - (vet_path_menu)
 Choose how COMBAT SKILL is set. WILLPOWER and ENDURANCE follow next either way.
-+ [Retain the COMBAT SKILL already held.] **Retain COMBAT SKILL.**
++ [Retain the COMBAT SKILL already held.] **Retain the COMBAT SKILL already held.**
     ~ gs_vet_retain = 1
     -> vet_cs_loop
 + [Roll COMBAT SKILL anew.] **Roll COMBAT SKILL anew.**
@@ -617,11 +638,11 @@ Current entry: {gs_vet_will_carry} (range -20 to 40).
 
 - (vet_end_loop)
 Enter the final ENDURANCE score carried over from the earlier adventure. Book 4 adds it to the fixed 30, and that total is the ENDURANCE cap.
-Current entry: {gs_vet_end_carry} (range 0 to 29).
+Current entry: {gs_vet_end_carry} (range 1 to 29).
 + {gs_vet_end_carry < 29} [Raise by 1.] **Raise by 1.**
     ~ gs_vet_end_carry = gs_vet_end_carry + 1
     -> vet_end_loop
-+ {gs_vet_end_carry > 0} [Lower by 1.] **Lower by 1.**
++ {gs_vet_end_carry > 1} [Lower by 1.] **Lower by 1.**
     ~ gs_vet_end_carry = gs_vet_end_carry - 1
     -> vet_end_loop
 + [Done.] **Done.**
@@ -798,28 +819,28 @@ Lesser Magicks: {magicks}
 - (vet_higher_prior_loop)
 Choose a Higher Magick already held from an earlier adventure, or finish if you hold none.
 Characters from the first three books hold none of these.
-+ {not (higher_magicks ? Thaumaturgy)} [Thaumaturgy.] **Thaumaturgy.**
++ {LIST_COUNT(higher_magicks) < 5 and not (higher_magicks ? Thaumaturgy)} [Thaumaturgy.] **Thaumaturgy.**
     ~ higher_magicks += Thaumaturgy
     Higher Magick kept: Thaumaturgy.
     -> vet_higher_prior_loop
-+ {not (higher_magicks ? Telergy)} [Telergy.] **Telergy.**
++ {LIST_COUNT(higher_magicks) < 5 and not (higher_magicks ? Telergy)} [Telergy.] **Telergy.**
     ~ higher_magicks += Telergy
     Higher Magick kept: Telergy.
     -> vet_higher_prior_loop
-+ {not (higher_magicks ? Physiurgy)} [Physiurgy.] **Physiurgy.**
++ {LIST_COUNT(higher_magicks) < 5 and not (higher_magicks ? Physiurgy)} [Physiurgy.] **Physiurgy.**
     ~ higher_magicks += Physiurgy
     Higher Magick kept: Physiurgy.
     -> vet_higher_prior_loop
-+ {not (higher_magicks ? Theurgy)} [Theurgy.] **Theurgy.**
++ {LIST_COUNT(higher_magicks) < 5 and not (higher_magicks ? Theurgy)} [Theurgy.] **Theurgy.**
     ~ higher_magicks += Theurgy
     ~ gs_vet_theurgy_prior = 1
     Higher Magick kept: Theurgy.
     -> vet_higher_prior_loop
-+ {not (higher_magicks ? Visionary)} [Visionary.] **Visionary.**
++ {LIST_COUNT(higher_magicks) < 5 and not (higher_magicks ? Visionary)} [Visionary.] **Visionary.**
     ~ higher_magicks += Visionary
     Higher Magick kept: Visionary.
     -> vet_higher_prior_loop
-+ {not (higher_magicks ? Necromancy)} [Necromancy.] **Necromancy.**
++ {LIST_COUNT(higher_magicks) < 5 and not (higher_magicks ? Necromancy)} [Necromancy.] **Necromancy.**
     ~ higher_magicks += Necromancy
     Higher Magick kept: Necromancy.
     -> vet_higher_prior_loop
@@ -1065,14 +1086,6 @@ Item: Dragon Key.
     Special Item taken: Dragon Key.
 + [Leave the Dragon Key.] **Leave the Dragon Key.**
     Left behind: Dragon Key.
--
-
-Item: Spider Key.
-+ [Take the Spider Key.] **Take the Spider Key.**
-    ~ special_items += SpiderKey
-    Special Item taken: Spider Key.
-+ [Leave the Spider Key.] **Leave the Spider Key.**
-    Left behind: Spider Key.
 -
 
 Item: Emerald Medallion.
@@ -1472,7 +1485,7 @@ Choose how to carry the Moonstone. This choice fixes where it is carried for thi
     ~ gs_moonstone_held = 1
     ~ gs_moonstone_in_backpack = 0
     Moonstone carried in hand (no Backpack slot).
-+ [Carry the Moonstone in your Backpack.] **Carry the Moonstone in your Backpack.**
++ {backpack_count() < 8} [Carry the Moonstone in your Backpack.] **Carry the Moonstone in your Backpack.**
     ~ backpack_items += Moonstone
     ~ gs_moonstone_held = 1
     ~ gs_moonstone_in_backpack = 1

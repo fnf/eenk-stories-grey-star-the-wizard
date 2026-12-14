@@ -61,7 +61,7 @@ BLOCK_GATES = [
 ]
 
 # Whole-fight Combat Skill modifiers (sect -> temp_cs_mod).
-TEMP_MODS = {51: -1, 128: -2, 256: 3}
+TEMP_MODS = {51: -1, 87: -2, 128: -2, 235: -2, 256: 3}
 TEMP_MOD_MARKER = "// P1: temporary Combat Skill modifier"
 
 # Hand-RNT stat totals: sect -> (stat expression, threshold,
@@ -100,8 +100,10 @@ HAND_RNT_PLAIN = {
 HAND_RNT_SECT4 = (11, 16, 40)
 
 # Evade assertions for drafted combat calls: sect -> (allow,
-# after_rounds). Sect 216 is already correct and carries no TODO.
-EVADE_ASSERT = {123: (1, 1), 216: (1, 0)}
+# after_rounds). Sect 216 is owned by the enrich_p2 pre-combat
+# evasion pass (review round: printed "evade now" before any
+# round, so the tunnel flag is 0 there), not asserted here.
+EVADE_ASSERT = {123: (1, 1)}
 
 # Choice-level evasion sects: sect -> evade choice target.
 EVADE_DEFERRED = {60: 286, 114: 106, 125: 129}
@@ -449,25 +451,27 @@ def pass_hand_rnt(data, sids):
                 warn(sid, tag, "want 1 precoded roll line, got %d"
                      % len(roll_idx))
                 continue
+            # Printed algorithm read literally (review round):
+            # subtract 1; if the result is zero (or, for a raw 0,
+            # below it) pick again; the adjusted result is the
+            # WILLPOWER cost, so the cost runs 1..8.
             block = [
-                "// P1: RNT cost roll, zero repicked (enrich_p1)",
+                "// P1: RNT cost roll, adjusted result repicked (enrich_p1)",
+                "- (roll295_loop)",
                 "~ temp roll = roll_rnt()",
-                "{roll == 0:",
-                "    ~ roll = roll_rnt()",
+                "{roll <= 1:",
+                "    -> roll295_loop",
                 "}",
-                "{roll > 0:",
-                "    ~ spend_willpower(roll - 1)",
-                "    **Random Number: {roll}. WILLPOWER spent: "
+                "~ spend_willpower(roll - 1)",
+                "{\"\"}**Random Number: {roll}. WILLPOWER spent: "
                 "{roll - 1}. WILLPOWER remaining: {gs_willpower}.**",
-                "- else:",
-                "    **Random Number: {roll}. WILLPOWER spent: 0. "
-                "WILLPOWER remaining: {gs_willpower}.**",
-                "}",
             ]
             ri = roll_idx[0]
             new_lines = []
             for i, ln in enumerate(lines):
                 if ln.strip() == todo_tag(tag):
+                    continue
+                if "**You pick {roll}.**" in ln:
                     continue
                 if i == ri:
                     new_lines.extend(block)
@@ -522,6 +526,47 @@ def pass_hand_rnt(data, sids):
     return done
 
 
+# Review round 2: draft strips the RNT prompt/modifier sentences
+# at sects 148/255 (mid-paragraph), leaving Talisman-only text
+# ("add another 1" with no antecedent at 148; the +2 modifier
+# uncoded-in-print at 255). Restore the printed sentences, the
+# sect149 pattern in this book. Sect 3 keeps its silent roll:
+# a plain boring turn-to with no modifiers (series pattern).
+RNT_PROSE_RESTORE = {
+    148: ("you prepare to travel. If you possess the Magic Talisman",
+          "you prepare to travel. Pick a number from the Random "
+          "Number Table. If you have the Silver Charm of Jnana "
+          "the Wise, add 1 to this number. If you possess the "
+          "Magic Talisman"),
+    255: ("throw 5 WILLPOWER points at the door.",
+          "throw 5 WILLPOWER points at the door. Pick a number "
+          "from the Random Number Table. If you have the Magic "
+          "Talisman of the Shianti, add 2 to the number you have "
+          "picked."),
+}
+
+
+def pass_rnt_prose(data, sids):
+    done = 0
+    for sid, (old, new) in sorted(RNT_PROSE_RESTORE.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        changed = False
+        for i, ln in enumerate(lines):
+            if new in ln:
+                continue
+            if old in ln:
+                lines[i] = ln.replace(old, new, 1)
+                changed = True
+        if changed:
+            put_lines(data, sid, lines, suffix)
+            done += 1
+    return done
+
+
 # --- evade: sect28 combat insertion, arg asserts, deferred ---
 
 INSERT28_MARKER = "// P1: evasion combat inserted (enrich_p1)"
@@ -549,9 +594,11 @@ def pass_insert28(data, sids):
         INSERT28_MARKER,
         "~ combat_round_limit = 3",
         "~ combat_win_at_limit = 1",
+        "~ gs_combat_evasion_cond = 1",
         '-> combat("Toad Demon", 17, 16, 1, 1, 0) ->',
         "~ combat_round_limit = 0",
         "~ combat_win_at_limit = 0",
+        "~ gs_combat_evasion_cond = 0",
         "~ check_death()",
         "{gs_dead:",
         "    -> game_over",
@@ -623,6 +670,38 @@ def pass_evade_rounds(data, sids):
     return verified
 
 
+EVASION_WINDOW_MARKER = "// P1: evasion window (enrich_p1)"
+
+
+def pass_evasion_window(data, sids):
+    # Sect 123 (review round): evasion offered after the first
+    # round only; not evading in round 2 means fight to the death.
+    # The engine flag closes the offer after round 2.
+    sid = 123
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or EVASION_WINDOW_MARKER in "\n".join(lines):
+        return 0
+    idxs = [
+        i for i, ln in enumerate(lines)
+        if "-> combat(" in ln and not ln.strip().startswith("//")
+    ]
+    if len(idxs) != 1:
+        warn(sid, "evasion-window", "want exactly 1 combat call, got %d"
+             % len(idxs))
+        return 0
+    ci = idxs[0]
+    new_lines = (lines[:ci]
+                 + [EVASION_WINDOW_MARKER,
+                    "~ gs_combat_evasion_last_round = 2",
+                    lines[ci],
+                    "~ gs_combat_evasion_last_round = 0"]
+                 + lines[ci + 1:])
+    put_lines(data, sid, new_lines, suffix)
+    return 1
+
+
 def pass_evade_deferred(data, sids):
     tag = "evade-deferred"
     done = 0
@@ -682,7 +761,9 @@ def main():
         ("temp-mods", pass_temp_mods(data, sids)),
         ("1-link-other", pass_one_link_other(data, sids)),
         ("hand-rnt", pass_hand_rnt(data, sids)),
+        ("rnt-prose", pass_rnt_prose(data, sids)),
         ("insert28", pass_insert28(data, sids)),
+        ("evasion-window", pass_evasion_window(data, sids)),
         ("evade-rounds-assert", pass_evade_rounds(data, sids)),
         ("evade-deferred", pass_evade_deferred(data, sids)),
         ("immunity", pass_immunity(data, sids)),

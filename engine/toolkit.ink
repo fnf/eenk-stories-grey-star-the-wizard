@@ -72,6 +72,22 @@ VAR combat_ignore_first = 0
 // cleared by combat() on every return exit, like the caps above.
 // The gs_ prefix keeps it in the BFS untracked-stat class.
 VAR gs_ignore_end_loss = 0
+// Conditional-loss and evasion-window flags for the next combat
+// (Book 4 review round; gs_ prefix keeps them in the BFS
+// untracked-stat class). gs_combat_ignore_if_outdamaged = 1 makes
+// the round's Grey Star ENDURANCE loss void when the enemy loss
+// (scaled) exceeds it (printed one-round combats). gs_combat_evasion_cond
+// = 1 offers evasion only when the first round's Grey Star loss was
+// smaller than the enemy loss (stored in the gs_combat_first_*
+// counters at round 1). gs_combat_evasion_last_round > 0 stops the
+// evasion offer after that round number. Set/cleared by enrich
+// around the tunnel call; cleared by combat() on every return exit,
+// like the caps above.
+VAR gs_combat_ignore_if_outdamaged = 0
+VAR gs_combat_evasion_cond = 0
+VAR gs_combat_evasion_last_round = 0
+VAR gs_combat_first_gloss = 0
+VAR gs_combat_first_eloss = 0
 VAR last_rnt = 0
 
 // Shared combat state. staff_lost is set by sections that take the Staff;
@@ -218,6 +234,8 @@ VAR temp_cs_mod_rounds = 0
 ~ temp combat_round = 0
 ~ combat_rounds = 0
 ~ combat_result = ""
+~ gs_combat_first_gloss = 0
+~ gs_combat_first_eloss = 0
 {""}**Combat: {foe_name}.**
 - (round_loop)
 { foe_end <= 0:
@@ -226,6 +244,9 @@ VAR temp_cs_mod_rounds = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
     ~ gs_ignore_end_loss = 0
+    ~ gs_combat_ignore_if_outdamaged = 0
+    ~ gs_combat_evasion_cond = 0
+    ~ gs_combat_evasion_last_round = 0
     ->->
 }
 { gs_end <= 0:
@@ -235,6 +256,9 @@ VAR temp_cs_mod_rounds = 0
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
     ~ gs_ignore_end_loss = 0
+    ~ gs_combat_ignore_if_outdamaged = 0
+    ~ gs_combat_evasion_cond = 0
+    ~ gs_combat_evasion_last_round = 0
     ->->
 }
 ~ combat_round = combat_round + 1
@@ -284,7 +308,7 @@ Choose how to fight this round.
     }
     ~ willpower_spend = 0
     ~ foe_multiplier = 1
-+ {allow_evasion != 0 and (after_rounds <= 0 or combat_round > after_rounds)} [Evade combat.] **Evade combat.**
++ {allow_evasion != 0 and (after_rounds <= 0 or combat_round > after_rounds) and (gs_combat_evasion_last_round <= 0 or combat_round <= gs_combat_evasion_last_round) and (gs_combat_evasion_cond == 0 or (combat_round > 1 and gs_combat_first_gloss < gs_combat_first_eloss))} [Evade combat.] **Evade combat.**
     {staff_lost and has_dagger == 0 and gs_side_weapon == 0:
         ~ eff_cs = eff_base - 8
     - else:
@@ -318,6 +342,14 @@ Choose how to fight this round.
 }
 { gs_ignore_end_loss != 0 and gloss_raw != 0:
     ~ gloss_raw = 0
+}
+{ gs_combat_ignore_if_outdamaged != 0 and gloss_raw != 999 and eloss_scaled > gloss_raw:
+    ~ gloss_raw = 0
+    {""}**Enemy ENDURANCE loss exceeds yours: your loss is ignored.**
+}
+{combat_round == 1:
+    ~ gs_combat_first_gloss = gloss_raw
+    ~ gs_combat_first_eloss = eloss_scaled
 }
 { gloss_raw >= 999:
     ~ gs_end = 0
@@ -359,6 +391,9 @@ Choose how to fight this round.
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
     ~ gs_ignore_end_loss = 0
+    ~ gs_combat_ignore_if_outdamaged = 0
+    ~ gs_combat_evasion_cond = 0
+    ~ gs_combat_evasion_last_round = 0
     ->->
 }
 { evading:
@@ -367,6 +402,9 @@ Choose how to fight this round.
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
     ~ gs_ignore_end_loss = 0
+    ~ gs_combat_ignore_if_outdamaged = 0
+    ~ gs_combat_evasion_cond = 0
+    ~ gs_combat_evasion_last_round = 0
     ->->
 }
 { combat_win_at_limit != 0 and foe_end <= 0:
@@ -375,6 +413,9 @@ Choose how to fight this round.
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
     ~ gs_ignore_end_loss = 0
+    ~ gs_combat_ignore_if_outdamaged = 0
+    ~ gs_combat_evasion_cond = 0
+    ~ gs_combat_evasion_last_round = 0
     ->->
 }
 { combat_round_limit > 0 and combat_round >= combat_round_limit:
@@ -383,6 +424,9 @@ Choose how to fight this round.
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
     ~ gs_ignore_end_loss = 0
+    ~ gs_combat_ignore_if_outdamaged = 0
+    ~ gs_combat_evasion_cond = 0
+    ~ gs_combat_evasion_last_round = 0
     ->->
 }
 { foe_end <= 0:
@@ -391,6 +435,9 @@ Choose how to fight this round.
     ~ combat_win_at_limit = 0
     ~ combat_ignore_first = 0
     ~ gs_ignore_end_loss = 0
+    ~ gs_combat_ignore_if_outdamaged = 0
+    ~ gs_combat_evasion_cond = 0
+    ~ gs_combat_evasion_last_round = 0
     ->->
 }
 -> round_loop

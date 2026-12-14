@@ -327,3 +327,246 @@ Plain-text rulings for the Book 4 port. Short rule facts only; no book prose.
     lastUpdateTime 2026-12-14T07:59:39Z, not copied from
     items 01-03); JSON parses, items 01-04.
     check_no_local_paths passes. No commit in this phase.
+(k) Review round: source re-audit fixes
+    Combat conditionals were missing at 15 sects. Whole-combat
+    Combat Skill modifiers added at sects 87 (-2) and 235 (-2);
+    pre-combat ENDURANCE losses added at sects 72 (-3) and 87 (-3).
+    One-round combats at sects 111/152/202/226/235/244/317 now end
+    after round 1 with the printed conditional: Grey Star loss is
+    void when the enemy loss (scaled) exceeds it (new engine flag
+    gs_combat_ignore_if_outdamaged; kill in round 1 still routes
+    to the same continuation). Sect 269 is one round only (kill
+    to 17, otherwise alive to 33). Timed sects 265 (limit 3, win
+    leg 68) and 270 (limit 4, win leg 188) now stop at the limit
+    with win_at_limit = 0, so the printed win legs stay exact
+    (win in 1-2 / in 3 or less) and a kill in the final printed
+    round takes the stop leg. Sect 302 outcome choices are gated
+    win in <=3 rounds to 56, >=4 to 319.
+    Evasion: sect 28 evasion is now offered only when the first
+    round Grey Star loss was smaller than the enemy loss (engine
+    gs_combat_evasion_cond plus first-round stores). Sect 123
+    evasion closes after round 2 (gs_combat_evasion_last_round
+    = 2; not evading in round 2 means fight to the death). Sect
+    216 evasion is pre-combat (printed "evade now" before any
+    round, Book 2 sects 254/163 pattern): paired Evade/Fight
+    choices with a fight_216 gather, tunnel allow_evasion = 0.
+    Costs: sect 21 WILLPOWER total is 2 (activation 1 + drain 1;
+    predecessor floor at sect 39 raised to 2). Body spends added
+    at sects 111/177/317 (2 each). Voluntary legs to charged
+    targets floored at the predecessor: 170->133 (2), 9->211 (1),
+    9->217 (2), 242->324 (2), 277->304 (2), 325->303 (2),
+    212->317 (2), 261->111 (2), 81->177 (2). Floors removed where
+    no fallback leg exists (printed cost is simply paid and may
+    go negative): sect 203 all four legs (Thaumaturgy gate kept),
+    sect 183 charge leg, sect 245 charge leg. Sects 16/40 double
+    ENDURANCE charges fixed: draft.py codes the printed loss
+    silently and FLAT_EFFECTS duplicated it loud; the bare draft
+    copy is removed by pass_draft_end_dedupe.
+    Exact printed partitions gated: Moonstone carry location at
+    sects 14/257 (hand vs Backpack by gs_moonstone_in_backpack);
+    bridge Staff attack at sects 86/280/353 only with none of
+    Elementalism/Physiurgy/Thaumaturgy; sect 312 to 300 only with
+    neither Alchemy nor Theurgy; sect 204 to 94 only without
+    protection. Stallion state: new gs_stallion_dead flag set at
+    sects 272/353 (texts kill the horse); sects 17/220 (to
+    285/292) and 186 (to 37/45) now partition on it.
+    Sect 12 gains its printed failure leg: when none of the
+    three teleport means is available (exact negation of the
+    three leg conditions) a choice leads to the fail gather
+    (quest failed, story ends), so the knot never offers zero
+    choices. Sect 203/183/245 zero-choice states are removed by
+    the floor removals above.
+    Items: Phinomel Pods now occupy one Backpack slot per three
+    pods (printed measure; previously one slot per pod capped a
+    fresh sect-11 harvest at 4 of 9). Sect 355 pod casting is
+    optional per pod (printed "for every pod you cast"): loop
+    casts one pod (+1 COMBAT SKILL each, permanent per entry
+    (f)) with a Leave choice; uncast pods stay carried. Missing
+    split-take pickups added: Water Bottle at sects 25/29,
+    Battle Horn at sect 29, Mustow Potion at sects 331/336 (all
+    Special Items, no slot). No-change verdicts: the 4 Torches
+    at sect 25 stay one bundle article (Book 2 sect 43
+    precedent); Laumspur/Alether/Calacena/Mustow/Ezeran doses
+    stay inert (no Book 4 section offers their use; Book 2
+    precedent); vial homes stay pouch-only with safe fallbacks.
+    Creation: the veteran prior-Higher loop is capped at five
+    held in total (previously six could be entered, then the
+    pick loop exited on >=5); the veteran Moonstone Backpack
+    leg is gated on backpack_count() < 8 (fresh leg gated too,
+    always true there). No-change verdicts: two-weapon maximum
+    stays unenforced and the carried-WILLPOWER stepper cap of
+    40 stands (Books 1-3 / Book 2 precedents); no veteran keep
+    toggles for B4-only Phinomel Pods/Tarama Seeds (Tarama
+    precedent; unreachable from Books 1-3); sect 350 "last of"
+    points stay uncoded (both targets terminal, no downstream
+    state); MindGem both-powers-held cost stays Thaumaturgy 1
+    (printed precedence ambiguous, Book 4 sect 165 wording).
+    Sect 295 RNT cost: printed algorithm read literally --
+    subtract 1, repick while the adjusted result is zero or
+    below (raw 0 or 1), adjusted result is the WILLPOWER cost
+    (1..8). The reroll loop is the printed algorithm and cannot
+    be spun for advantage (cost only via the final roll), hence
+    the qa_exploit_cycles allowlist entry citing the next row.
+    sect295 repick-loop allow | qa_exploit_cycles allowlist cites this row (decisions.log entry (k)).
+    QA: combat_params sect 216 allow_evasion 1->0; gated census
+    71->80; directed asserts added for every fix above. Shared
+    engine combat flags added (gs_combat_* class); Books 1-3
+    regression-built plain after the engine change.
+    Verification (review round): two deterministic --with-media
+    builds at the HEAD committer epoch, both exit 0, all 10 QA
+    gates PASS: .bin 512192 B sha256 c89ce912... (identical both
+    runs), .media 662660 B unchanged (sha256 4946b999...). BFS
+    strict 315 presets / 197499 expansions, graph_only 0;
+    montecarlo win 78% over 72000 trials (timed cells now
+    modelled). Enrich rerun on final chunks is all-zero and
+    byte-identical; check_no_local_paths passes. Books 1-3
+    plain regression builds PASS after the engine change
+    (.bin 427584 / 412928 / 414736 B, +1120 B each from the new
+    engine VARs). Converter stamps fold at commit time via
+    tools/update_last_update_times.py (shared engine change
+    advances all four entries; --check clean against HEAD).
+(l) Review round 2: timing, floors, inventory and prose fidelity
+    Four-slice source re-audit excluding entry (k), every claim
+    re-verified against the sect files before editing.
+    Pre-combat costs were charged after the combat tunnel:
+    sects 111/221/288/317 print their attack cost before the foe
+    block, and sects 72/87 print their wound before the fight.
+    The body blocks now move ahead of the combat call
+    (pass_precombat_body), so WILLPOWER is spent before the
+    Staff rounds and a lethal wound kills before the foe.
+    Sect 225->148 floor removed (sect148 prints no cost; the
+    >=2 floor wrongly denied the attempt at WILLPOWER 0-1; a
+    COND_REPLACE entry strips the stale floor on enriched
+    chunks). Sects 18->295 and 208->295 floored at >=1 (the
+    minimum possible sect295 cost; sibling legs are floored and
+    an ungated fallback leg exists at both knots).
+    Bridge Staff legs at sects 86/280/353 are now the exact
+    complement of the three floored power legs, so a holder of
+    a bridge power whose WILLPOWER is below every held power's
+    cost still has a choice (the possession-only partition of
+    entry (k) could offer zero choices in that state).
+    Phinomel pickups at sects 11/16/40 under-granted at the pack
+    boundary: the per-pod gate tested the count before each pod,
+    but a pod that opens no new slot fits at count 8. The gate
+    is now projected (a slot-opening pod needs count <8; other
+    pods always fit), with a migration pass for enriched chunks
+    (fresh sect11 harvest now grants 9 of 9 in the Moonstone-
+    carried case, previously 7).
+    Sect 34: the two printed Herb Pouch offers (Zakutsk Flower,
+    Demeril Root) gain LIST tokens and take/leave splits; no
+    downstream sect uses either item (inventory fidelity only,
+    no veteran toggle, like PhinomelPod/TaramaSeed).
+    Sect 237 Visionary leg now clears gs_necro_incantation
+    loudly (printed: the Necromancy protection is given up;
+    sole later consumer is unreachable, state fidelity only).
+    Labels restored: sect15 negation leg (was readable as a
+    third power option), sect19 fragment now names the spell
+    and its 4-point cost, sect265 mid-clause ending completed,
+    sects 161/184 outcome grammar, sect302 source typo fixed,
+    veteran menu bracket/bold matched in rules.ink.
+    RNT prose: sect148 regains its Pick-a-number and Silver
+    Charm sentences (its Talisman sentence dangled on "add
+    another 1"); sect255 regains its Pick-a-number and Talisman
+    +2 sentences (sect149 pattern). Sect 3 keeps its silent
+    roll (plain boring turn-to, no modifiers; no-change).
+    Sect 360 epilogue: the separate passing source file's
+    paragraphs were entirely absent (heading only). enrich_p2
+    now extracts them at build time into the generated chunk
+    (book text stays out of tracked files; title, copyright
+    and footnote-bracket lines excluded), and sect360 joins
+    the pagination list (two page knots).
+    Veteran ENDURANCE carry range 1-30 (was 0-29): the carried
+    score is a Book 3 final ENDURANCE (1 minimum alive, 30 the
+    Book 3 cap) added to the fixed 30 (rules footnote 5); the
+    impossible 0-carry is gone and the true maximum total is
+    reachable. (Self-penalty correction only.)
+    No-change verdicts: Moonstone-use counter is not incremented
+    at the sect249/305 gazes (the counter tracks Dimension Door
+    uses per entry (f); those sects print no record instruction
+    and no gate reads the counter).
+    QA: directed asserts added for every fix above (bridge
+    complement at 86/280/353, 225 unfloored shape, 18/208
+    floors, ordered pre-combat asserts at 72/87/111/221/288/317,
+    Phinomel gate token, sect34 labels, sect237 clear, label
+    texts, 148/255 modifier sentences, epilogue marker;
+    rules_asserts vet END bounds <30 / >1). Gated census stays
+    80; combat params unchanged; Monte Carlo win 78% unchanged
+    (preset model). Two deterministic --with-media builds at
+    the HEAD committer epoch, both exit 0, all 10 QA gates
+    PASS: .bin 518672 B sha256 093b8ede... (identical both
+    runs), .media 662660 B unchanged (sha256 4946b999...).
+    BFS strict 315 presets / 198675 visited, graph_only 0,
+    softlock_risk 0. Enrich rerun on final chunks is all-zero
+    (pass-level; the known evade-rounds assert count aside)
+    and byte-identical; check_no_local_paths passes;
+    update_last_update_times --check clean. No shared engine
+    or tool files changed this round (book04 files only; the
+    entry (k) engine change was already regression-built
+    against Books 1-3). Changes uncommitted with entry (k);
+    converter stamps fold at commit time as in (k).
+(m) Review round 3: attainability, footnote and link audits
+    Four-slice audit excluding entries (k)/(l): revisit/loop
+    duplication, footnotes and record/stat instructions, veteran
+    attainability against Books 1-3, and a systematic source-link
+    vs chunk-divert comparison. Link destinations match exactly
+    for 360/360 sects (the only multiset duplicates are the
+    standing method splits at sects 328/347/358); revisit audit
+    finds one SCC in both print and port (sects 19<->24, benign:
+    the paid legs exit to sect57, the bounce legs are free in
+    both), no self-loops, and every other hub unreachable twice,
+    so no pickup or cost can re-apply. Media mapping re-verified
+    sect-exact (20 source ill sects = 20 chunk markers, same
+    sects, same numbers). No code change from these slices.
+    Footnotes fn1-23 rechecked against footnotz.htm: all coded
+    except fn10 (two-weapon maximum, standing unenforced verdict)
+    and fn13 (flavour gloss, no mechanical instruction). Fn9
+    either-home choice for potions/vials/ingredients is NOT
+    implemented: fixed item homes are the series pattern (the
+    B1/B2 equivalents of fn9 were never coded as a choice in
+    Books 1-3 either) and the entry (k) vial-home verdict is
+    extended to the sect331/336 potions (coded Backpack home);
+    sect34 vials/ingredients stay Herb Pouch per that sect's
+    storage sentence. Full-home left-behinds stay loud.
+    Veteran attainability (fn1/fn2/fn5: scores carried from the
+    last completed Grey Star book): CS stepper 10-19 is exact --
+    no permanent gs_cs change exists anywhere in the coded
+    Books 1-3 (only combat-local temp mods, reset after the
+    tunnel). ENDURANCE: B1-B3 caps are the creation roll 20-29
+    and never move in play (no gs_end_max assignment outside
+    creation/veteran entry in any B1-B3 chunk or enrich pass;
+    the B2/B3 veteran END steppers are themselves 1-29), so the
+    carry of 30 allowed by entry (l) was unreachable -- entry
+    (l)'s cap-30 premise is corrected: the B4 carry range is
+    now 1-29 and the maximum veteran total is 59 (self-penalty
+    correction only, like (l)). WILLPOWER: B3 uncapped gains
+    total +4 (sects 46/324/338); condition-ignored completing-
+    path bounds (supersets of the conditioned attainable sets)
+    are B3 fresh [-25,31], chained-into-B3 max 37, B1 [-41,34],
+    B2 [-41,28]. The -20 stepper bottom does not provably cover
+    every condition-ignored bound, but the conditioned minima
+    are unproven either way and -20..40 is the Book 2 stepper
+    precedent retained by entry (k); the top of 40 covers every
+    path bound. No WILLPOWER range change; audit recorded here.
+    SpiderKey veteran toggle removed: no SpiderKey token grant
+    exists in coded B1-B3 output (B3 sect240 codes the remaining
+    Keys as the CrystalTowerKeys bundle plus gs_key_* flags, and
+    the bundle has its own B4 toggle), and no B4 sect tests the
+    token. The Eagle/Wolf/Dragon toggles are verified
+    obtainable in B3 (sects 150/287/197+242) and stay. The
+    SpiderKey LIST token stays (inert). book.json build_notes
+    gated census corrected 71->80 (stale since entry (k)).
+    QA: rules_asserts END bound updated to <29; gated census,
+    combat params and fingerprints otherwise unchanged.
+    Verification: two deterministic --with-media builds at the
+    HEAD committer epoch, both exit 0, all 10 QA gates PASS:
+    .bin 518288 B sha256 30226daa... (identical both runs),
+    .media 662660 B unchanged (sha256 4946b999...). BFS strict
+    315 presets / 198675 visited, graph_only 0, softlock_risk 0;
+    montecarlo win 78% unchanged; exploit flagged 0, allowed 1
+    (cited to entry (k)). Enrich rerun on final chunks is
+    all-zero (known evade-rounds assert aside) and
+    byte-identical; check_no_local_paths passes;
+    update_last_update_times --check clean. No shared engine
+    or tool files changed this round (book04 files only).
+    Changes uncommitted with entries (k)/(l); converter stamps
+    fold at commit time as in (k).

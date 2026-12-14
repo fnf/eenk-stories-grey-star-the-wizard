@@ -20,6 +20,9 @@ re-applies cleanly. Run from the repo root with no args, as
 
 Run order is draft -> enrich_p1 -> enrich_p2 -> fix_bold_cond.
 """
+import html
+import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -173,8 +176,17 @@ def pickup_herb(item, display, i=""):
 
 
 def counter_pickup_backpack(listvar_item, counter, display, i=""):
+    gate = "backpack_count() < 8"
+    if counter == "phinomel_pods":
+        # Review round 2: three pods share one slot, so a pod that
+        # does not open a new slot (current pod count not 0/3/6)
+        # fits even at a full backpack count; the old plain <8 gate
+        # under-granted pods at the pack boundary (e.g. 7 of 9 at
+        # sect11 with the Moonstone carried in the Backpack).
+        gate = ("backpack_count() < 8 or not ((phinomel_pods == 0) or "
+                "(phinomel_pods == 3) or (phinomel_pods == 6))")
     return [
-        i + "{backpack_count() < 8:",
+        i + "{%s:" % gate,
         i + "    ~ %s = %s + 1" % (counter, counter),
         i + "    ~ backpack_items += " + listvar_item,
         i + "    **Picked up:** %s. Backpack: {backpack_count()}/8." % display,
@@ -277,6 +289,9 @@ def sect25_splits():
                      pickup_special("OtherWeapon", "Dagger")
                      + pickup_special("Sheath", "Sheath"),
                      "Leave the Dagger and Sheath.")
+        + split_take("Take the Water Bottle.",
+                     pickup_special("WaterBottle", "Water Bottle"),
+                     "Leave the Water Bottle.")
         + split_take("Take the Torch.", pickup_backpack("Torch", "Torch"),
                      "Leave the Torch.")
         + split_take("Take the Tinderbox.",
@@ -289,12 +304,18 @@ def sect29_splits():
     return (
         split_take("Take the Rope.", pickup_backpack("Rope", "Rope"),
                    "Leave the Rope.")
+        + split_take("Take the Water Bottle.",
+                     pickup_special("WaterBottle", "Water Bottle"),
+                     "Leave the Water Bottle.")
         + split_take("Take the Tinderbox.",
                      pickup_backpack("Tinderbox", "Tinderbox"),
                      "Leave the Tinderbox.")
         + split_take("Take the Sword.",
                      pickup_special("OtherWeapon", "Sword"),
                      "Leave the Sword.")
+        + split_take("Take the Battle Horn.",
+                     pickup_special("BattleHorn", "Battle Horn"),
+                     "Leave the Battle Horn.")
     )
 
 
@@ -307,6 +328,12 @@ def sect34_splits():
                      "Leave the Saltpetre.")
         + split_take("Take the Sulphur.", pickup_herb("Sulphur", "Sulphur"),
                      "Leave the Sulphur.")
+        + split_take("Take the Zakutsk Flower.",
+                     pickup_herb("ZakutskFlower", "Zakutsk Flower"),
+                     "Leave the Zakutsk Flower.")
+        + split_take("Take the Demeril Root.",
+                     pickup_herb("DemerilRoot", "Demeril Root"),
+                     "Leave the Demeril Root.")
         + split_take("Take the Pestle and Mortar.",
                      pickup_backpack("PestleAndMortar", "Pestle and Mortar"),
                      "Leave the Pestle and Mortar.")
@@ -330,6 +357,9 @@ def sect331_splits(with_temeris):
                      pickup_backpack("CalacenaMushrooms",
                                      "Calacena Mushrooms"),
                      "Leave the Calacena Mushrooms.")
+        + split_take("Take the Mustow Potion.",
+                     pickup_special("MustowPotion", "Mustow Potion"),
+                     "Leave the Mustow Potion.")
         + split_take("Take the Ezeran Acid.",
                      pickup_special("EzeranAcid", "Ezeran Acid"),
                      "Leave the Ezeran Acid.")
@@ -442,7 +472,7 @@ def pass_drop_todos(data, sids):
 # --- Body stat effects (entry spends / flat gains and losses) ---
 
 BODY_SPENDS = {
-    7: 2, 21: 1, 22: 2, 25: 1, 26: 2, 35: 2, 41: 1, 46: 2, 55: 2,
+    7: 2, 21: 2, 22: 2, 25: 1, 26: 2, 35: 2, 41: 1, 46: 2, 55: 2,
     58: 1, 64: 2, 65: 2, 67: 2, 69: 2, 73: 2, 74: 2, 83: 2, 88: 2,
     91: 4, 108: 1, 113: 2, 114: 2, 117: 2, 122: 1, 124: 1, 125: 1,
     132: 2, 137: 2, 143: 2, 146: 2, 154: 1, 159: 1, 162: 1, 164: 6,
@@ -454,6 +484,9 @@ BODY_SPENDS = {
     # Phase 3: unconditional body costs the Phase 2 census missed
     # (inbound choice carries no spend; cost stated in target body).
     133: 2, 303: 2, 304: 2, 324: 2,
+    # Review round: body costs stated at the combat/vision sects
+    # (pred legs floored in FLOORS below).
+    111: 2, 177: 2, 317: 2,
 }
 
 FLAT_EFFECTS = {
@@ -465,6 +498,9 @@ FLAT_EFFECTS = {
     125: [("end_halve_up", 0)],
     164: [("end_lose", 2)],
     234: [("end_lose", 1)],
+    # Review round: pre-combat ambush losses (sects 72/87).
+    72: [("end_lose", 3)],
+    87: [("end_lose", 3)],
     300: [("end_gain", 4), ("will_gain", 3)],
     312: [("end_gain", 4)],
     328: [("end_gain", 8), ("will_gain", 9)],
@@ -580,7 +616,10 @@ _add_floor([159, 194], 83, 2)
 _add_floor([159, 194], 122, 1)
 _add_floor([225], 159, 1)
 _add_floor([225], 194, 1)
-_add_floor([225], 148, 2)
+# Review round 2: no floor at 225->148 (sect148 prints no cost;
+# the old >=2 floor wrongly denied the attempt at WILLPOWER 0-1).
+# COND_REPLACE below strips the stale floor on enriched chunks.
+_add_floor([18, 208], 295, 1)
 _add_floor([200], 113, 2)
 _add_floor([170], 108, 1)
 _add_floor([50], 162, 1)
@@ -602,13 +641,11 @@ _add_floor([215], 179, 2)
 _add_floor([183], 189, 2)
 _add_floor([121], 204, 2)
 _add_floor([245], 205, 2)
-_add_floor([245], 154, 1)
 _add_floor([141], 221, 2)
 _add_floor([69], 243, 2)
 _add_floor([231], 258, 2)
 _add_floor([97], 288, 2)
 _add_floor([320], 125, 1)
-_add_floor([183], 219, 1)
 _add_floor([142], 249, 2)
 _add_floor([237], 249, 2)
 _add_floor([142, 237], 266, 1)
@@ -624,11 +661,23 @@ _add_floor([167], 209, 5)
 _add_floor([167], 192, 5)
 _add_floor([196], 278, 1)
 _add_floor([196], 291, 2)
-_add_floor([39], 21, 1)
-_add_floor([203], 91, 4)
-_add_floor([203], 132, 2)
-_add_floor([203], 164, 6)
-_add_floor([203], 198, 2)
+_add_floor([39], 21, 2)
+# Review round: no floors at sects 183/245 charge legs or sect
+# 203 (no unconditional fallback exists there; the printed costs
+# are simply paid, WILLPOWER may go negative). Sect 203 keeps its
+# Thaumaturgy gate via COND_REPLACE below.
+
+# Review round: voluntary legs whose target body charges the cost
+# (amounts in BODY_SPENDS) floored at the predecessor choice.
+_add_floor([170], 133, 2)
+_add_floor([9], 211, 1)
+_add_floor([9], 217, 2)
+_add_floor([242], 324, 2)
+_add_floor([277], 304, 2)
+_add_floor([325], 303, 2)
+_add_floor([212], 317, 2)
+_add_floor([261], 111, 2)
+_add_floor([81], 177, 2)
 
 # Full condition replacements (discipline/state/threshold gates).
 COND_REPLACE = {
@@ -641,12 +690,35 @@ COND_REPLACE = {
     (203, 132): "has_higher_magic(Thaumaturgy)",
     (203, 164): "has_higher_magic(Thaumaturgy)",
     (203, 198): "has_higher_magic(Thaumaturgy)",
+    (225, 148): "has_higher_magic(Thaumaturgy)",
     (204, 104): "gs_protection != 0",
     (237, 249): "has_higher_magic(Visionary)",
     (271, 44): "gs_willpower < 20",
     (271, 284): "gs_willpower >= 20",
     # Phase 3: sum-threshold test (test only, no chart adjustment);
     # gated like the Books 1-3 sum choices.
+    # Review round: printed state partitions coded as exact gates
+    # (Moonstone carry location, bridge powers, neither-Alchemy/
+    # Theurgy, protection negation, stallion alive/dead).
+    (14, 81): "gs_moonstone_in_backpack == 0",
+    (14, 213): "gs_moonstone_in_backpack != 0",
+    (257, 81): "gs_moonstone_in_backpack == 0",
+    (257, 213): "gs_moonstone_in_backpack != 0",
+    # Review round 2: the Staff leg is the exact complement of the
+    # three floored power legs, so a bridge-power holder whose
+    # WILLPOWER is below every held power's cost still has a choice
+    # (the printed possession-only partition could offer none).
+    (86, 175): "not (((magicks ? Elementalism) and gs_willpower >= 1) or ((higher_magicks ? Physiurgy) and gs_willpower >= 2) or ((higher_magicks ? Thaumaturgy) and gs_willpower >= 2))",
+    (280, 175): "not (((magicks ? Elementalism) and gs_willpower >= 1) or ((higher_magicks ? Physiurgy) and gs_willpower >= 2) or ((higher_magicks ? Thaumaturgy) and gs_willpower >= 2))",
+    (353, 175): "not (((magicks ? Elementalism) and gs_willpower >= 1) or ((higher_magicks ? Physiurgy) and gs_willpower >= 2) or ((higher_magicks ? Thaumaturgy) and gs_willpower >= 2))",
+    (312, 300): "not (magicks ? Alchemy) and not (higher_magicks ? Theurgy)",
+    (204, 94): "gs_protection == 0",
+    (17, 285): "gs_stallion_dead == 0",
+    (17, 292): "gs_stallion_dead != 0",
+    (220, 285): "gs_stallion_dead == 0",
+    (220, 292): "gs_stallion_dead != 0",
+    (186, 37): "gs_stallion_dead == 0",
+    (186, 45): "gs_stallion_dead != 0",
     (310, 5): "(gs_end + gs_willpower) > 10",
     (310, 2): "(gs_end + gs_willpower) <= 10",
 }
@@ -686,6 +758,9 @@ def pass_choice_gates(data, sids):
                 if p and p["target"] == target:
                     idxs.append(i)
             if not idxs:
+                if (pred, target) == (237, 249) and any(
+                        SECT237_MARKER in ln for ln in new_lines):
+                    continue  # converted to a block by pass_sect237
                 warn(pred, "choice gate target %d not found" % target)
                 continue
             for i in idxs:
@@ -988,15 +1063,24 @@ def pass_phinomel_use(data, sids):
     if idx is None:
         warn(sid, "phinomel divert anchor not found")
         return 0
+    # Review round: casting is optional per pod (printed "for
+    # every pod you cast"), so loop one pod at a time with a
+    # leave choice; uncast pods stay carried.
     block = [
         PHINOMEL_USE_MARKER,
+        "- (pool355_loop)",
         "{phinomel_pods > 0:",
-        "    **Phinomel Pods used:** {phinomel_pods}. "
-        "COMBAT SKILL +1 per pod.",
-        "    ~ gs_cs = gs_cs + phinomel_pods",
-        "    ~ phinomel_pods = 0",
-        "    ~ backpack_items -= PhinomelPod",
-        "    **COMBAT SKILL: {gs_cs}.**",
+        "    + [Cast a Phinomel Pod into the pool.] "
+        "**Cast a Phinomel Pod into the pool.**",
+        "        ~ gs_cs = gs_cs + 1",
+        "        ~ phinomel_pods = phinomel_pods - 1",
+        "        {phinomel_pods == 0:",
+        "            ~ backpack_items -= PhinomelPod",
+        "        }",
+        "        **Pod cast into the pool: COMBAT SKILL +1 "
+        "(now {gs_cs}). Phinomel Pods remaining: {phinomel_pods}.**",
+        "        -> pool355_loop",
+        "    + [Leave the pool.] **Leave the pool.** -> sect359",
         "}",
     ]
     put_lines(data, sid, lines[:idx] + block + lines[idx:], suffix)
@@ -1035,12 +1119,33 @@ def pass_protection_combats(data, sids):
 
 # --- Round-limited combats and round-gated outcome choices ---
 
-ROUND_LIMITS = {161: (1, 178, 184), 184: (1, 178, 214)}
+# sect -> (limit, win target, stop target, win_at_limit). Review
+# round additions: one-round combats whose printed Grey Star loss
+# is void when the enemy loss exceeds it (IGNORE_IF_OUTDAMAGED_SECTS,
+# engine gs_combat_ignore_if_outdamaged), the sect-269 one-round
+# kill/continue split, and the timed sects 265/270 (fought exactly
+# the printed rounds, win leg exact as printed, hence win flag 0:
+# a kill in the final printed round takes the stop leg).
+ROUND_LIMITS = {
+    111: (1, 306, 306, 1),
+    152: (1, 306, 306, 1),
+    161: (1, 178, 184, 1),
+    184: (1, 178, 214, 1),
+    202: (1, 226, 226, 1),
+    226: (1, 265, 265, 1),
+    235: (1, 313, 313, 1),
+    244: (1, 287, 287, 1),
+    265: (3, 68, 206, 0),
+    269: (1, 17, 33, 1),
+    270: (4, 188, 276, 0),
+    317: (1, 287, 287, 1),
+}
+IGNORE_IF_OUTDAMAGED_SECTS = {111, 152, 202, 226, 235, 244, 317}
 
 
 def pass_round_limits(data, sids):
     done = 0
-    for sid, (limit, win_tgt, stop_tgt) in sorted(ROUND_LIMITS.items()):
+    for sid, (limit, win_tgt, stop_tgt, win_flag) in sorted(ROUND_LIMITS.items()):
         if sid not in sids:
             continue
         lines, suffix = get_lines(data, sid)
@@ -1054,12 +1159,16 @@ def pass_round_limits(data, sids):
                 if not has_marker:
                     new_lines.append(ROUND_LIMIT_MARKER)
                     new_lines.append("~ combat_round_limit = %d" % limit)
-                    new_lines.append("~ combat_win_at_limit = 1")
+                    new_lines.append("~ combat_win_at_limit = %d" % win_flag)
+                    if sid in IGNORE_IF_OUTDAMAGED_SECTS:
+                        new_lines.append("~ gs_combat_ignore_if_outdamaged = 1")
                     applied += 1
                 new_lines.append(ln)
                 if not has_marker:
                     new_lines.append("~ combat_round_limit = 0")
                     new_lines.append("~ combat_win_at_limit = 0")
+                    if sid in IGNORE_IF_OUTDAMAGED_SECTS:
+                        new_lines.append("~ gs_combat_ignore_if_outdamaged = 0")
                 continue
             p = parse_choice(ln)
             if p and p["target"] == win_tgt:
@@ -1084,32 +1193,433 @@ def pass_round_limits(data, sids):
     return done
 
 
+ROUND_SPLIT_GATES = {
+    51: {109: 'combat_result == "win" and combat_rounds <= 3',
+         123: 'combat_result == "win" and combat_rounds >= 4'},
+    302: {56: 'combat_result == "win" and combat_rounds <= 3',
+          319: 'combat_result == "win" and combat_rounds >= 4'},
+}
+
+
 def pass_round_gate51(data, sids):
-    sid = 51
+    done = 0
+    for sid, conds in sorted(ROUND_SPLIT_GATES.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        new_lines = []
+        changed = False
+        for ln in lines:
+            p = parse_choice(ln)
+            if p and p["target"] in conds and p["cond"] != conds[p["target"]]:
+                new_lines.append("+ {%s} [%s] **%s** -> sect%d"
+                                 % (conds[p["target"]], p["label"],
+                                    p["label"], p["target"]))
+                changed = True
+            else:
+                new_lines.append(ln)
+        if changed:
+            put_lines(data, sid, new_lines, suffix)
+            done += 1
+    return done
+
+
+
+# --- Review-round passes: sect12 fail leg, stallion state, sect
+# 216 pre-combat evasion, draft END-loss dedupe (sects 16/40) ---
+
+FAIL12_MARKER = "// P2: quest-fail leg (enrich_p2)"
+_BOLD_PREFIX = chr(123) + chr(34) * 2 + chr(125)
+
+
+def pass_fail12(data, sids):
+    # Sect 12: printed failure outcome when no teleport means
+    # exists. The fail choice condition is the exact negation of
+    # the three gated teleport legs, so the knot never offers
+    # zero choices.
+    sid = 12
     if sid not in sids:
         return 0
     lines, suffix = get_lines(data, sid)
-    if lines is None:
+    if lines is None or any(FAIL12_MARKER in ln for ln in lines):
         return 0
-    conds = {
-        109: 'combat_result == "win" and combat_rounds <= 3',
-        123: 'combat_result == "win" and combat_rounds >= 4',
-    }
+    cond = ("not (has_higher_magic(Thaumaturgy) and gs_willpower >= 2) "
+            "and gs_temeris_potion == 0 and not ((backpack_items ? "
+            "Moonstone) and gs_willpower >= 4)")
+    block = [
+        FAIL12_MARKER,
+        "+ {%s} [You are unable to teleport.] "
+        "**You are unable to teleport.**" % cond,
+        "    -> fail12",
+        "- (fail12)",
+        "BOLDHERE**You have failed in your quest; your adventure is over.**",
+        "-> DONE",
+    ]
+    block[-1] = block[-1].replace("BOLDHERE", _BOLD_PREFIX)
+    put_lines(data, sid, lines + block, suffix)
+    return 1
+
+
+STALLION_MARKER = "// P2: stallion death (enrich_p2)"
+STALLION_DEAD_SECTS = {
+    272: "Your Simar stallion is dead.",
+    353: "Your horse is cut from under you; the Simar stallion is lost.",
+}
+
+
+def pass_stallion_dead(data, sids):
+    done = 0
+    for sid, msg in sorted(STALLION_DEAD_SECTS.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None or any(STALLION_MARKER in ln for ln in lines):
+            continue
+        idx = None
+        for i, ln in enumerate(lines):
+            if TOP_DIVERT_RE.match(ln.strip()) or parse_choice(ln):
+                idx = i
+                break
+        if idx is None:
+            warn(sid, "stallion anchor not found")
+            continue
+        block = [
+            STALLION_MARKER,
+            "~ gs_stallion_dead = 1",
+            _BOLD_PREFIX + "**" + msg + "**",
+        ]
+        put_lines(data, sid, lines[:idx] + block + lines[idx:], suffix)
+        done += 1
+    return done
+
+
+EVADE216_MARKER = "// P2: pre-combat evasion (enrich_p2)"
+
+
+def pass_evasde216(data, sids):
+    # Sect 216 (review round): the printed evasion is taken now,
+    # before any round is fought, so it is a paired pre-combat
+    # choice (Book 2 sects 254/163 pattern) and the tunnel flag
+    # goes to 0. The post-combat evaded branch is dropped.
+    sid = 216
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(EVADE216_MARKER in ln for ln in lines):
+        return 0
     new_lines = []
-    changed = False
-    for ln in lines:
-        p = parse_choice(ln)
-        if p and p["target"] in conds and p["cond"] != conds[p["target"]]:
-            new_lines.append("+ {%s} [%s] **%s** -> sect%d"
-                             % (conds[p["target"]], p["label"], p["label"],
-                                p["target"]))
-            changed = True
+    dropped = False
+    i = 0
+    while i < len(lines):
+        if lines[i].strip() == '- combat_result == "evaded":':
+            dropped = True
+            i += 2
+            continue
+        new_lines.append(lines[i])
+        i += 1
+    if not dropped:
+        warn(sid, "evade216 evaded branch not found")
+        return 0
+    idx = None
+    for i, ln in enumerate(new_lines):
+        if "-> combat(" in ln and not ln.strip().startswith("//"):
+            idx = i
+            break
+    if idx is None:
+        warn(sid, "evade216 combat call not found")
+        return 0
+    new_lines[idx] = new_lines[idx].replace(", 1, 0, 0)", ", 0, 0, 0)", 1)
+    block = [
+        EVADE216_MARKER,
+        "+ [Evade combat now.] **Evade combat now.** -> sect290",
+        "+ [Fight the Shadakine Officer.] "
+        "**Fight the Shadakine Officer.** -> fight_216",
+        "- (fight_216)",
+    ]
+    put_lines(data, sid, new_lines[:idx] + block + new_lines[idx:], suffix)
+    return 1
+
+
+DRAFT_END_DEDUPE = {16: 2, 40: 3}
+
+
+def pass_draft_end_dedupe(data, sids):
+    # Sects 16/40 (review round): draft.py already codes the
+    # printed lose-ENDURANCE sentence silently; the FLAT_EFFECTS
+    # loud block duplicated it. Remove the bare draft copy (the
+    # FLAT block carries a loud line between check_death and the
+    # game_over gate, so the bare sequence is unique to the copy).
+    done = 0
+    for sid, n in sorted(DRAFT_END_DEDUPE.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        seq = ["~ gs_end = gs_end - %d" % n, "~ check_death()",
+               "{gs_dead:", "    -> game_over", "}"]
+        hit = None
+        for i in range(len(lines) - 4):
+            if lines[i:i + 5] == seq:
+                hit = i
+                break
+        if hit is None:
+            continue
+        put_lines(data, sid, lines[:hit] + lines[hit + 5:], suffix)
+        done += 1
+    return done
+
+
+# --- Review round 2 passes: pre-combat body costs, Phinomel gate
+# migration, sect34 pouch items, sect237 clear, label fixes, and
+# the sect360 epilogue (passing.htm is Book-4-only source).
+
+PRECOMBAT_BODY_SECTS = (72, 87, 111, 221, 288, 317)
+
+
+def pass_precombat_body(data, sids):
+    # Sects 111/221/288/317 print their blast cost before the foe
+    # stat block, and 72/87 print their wound before the combat;
+    # pass_body_effects places the block after the tunnel. Move
+    # the block ahead of the combat call so the cost is paid
+    # before the fight (WILLPOWER available in the round, death
+    # before the foe where the print puts it).
+    done = 0
+    for sid in PRECOMBAT_BODY_SECTS:
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        mark = [i for i, ln in enumerate(lines) if BODY_MARKER in ln]
+        comb = [i for i, ln in enumerate(lines)
+                if "-> combat(" in ln
+                and not ln.strip().startswith("//")]
+        if len(mark) != 1 or len(comb) != 1 or mark[0] < comb[0]:
+            continue
+        m = mark[0]
+        if lines[m + 1].startswith("~ spend_willpower"):
+            blen = 3
+        elif lines[m + 1].startswith("~ gs_end = gs_end -"):
+            blen = 7
         else:
-            new_lines.append(ln)
-    if changed:
-        put_lines(data, sid, new_lines, suffix)
-        return 1
-    return 0
+            warn(sid, "precombat-body block shape unrecognised")
+            continue
+        block = lines[m:m + blen]
+        rest = lines[:m] + lines[m + blen:]
+        ci = [i for i, ln in enumerate(rest)
+              if "-> combat(" in ln
+              and not ln.strip().startswith("//")][0]
+        put_lines(data, sid, rest[:ci] + block + rest[ci:], suffix)
+        done += 1
+    return done
+
+
+def pass_phinomel_gate_migrate(data, sids):
+    # Already-enriched chunks carry the old plain <8 gate per pod;
+    # counter_pickup_backpack now emits the projected gate on fresh
+    # drafts. Rewrite the old gate lines followed by a pod grant.
+    done = 0
+    for sid in (11, 16, 40):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        changed = False
+        for i, ln in enumerate(lines):
+            if ln.strip() != "{backpack_count() < 8:":
+                continue
+            if i + 1 >= len(lines) or "phinomel_pods = phinomel_pods + 1" \
+                    not in lines[i + 1]:
+                continue
+            indent = ln[:len(ln) - len(ln.lstrip())]
+            lines[i] = (indent + "{backpack_count() < 8 or not "
+                        "((phinomel_pods == 0) or (phinomel_pods == 3) "
+                        "or (phinomel_pods == 6)):")
+            changed = True
+        if changed:
+            put_lines(data, sid, lines, suffix)
+            done += 1
+    return done
+
+
+def pass_sect34_zakutsk(data, sids):
+    # Migration for already-enriched chunks: sect34_splits now
+    # includes the Zakutsk Flower and Demeril Root pouch splits
+    # (fresh drafts get them there); insert them ahead of the
+    # Pestle and Mortar split when absent.
+    sid = 34
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any("ZakutskFlower" in ln for ln in lines):
+        return 0
+    idx = None
+    for i, ln in enumerate(lines):
+        if "[Take the Pestle and Mortar.]" in ln:
+            idx = i
+            break
+    if idx is None:
+        warn(sid, "sect34 Pestle split not found")
+        return 0
+    splits = (
+        split_take("Take the Zakutsk Flower.",
+                   pickup_herb("ZakutskFlower", "Zakutsk Flower"),
+                   "Leave the Zakutsk Flower.")
+        + split_take("Take the Demeril Root.",
+                     pickup_herb("DemerilRoot", "Demeril Root"),
+                     "Leave the Demeril Root.")
+    )
+    put_lines(data, sid, lines[:idx] + splits + lines[idx:], suffix)
+    return 1
+
+
+SECT237_MARKER = "// P2: sect237 Visionary leg (enrich_p2)"
+
+
+def pass_sect237(data, sids):
+    # The Visionary leg at sect237 must give up the Necromancy
+    # protection (both spells use the Moonstone); clear the flag
+    # loudly in the choice body.
+    sid = 237
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(SECT237_MARKER in ln for ln in lines):
+        return 0
+    idx = None
+    for i, ln in enumerate(lines):
+        p = parse_choice(ln)
+        if p and p["target"] == 249:
+            idx = i
+            break
+    if idx is None:
+        warn(sid, "sect237 choice to 249 not found")
+        return 0
+    p = parse_choice(lines[idx])
+    cond = p["cond"] or "has_higher_magic(Visionary)"
+    if "gs_willpower" not in cond:
+        cond += " and gs_willpower >= 2"
+    block = [
+        SECT237_MARKER,
+        "+ {%s} [%s] **%s**" % (cond, p["label"], p["label"]),
+        "    {gs_necro_incantation != 0:",
+        "        ~ gs_necro_incantation = 0",
+        "        **Necromancy protection given up.**",
+        "    }",
+        "    -> sect249",
+    ]
+    put_lines(data, sid, lines[:idx] + block + lines[idx + 1:], suffix)
+    return 1
+
+
+LABEL_FIXES = {
+    15: [("Thaumaturgy, or Necromancy.",
+          "Prefer not to use Theurgy, Thaumaturgy, or Necromancy.")],
+    19: [("To help you.",
+          "Create a spell of invulnerability (4 WILLPOWER).")],
+    161: [("And the winged demon are still alive after one round "
+           "of combat.",
+           "You and the winged demon are still alive after one "
+           "round of combat.")],
+    184: [("And the Winged Demon are still alive after one round "
+           "of combat.",
+           "You and the Winged Demon are still alive after one "
+           "round of combat.")],
+    265: [("Do not continue the combat but.",
+          "Do not continue the combat after three rounds.")],
+    302: [("Win the the in four rounds or more.",
+          "Win the combat in four rounds or more.")],
+}
+
+
+def pass_label_fixes(data, sids):
+    # Draft-derived labels that drop a negation, end mid-clause, or
+    # carry the source typo (sect numbers only here).
+    done = 0
+    for sid, fixes in sorted(LABEL_FIXES.items()):
+        if sid not in sids:
+            continue
+        lines, suffix = get_lines(data, sid)
+        if lines is None:
+            continue
+        changed = False
+        for old, new in fixes:
+            for i, ln in enumerate(lines):
+                if "[%s]" % old in ln:
+                    lines[i] = ln.replace("[%s]" % old,
+                                          "[%s]" % new).replace(
+                                              "**%s**" % old,
+                                              "**%s**" % new)
+                    changed = True
+        if changed:
+            put_lines(data, sid, lines, suffix)
+            done += 1
+    return done
+
+
+EPILOGUE_MARKER = "// P2: epilogue (enrich_p2 review round 2)"
+
+
+def _epilogue_paragraphs():
+    # Extract the Book-4-only epilogue paragraphs from the local
+    # source at build time (text lives only in the generated
+    # chunks, never in this tracked script).
+    cfg = json.loads((ROOT / "book04" / "book.json").read_text(
+        encoding="utf-8"))
+    mats = Path(os.environ.get("GREYSTAR_MATERIALS",
+                               str(ROOT / "Materials")))
+    path = mats / cfg["materials_dir"] / cfg["source_subdir"] \
+        / "passing.htm"
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    text = re.sub(r"<script.*?</script>", "", text, flags=re.S)
+    text = re.sub(r"</(p|div|h1|h2)>", "\n", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    paras = []
+    for raw in text.splitlines():
+        para = re.sub(r"\s+", " ", raw).strip()
+        para = re.sub(r" ([.,!?;])", r"\1", para)
+        if not para or para.startswith("War of the Wizards"):
+            continue
+        if para == "The Passing of the Shianti":
+            continue
+        if "copyright" in para.lower() or para.startswith("["):
+            continue
+        if para.startswith("And so ends"):
+            para = re.sub(r"\s*\d+\s*$", "", para)
+        paras.append(para)
+    return paras
+
+
+def pass_epilogue360(data, sids):
+    sid = 360
+    if sid not in sids:
+        return 0
+    lines, suffix = get_lines(data, sid)
+    if lines is None or any(EPILOGUE_MARKER in ln for ln in lines):
+        return 0
+    idx = None
+    for i, ln in enumerate(lines):
+        if ln.strip() == "The Passing of the Shianti":
+            idx = i
+            break
+    if idx is None:
+        warn(sid, "epilogue heading not found")
+        return 0
+    paras = _epilogue_paragraphs()
+    if not paras:
+        warn(sid, "epilogue source (passing.htm) not found")
+        return 0
+    block = [EPILOGUE_MARKER] + paras
+    put_lines(data, sid, lines[:idx + 1] + block + lines[idx + 1:],
+              suffix)
+    return 1
 
 
 # --- Long-knot pagination (knots over 40 wrapped lines): split
@@ -1120,7 +1630,8 @@ def pass_round_gate51(data, sids):
 # depth 0, never inside choices or conditional blocks. Sect list
 # measured by qa_full readability (>40 wrapped = >2400 chars).
 
-LONG_SECTS = [1, 25, 38, 201, 260, 282, 298, 312, 328]
+# Review round 2: sect360 added (gains the epilogue paragraphs).
+LONG_SECTS = [1, 25, 38, 201, 260, 282, 298, 312, 328, 360]
 SPLIT_MARKER = "// P10: split long"
 PAGE_TARGET = 1150
 
@@ -1202,15 +1713,25 @@ def main():
         ("item-specs", pass_item_specs(data, sids)),
         ("drop-todos", pass_drop_todos(data, sids)),
         ("body-effects", pass_body_effects(data, sids)),
+        ("precombat-body", pass_precombat_body(data, sids)),
+        ("phinomel-gate-fix", pass_phinomel_gate_migrate(data, sids)),
+        ("sect34-zakutsk", pass_sect34_zakutsk(data, sids)),
         ("choice-gates", pass_choice_gates(data, sids)),
         ("branch-spends", pass_branch_spends(data, sids)),
         ("sect165", pass_sect165(data, sids)),
         ("sect328", pass_sect328(data, sids)),
+        ("sect237", pass_sect237(data, sids)),
+        ("label-fixes", pass_label_fixes(data, sids)),
         ("mandated", pass_mandated(data, sids)),
         ("phinomel-use", pass_phinomel_use(data, sids)),
         ("protection-combats", pass_protection_combats(data, sids)),
         ("round-limits", pass_round_limits(data, sids)),
         ("round-gate51", pass_round_gate51(data, sids)),
+        ("fail12", pass_fail12(data, sids)),
+        ("stallion-dead", pass_stallion_dead(data, sids)),
+        ("evade216", pass_evasde216(data, sids)),
+        ("draft-end-dedupe", pass_draft_end_dedupe(data, sids)),
+        ("epilogue360", pass_epilogue360(data, sids)),
         ("pagination", pass_pagination(data, sids)),
     ]
     save_chunks(FULL, data)

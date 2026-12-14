@@ -39,5 +39,5 @@
     {"name": "evasion", "keywords": ["evade", "evasion"], "word_boundary": true}
   ],
   "build_notes": ["Signals mirror Books 2-3 with word-boundary death and evasion; dead meal/evocation/gold signals dropped on the Phase 1 census; the six Higher Magicks added as named signals (see decisions.log).",
-    "qa_config.py fingerprints were measured from the final chunks in Phase 3 (36 combat knots, 10 RNT knots, gated census 71, terminals 24, images 20/20; see decisions.log (i))."]
+    "qa_config.py fingerprints were measured from the final chunks in Phase 3 (36 combat knots, 10 RNT knots, gated census 80, terminals 24, images 20/20; see decisions.log (i))."]
 }
