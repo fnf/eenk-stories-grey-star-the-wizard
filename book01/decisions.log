@@ -825,3 +825,43 @@ Deferred items
     passes (30 inline + cover), .media 714051 bytes (fixed-size
     packed entries, so same size as the ill1 round), .eenk
     531730 bytes, build cover.jpg 480x800, 140671 bytes.
+
+(p) Residuals (i) sects 15/109/149 coded; QA drain model; gated census
+    promoted to FAIL (shared qa_full)
+    Sect 149 (Kleasa): printed per-round drain coded via new engine
+    flags gs_combat_drain_will/gs_combat_drain_end (toolkit.ink,
+    cleared on every combat return exit like the round-limit caps;
+    gs_ prefix keeps the BFS untracked-stat class). Enrich sets
+    WILLPOWER drain 1 and ENDURANCE drain 1 with a Sorcery shield,
+    else 2; the engine applies both each round while Grey Star
+    lives (fatal-CRT round excluded) with a loud drain line before
+    the round-result line. Closes the (i) "needs a combat variant"
+    residual (the (m) round limit 4 already stood; both exits route
+    to sect 165 as printed).
+    Sect 109: the summary accounting sentence ("You have used 4
+    WILLPOWER points and lost 1 ENDURANCE point") governs over the
+    staged 2/3/4 narrative buildup; BODY_EFFECTS now spends the
+    summary 4 (the ENDURANCE 1 was already coded).
+    Sect 15: the source's own consensus note resolves the (i)
+    ambiguity -- add half of the CURRENT ENDURANCE and WILLPOWER
+    totals (x1.5), ENDURANCE capped at the starting value
+    (gs_end_max), WILLPOWER uncapped; a non-positive score gains
+    nothing. New BODY_EFFECTS op half_restore.
+    QA models: qa_fuzz (Sorcery-aware END rate from the emitted
+    [shield, plain] pair) and qa_montecarlo (conservative plain
+    rate; baseline carries no magick state) now model the drain
+    after the CRT loss each round. Monte Carlo sect 149 win
+    66% -> 57% (report data).
+    Shared qa_full: expected_gated_count mismatch is now a FAIL
+    (was INFO-only WARN) after all four books' pins were verified
+    current (56/85/105/80); Book 4 (m) showed a stale pin can ship
+    under a WARN.
+    Validation: two consecutive plain Book 1 builds exit 0, all
+    10 QA gates PASS, deterministic .bin 429392 bytes sha256
+    9d956105... identical; BFS strict 2388747 expansions
+    graph_only=0 (unchanged: drain/half-restore are gs_-untracked).
+    Books 2-4 regression PASS (shared engine + qa_full changes;
+    BFS 31694/36430/198675 graph_only=0; gated census strict).
+    Remaining (i)/(g)/(m) residuals unchanged: inert consumables
+    beyond instructed givings, two-weapon maximum unenforced, BFS
+    creation stat counters not enabled.

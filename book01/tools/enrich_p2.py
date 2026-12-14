@@ -774,7 +774,8 @@ BODY_MARKER = "// P5: body stat effects (enrich_p2)"
 CHOICE_MARKER = "// P5: choice WILLPOWER spend (enrich_p2)"
 
 BODY_EFFECTS = {
-    11: [("will_spend", 1)], 12: [("will_spend", 3)], 30: [("will_spend", 2)],
+    11: [("will_spend", 1)], 12: [("will_spend", 3)], 15: [("half_restore", 0)],
+    30: [("will_spend", 2)],
     31: [("will_spend", 1)], 38: [("will_gain", 2), ("end_gain", 4)],
     46: [("will_spend", 1)], 48: [("will_spend", 3)], 52: [("will_spend", 1)],
     53: [("will_spend", 1)], 57: [("will_spend", 1)], 58: [("will_gain", 3), ("end_gain", 6)],
@@ -785,6 +786,7 @@ BODY_EFFECTS = {
     88: [("will_spend", 2), ("will_spend", 1)], 92: [("will_spend", 1)],
     94: [("will_spend", 1)], 101: [("will_spend", 2)], 102: [("will_spend", 2)],
     107: [("will_spend", 2)], 111: [("will_spend", 2)], 115: [("will_spend", 1)],
+    109: [("will_spend", 4)],
     116: [("will_spend", 1), ("will_spend", 1)], 123: [("will_spend", 1)], 124: [("will_spend", 2)],
     132: [("will_spend", 2)], 139: [("will_spend", 2)],
     143: [("will_spend", 1), ("end_lose", 1)],
@@ -918,6 +920,24 @@ def _effect_lines(ops, i=""):
                 i + "**ENDURANCE halved.** ENDURANCE: {gs_end}.",
                 i + "{gs_dead:",
                 i + "    -> game_over",
+                i + "}",
+            ]
+        elif kind == "half_restore":
+            # Sect 15 printed consensus (source note): add half the
+            # CURRENT total to each score (x1.5), END capped at the
+            # starting value, WILLPOWER uncapped; a non-positive
+            # score gains nothing (no printed restore from <= 0).
+            lines += [
+                i + "{gs_end > 0:",
+                i + "    ~ gs_end = gs_end + (gs_end / 2)",
+                i + "    {gs_end > gs_end_max:",
+                i + "        ~ gs_end = gs_end_max",
+                i + "    }",
+                i + "    **ENDURANCE restored:** half of current added (capped). ENDURANCE: {gs_end}.",
+                i + "}",
+                i + "{gs_willpower > 0:",
+                i + "    ~ gs_willpower = gs_willpower + (gs_willpower / 2)",
+                i + "    **WILLPOWER restored:** half of current added. WILLPOWER: {gs_willpower}.",
                 i + "}",
             ]
         elif kind == "seize_nobles":
@@ -1289,6 +1309,40 @@ def pass_round_limits(data, sids):
     return done
 
 
+COMBAT_DRAIN_MARKER = "// P2: combat drain (enrich_p2)"
+
+
+def pass_combat_drain(data, sids):
+    """Sect 149 Kleasa printed per-round drain (decisions.log (p),
+    closing the (i) residual): every combat round subtracts 1
+    WILLPOWER and 2 ENDURANCE, or 1 ENDURANCE with a Sorcery shield
+    erected. Engine applies/clears gs_combat_drain_* flags
+    (toolkit.ink); keyed on COMBAT_DRAIN_MARKER (idempotent)."""
+    done = 0
+    sid = 149
+    if sid in sids:
+        lines, suffix = get_lines(data, sid)
+        if lines is not None and not any(COMBAT_DRAIN_MARKER in ln for ln in lines):
+            idxs = _combat_line_idxs(lines)
+            if len(idxs) != 1:
+                warn(sid, "combat-drain want exactly 1 combat call, got %d" % len(idxs))
+            else:
+                ci = idxs[0]
+                new_lines = (lines[:ci]
+                             + [COMBAT_DRAIN_MARKER,
+                                "~ gs_combat_drain_will = 1",
+                                "{has_magic(Sorcery):",
+                                "    ~ gs_combat_drain_end = 1",
+                                "- else:",
+                                "    ~ gs_combat_drain_end = 2",
+                                "}",
+                                lines[ci]]
+                             + lines[ci + 1:])
+                put_lines(data, sid, new_lines, suffix)
+                done += 1
+    return done
+
+
 def _rewrite_divert_choice(lines, target, body_lines, marker):
     new_lines = []
     applied = False
@@ -1427,12 +1481,13 @@ def main():
     evoke = pass_evocation_attempted(data, sids)
     torch284 = pass_torch284(data, sids)
     limits = pass_round_limits(data, sids)
+    drain = pass_combat_drain(data, sids)
     bodies3 = pass_round3_choice_bodies(data, sids)
     pag350 = pass_sect350_pagination(data, sids)
     save_chunks(FULL, data)
     print(
-        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d choice_bodies=%d discipline=%d body_effects=%d cs_mods=%d choice_stats=%d shortfall=%d evoke=%d torch284=%d limits=%d bodies3=%d pag350=%d"
-        % (counts["meal"], counts["nobles"], counts["item"], counts["verdict"], bodies, disc, body5, csmod5, choice5, shortfall, evoke, torch284, limits, bodies3, pag350)
+        "enrich_p2: meal=%d nobles=%d item=%d verdict=%d choice_bodies=%d discipline=%d body_effects=%d cs_mods=%d choice_stats=%d shortfall=%d evoke=%d torch284=%d limits=%d drain=%d bodies3=%d pag350=%d"
+        % (counts["meal"], counts["nobles"], counts["item"], counts["verdict"], bodies, disc, body5, csmod5, choice5, shortfall, evoke, torch284, limits, drain, bodies3, pag350)
     )
     return 0
 

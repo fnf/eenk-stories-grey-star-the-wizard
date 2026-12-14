@@ -218,13 +218,20 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
             _limit = int(_lm[-1]) if _lm else 0
             _winat = bool(_wl and _wl[-1] == "1")
             _first = bool(_if and _if[-1] == "1")
-            cells.append((sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat, _first, _sl))
+            _dw = re.findall(r"gs_combat_drain_will\s*=\s*(\d+)", _pfx)
+            _de = re.findall(r"gs_combat_drain_end\s*=\s*(\d+)", _pfx)
+            # MC baseline carries no magick state, so a shield/plain
+            # drain pair is modelled conservatively at the plain
+            # (max) END rate; WILLPOWER drain is unconditional.
+            _drainw = int(_dw[-1]) if _dw else 0
+            _draine = max([int(x) for x in _de], default=0)
+            cells.append((sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat, _first, _sl, _drainw, _draine))
             idx += 1
     exp_blocks = cfg.get("expected_combat_blocks")
     exp_knots = cfg.get("expected_combat_knots")
     got_knots = len({c[0] for c in cells})
     print(f"BOOK {book} GS-MONTECARLO N={n} cells={len(cells)} knots={got_knots} parse_fail={parse_fail} cs_off={cs_off} end_off={end_off} will_off={will_off}{_fixed_note}")
-    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout,limit+ignore+first+staffless-modelled")
+    print("STRATEGY staff-spend-max,will<=0:CS-6,evade-earliest,no-timeout,limit+ignore+first+staffless+drain-modelled")
     fails = []
     if parse_fail:
         fails.append(f"parse_fail={parse_fail}")
@@ -238,7 +245,7 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
     tot_w = tot_t = 0
     zero_sects = []
     zero_evaded_sects = []
-    for sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat, _first, _sl in cells:
+    for sid, idx, ecs, eend, allow, after, immune, _ignore, _limit, _winat, _first, _sl, _drainw, _draine in cells:
         rng = random.Random(_common.stable_seed(f"sect{sid}#{idx}", salt="qa-montecarlo-gs-v1"))
         counts = {"win": 0, "dead": 0, "evaded": 0, "timeout": 0, "survived": 0}
         rounds_sum = 0
@@ -283,6 +290,13 @@ def _run_gs_montecarlo(book_dir, cfg, book, n):
                     outcome = "dead"
                     rounds_sum += rnd
                     break
+                if _drainw or _draine:
+                    will -= _drainw
+                    end -= _draine
+                    if end <= 0:
+                        outcome = "dead"
+                        rounds_sum += rnd
+                        break
                 if evading:
                     outcome = "evaded"
                     rounds_sum += rnd

@@ -368,12 +368,16 @@ def main():
         _lm = re.findall(r"combat_round_limit\s*=\s*(\d+)(?=\s*(?:\r?\n|$))", _pfx)
         _wl = re.findall(r"combat_win_at_limit\s*=\s*(\d+)", _pfx)
         _if = re.findall(r"combat_ignore_first\s*=\s*(\d+)", _pfx)
+        _dw = re.findall(r"gs_combat_drain_will\s*=\s*(\d+)", _pfx)
+        _de = re.findall(r"gs_combat_drain_end\s*=\s*(\d+)", _pfx)
         _sl = bool(re.search(r"(?m)^\s*~\s*staff_lost\s*=\s*1\s*$", _pfx))
         for _cb in combats:
             _cb["gs_ignore_end_loss"] = bool(_ig and _ig[-1] == "1")
             _cb["round_limit"] = int(_lm[-1]) if _lm else 0
             _cb["win_at_limit"] = bool(_wl and _wl[-1] == "1")
             _cb["ignore_first"] = bool(_if and _if[-1] == "1")
+            _cb["drain_will"] = int(_dw[-1]) if _dw else 0
+            _cb["drain_end_vals"] = [int(x) for x in _de]
             _cb["staffless"] = _sl
         route = {}
         _rms = list(re.finditer(r'combat_result\s*==\s*"(win|evaded|dead|timeout|survived)"',
@@ -491,6 +495,20 @@ def main():
                 st["end"] -= ll
                 if st["end"] <= 0:
                     return "dead"
+                # Printed per-round drain (Book 1 sect 149): applied
+                # after the CRT loss while alive (engine guard also
+                # excludes the fatal 999 round, handled above); the
+                # END rate is the Sorcery-shield value when the
+                # preset holds Sorcery, else the plain value (the
+                # [shield, plain] pair emitted by enrich).
+                _dwv = cb.get("drain_will", 0)
+                _devs = cb.get("drain_end_vals", [])
+                if _dwv or _devs:
+                    _dev = (_devs[0] if "Sorcery" in discs_set else _devs[-1]) if _devs else 0
+                    st["willpower"] = st.get("willpower", 0) - _dwv
+                    st["end"] -= _dev
+                    if st["end"] <= 0:
+                        return "dead"
                 if evading:
                     return "evaded"
                 foe_end = 0 if el_base >= 999 else max(0, foe_end - el_base * (spend if spend else 1))

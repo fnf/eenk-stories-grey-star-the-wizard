@@ -86,6 +86,13 @@ VAR gs_ignore_end_loss = 0
 VAR gs_combat_ignore_if_outdamaged = 0
 VAR gs_combat_evasion_cond = 0
 VAR gs_combat_evasion_last_round = 0
+// Per-round drain for the next combat (Book 1 sect 149 Kleasa:
+// printed 1 WILLPOWER + 2 ENDURANCE per round, 1 ENDURANCE with a
+// Sorcery shield; set by enrich around the tunnel call, applied in
+// resolve_round while Grey Star lives, cleared on every return exit
+// like the caps above; gs_ prefix = BFS untracked-stat class).
+VAR gs_combat_drain_will = 0
+VAR gs_combat_drain_end = 0
 VAR gs_combat_first_gloss = 0
 VAR gs_combat_first_eloss = 0
 VAR last_rnt = 0
@@ -247,6 +254,8 @@ VAR temp_cs_mod_rounds = 0
     ~ gs_combat_ignore_if_outdamaged = 0
     ~ gs_combat_evasion_cond = 0
     ~ gs_combat_evasion_last_round = 0
+    ~ gs_combat_drain_will = 0
+    ~ gs_combat_drain_end = 0
     ->->
 }
 { gs_end <= 0:
@@ -259,6 +268,8 @@ VAR temp_cs_mod_rounds = 0
     ~ gs_combat_ignore_if_outdamaged = 0
     ~ gs_combat_evasion_cond = 0
     ~ gs_combat_evasion_last_round = 0
+    ~ gs_combat_drain_will = 0
+    ~ gs_combat_drain_end = 0
     ->->
 }
 ~ combat_round = combat_round + 1
@@ -366,6 +377,11 @@ Choose how to fight this round.
         ~ foe_end = 0
     }
 }
+{ (gs_combat_drain_will > 0 or gs_combat_drain_end > 0) and gs_end > 0 and gloss_raw < 999:
+    ~ gs_willpower = gs_willpower - gs_combat_drain_will
+    ~ gs_end = gs_end - gs_combat_drain_end
+    {" "}**Combat drain:** WILLPOWER -{gs_combat_drain_will}, ENDURANCE -{gs_combat_drain_end}. WILLPOWER: {gs_willpower}. ENDURANCE: {gs_end}.
+}
 ~ check_death()
 {""}**Round {combat_round} result.** RNT {rnt}. Combat Skill used: {eff_cs}.
 { willpower_spend > 0:
@@ -394,6 +410,8 @@ Choose how to fight this round.
     ~ gs_combat_ignore_if_outdamaged = 0
     ~ gs_combat_evasion_cond = 0
     ~ gs_combat_evasion_last_round = 0
+    ~ gs_combat_drain_will = 0
+    ~ gs_combat_drain_end = 0
     ->->
 }
 { evading:
@@ -405,6 +423,8 @@ Choose how to fight this round.
     ~ gs_combat_ignore_if_outdamaged = 0
     ~ gs_combat_evasion_cond = 0
     ~ gs_combat_evasion_last_round = 0
+    ~ gs_combat_drain_will = 0
+    ~ gs_combat_drain_end = 0
     ->->
 }
 { combat_win_at_limit != 0 and foe_end <= 0:
@@ -416,6 +436,8 @@ Choose how to fight this round.
     ~ gs_combat_ignore_if_outdamaged = 0
     ~ gs_combat_evasion_cond = 0
     ~ gs_combat_evasion_last_round = 0
+    ~ gs_combat_drain_will = 0
+    ~ gs_combat_drain_end = 0
     ->->
 }
 { combat_round_limit > 0 and combat_round >= combat_round_limit:
@@ -427,6 +449,8 @@ Choose how to fight this round.
     ~ gs_combat_ignore_if_outdamaged = 0
     ~ gs_combat_evasion_cond = 0
     ~ gs_combat_evasion_last_round = 0
+    ~ gs_combat_drain_will = 0
+    ~ gs_combat_drain_end = 0
     ->->
 }
 { foe_end <= 0:
@@ -438,6 +462,8 @@ Choose how to fight this round.
     ~ gs_combat_ignore_if_outdamaged = 0
     ~ gs_combat_evasion_cond = 0
     ~ gs_combat_evasion_last_round = 0
+    ~ gs_combat_drain_will = 0
+    ~ gs_combat_drain_end = 0
     ->->
 }
 -> round_loop
