@@ -45,9 +45,9 @@ Compiler resolution:
                --skip-compile-bin combined with a shipping flag is
                likewise ERROR. Shipping runs package_media --check
                (every inline IMAGE must resolve) before packing.
-               Review round 2 caveat: Book 1's default pipeline also
+               Review round 2 caveat: every book's default pipeline also
                runs qa_ink_harness, which needs inkcpp_cl to replay
-               the story and exits 2 without it -- so a default Book 1
+               the story and exits 2 without it -- so a default
                build effectively requires inkcpp_cl even when the
                .bin itself is optional (--skip-qa restores JSON-only).
 
@@ -263,6 +263,15 @@ def step_compile_bin(book, require=False):
         print("  resources/ink/win/inkcpp_cl.exe) or open the .ink in eenky "
               "for one-click .eenk.", file=sys.stderr)
         return 0
+    if require:
+        # Shipping build: drop stale .media/.eenk before recompiling
+        # so a failed QA run cannot leave a fresh .bin (flags derived
+        # from .media existence) paired with old media. Media is
+        # repacked only after QA passes (pending_media in build_book).
+        for _stale in (full / ("book" + book + "_full.media"),
+                       full / ("book" + book + "_full.eenk")):
+            if _stale.exists():
+                _stale.unlink()
     return run_step("compile:inkcpp_cl",
                     [cpp, "-o", str(ink_bin), str(ink_json)])
 

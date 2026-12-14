@@ -55,10 +55,6 @@ TAGS = ("mech-meal", "mech-nobles", "mech-item")
 CHOICE_RE = re.compile(
     r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
 )
-CHOICE_ANY_RE = re.compile(
-    r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*(.*)$"
-)
-DIVERT_RE = re.compile(r"->\s*sect(\d+)")
 
 
 def todo_tag(tag):
@@ -223,6 +219,10 @@ def keys240_block():
         "+ [Keep the Keys to the Crystal Tower.] **Keep the Keys to the Crystal Tower.**",
         "    {backpack_items ? CrystalTowerKeys:",
         "        **Already carried:** Keys to the Crystal Tower. Backpack: {backpack_count()}/8.",
+        "        ~ gs_key_eagle = 1",
+        "        ~ gs_key_wolf = 1",
+        "        ~ gs_key_dragon = 1",
+        "        ~ gs_key_spider = 1",
         "    - else:",
         "        {backpack_count() < 8:",
         "            ~ backpack_items += CrystalTowerKeys",
@@ -642,9 +642,31 @@ def pass_entry_blocks(data, sids):
             if sid in (49, 99, 107):
                 mi = next(i for i, ln in enumerate(lines) if block[0] in ln)
                 if mi + 1 < len(lines) and lines[mi + 1].strip() == "{staff_lost != 0:":
-                    lines = lines[:mi + 1] + block[1:] + lines[mi + 6:]
-                    put_lines(data, sid, lines, suffix)
-                    done += 1
+                    # Forward-scan for the old block's closing
+                    # brace at the opening line's indent instead
+                    # of the fixed mi+6 offset (review round (o)):
+                    # correct for the verified 5-line old shape
+                    # (close at mi+5, remainder from mi+6) and
+                    # robust to interior-line changes. Abort if
+                    # a choice/divert appears first (no close).
+                    _gate = lines[mi + 1]
+                    _indent = _gate[:len(_gate) - len(_gate.lstrip())]
+                    _close = None
+                    for _j in range(mi + 1, len(lines)):
+                        _ln = lines[_j]
+                        if parse_choice(_ln) or _TOP_DIVERT_RE.match(_ln.strip()):
+                            break
+                        if (
+                            _ln.strip() == "}"
+                            and _ln[:len(_indent)] == _indent
+                            and len(_ln) - len(_ln.lstrip()) == len(_indent)
+                        ):
+                            _close = _j
+                            break
+                    if _close is not None:
+                        lines = lines[:mi + 1] + block[1:] + lines[_close + 1:]
+                        put_lines(data, sid, lines, suffix)
+                        done += 1
             continue
         idx = _insert_index(lines)
         if idx is None:
@@ -1179,13 +1201,12 @@ def pass_precombat_avoid(data, sids):
                     )
                     continue
             if sid in PRECOMBAT_DEAD_TARGET and p and p["target"] == PRECOMBAT_DEAD_TARGET[sid]:
-                cond = 'combat_result == "dead"'
-                if p["cond"] != cond:
-                    new_lines.append(
-                        "+ {%s} [%s] **%s** -> sect%d"
-                        % (cond, p["label"], p["label"], p["target"])
-                    )
-                    continue
+                # Drop the dead choice entirely (review round
+                # (o)): the real dead diverts (gs_dead /
+                # combat_result == "dead" -> dead target) are
+                # rewritten separately below; a gated choice
+                # to the same target is dead code after them.
+                continue
             new_lines.append(ln)
         if exit_label is None:
             warn(sid, "pre-combat exit choice not found, restructure skipped")

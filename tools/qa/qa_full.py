@@ -543,6 +543,15 @@ def main():
         _sid, _needle = int(_entry[0]), str(_entry[1])
         if _sid not in knots or _needle not in "\n".join(knots[_sid]):
             bad_asserts.append(f"sect{_sid} lacks {_needle!r}")
+    # Absent knot asserts (optional config key): [sect, needle] fails
+    # when the needle IS present in the knot text. Pins the negative
+    # cell of a conditional (e.g. Book 3 sect322 staffless/staff-held
+    # branches) that positive substring asserts cannot express.
+    # Absent key = no-op (Books 1/2/4 behaviour unchanged).
+    for _entry in cfg.get("knot_asserts_absent", []):
+        _sid, _needle = int(_entry[0]), str(_entry[1])
+        if _sid in knots and _needle in "\n".join(knots[_sid]):
+            bad_asserts.append(f"sect{_sid} unexpectedly contains {_needle!r}")
     for _entry in cfg.get("choice_asserts", []):
         _sid, _tgt, _needle = int(_entry[0]), int(_entry[1]), str(_entry[2])
         _ok = False

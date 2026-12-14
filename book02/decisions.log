@@ -981,3 +981,42 @@ Plain-text rulings for the Book 2 port. Short rule facts only; no book prose.
     package_media --check passes (30 inline + cover), .media
     750668 bytes, .eenk 501130 bytes, build cover.jpg 480x800,
     154538 bytes.
+
+(s) Round (s): veteran items, Karmo gate, fail-loud enrich [2026-12-14, after (r)]
+    Veteran transfer (rules.ink): GaolersKeys, Medallion and Amulet
+    added to SpecialItems in Book 1 relative order, with take/leave
+    toggles after the Silver Charm block (display names as in
+    Book 1; loud taken/left lines as elsewhere in the menu). The
+    veteran starting-WILLPOWER stepper bounds corrected to the
+    20..31 range (text and Raise gate, that loop only).
+    Sect 45: the Karmo-potion make choice is now gated on
+    empty_vials > 0 (Leave leg stays unconditional); sect 45 is
+    the 86th gated knot, so the gated census pin goes 85 -> 86.
+    Dangling combat-exit labels at sects 20/61/273 completed in
+    the label pass (no section number in any label; targets and
+    round-limit conditions unchanged).
+    Enrich fail-loud: pass_choice_gates, pass_discipline_227,
+    pass_leaf_branches, _spend_choice_pass, pass_round_limits,
+    pass_labels_p and pass_pagination now count
+    applied-vs-expected with warn() and record targeted
+    mismatches in a failures list; enrich_p2 main exits non-zero
+    only when that list is non-empty (clean fresh and idempotent
+    re-runs exit 0; other pre-existing warns do not affect the
+    exit code). The round-limit stop leg is now elif, so a
+    win==stop shape (sect 134) cannot fall through to a stop
+    rewrite. Dead noble_gain and DIVERT_RE definitions removed
+    (zero call sites); the sect-67 trance condition is now
+    single-sourced from CHOICE_GATES.
+    QA: exact choice pins added for every CHOICE_GATES entry and
+    pins for every previously unpinned spend-choice pair, plus
+    the sect-45 gate pins (no duplicates). Stale qa_config
+    comments corrected: cover derivation superseded by (r), BFS
+    expansions restated as 31,694 per (p)/(q), header notes the
+    (q)/(r) media rounds.
+    Validation: py_compile clean; pin simulation against the
+    pre-regen chunks passes every choice assert (the sect-45
+    gate-header knot pin awaits regeneration); full
+    enrich/build rerun pending the central regeneration. No
+    divert target changed.
+
+(t) Final review, shared round (parent integration): shared draft generation now emits a loud END line for draft END losses and strips a trailing turn-to-Section instruction from Story So Far; engine/crt.ink was regenerated with a corrected header comment only (table values unchanged; the expected_crt_sha256 pin in qa_config.py was updated to the new generated-file hash); engine/toolkit.ink comment tidy (stale TODO removed); package_media ZIP dates clamped to the 1980 ZIP minimum; build.py drops stale .media/.eenk before a shipping recompile so a failed QA run cannot pair a fresh .bin with old media; the converter substantive-file list now also counts ingest/fix_bold_cond/gs_common/gs_ops/gen_crt. The book-specific final-review fixes in the previous entry were regenerated centrally: plain tools/build.py build with all 10 QA gates PASS (strict BFS graph_only=0) and the --with-media shipping build PASS for this book. Strict BFS visited count rose with the added veteran items (63388, was 31694) and still passes graph_only=0.

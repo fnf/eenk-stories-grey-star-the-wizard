@@ -255,6 +255,12 @@ VAR gs_vet_senara_potions = 0
 {herb_pouch_items ? SenaraPotion:
     ~ hp_count = hp_count + senara_potions
 }
+{herb_pouch_items ? ZakutskFlower:
+    ~ hp_count = hp_count + 1
+}
+{herb_pouch_items ? DemerilRoot:
+    ~ hp_count = hp_count + 1
+}
 ~ hp_count = hp_count + pouch_laumspur_doses
 ~ return hp_count
 

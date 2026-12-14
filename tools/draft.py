@@ -1369,6 +1369,9 @@ def emit_knot(sid, sec, fl):
 
     def add_lose_code(n):
         L.append(f"~ gs_end = gs_end - {n}")
+        # Loud feedback for every state change (series hard rule);
+        # matches the RNT-branch loss line in emit_rnt_branches.
+        L.append(f"**You lose {n} END. (END: {{gs_end}})**")
         L.append("~ check_death()")
         L.append("{gs_dead:")
         L.append("    -> game_over")
@@ -2157,6 +2160,9 @@ def extract_story_so_far():
     if not texts:
         print(f"WARN: empty story-so-far in {t_p}, skipping", file=sys.stderr)
         return None
+    # Series hard rule: section numbers are never printed; drop a
+    # trailing "turn to Section N" navigation instruction.
+    texts[-1] = re.sub(r",?\s+turn to Section \d+\.?\s*$", ".", texts[-1].strip(), flags=re.I)
     return texts
 
 

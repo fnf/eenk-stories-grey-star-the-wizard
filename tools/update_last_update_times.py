@@ -6,7 +6,12 @@ the most recent commit that changed that book's output-determining files:
 
     bookNN/rules.ink   bookNN/tools/   bookNN/book.json
     engine/toolkit.ink   engine/crt.ink   tools/draft.py
-    (shared: count for every book; draft.py emits the .ink output)
+    tools/ingest.py   tools/fix_bold_cond.py   tools/gs_common.py
+    tools/gs_ops.py   tools/gen_crt.py
+    (shared: count for every book; draft.py emits the .ink output,
+    ingest feeds draft, fix_bold_cond rewrites chunks pre-compile,
+    gs_common/gs_ops are imported by every book's enrich scripts,
+    gen_crt.py generates crt.ink)
 
 Doc-only touches (``README.md``, ``decisions.log``, ``qa_config.py``,
 ``build.sh`` mode/content) do not count, and neither does editing
@@ -34,7 +39,10 @@ from pathlib import Path
 GS_ROOT = Path(__file__).resolve().parents[1]
 CONVERTER = GS_ROOT / "eenk-converter.json"
 SUBSTANTIVE = ("rules.ink", "tools", "book.json")
-SHARED_SUBSTANTIVE = ("engine/toolkit.ink", "engine/crt.ink", "tools/draft.py")
+SHARED_SUBSTANTIVE = ("engine/toolkit.ink", "engine/crt.ink", "tools/draft.py",
+                      "tools/ingest.py", "tools/fix_bold_cond.py",
+                      "tools/gs_common.py", "tools/gs_ops.py",
+                      "tools/gen_crt.py")
 
 
 def last_change_unix(book_dir):

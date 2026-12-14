@@ -1,7 +1,7 @@
 # QA config for Grey Star Book 4 (data only).
 # Phase 3 (see decisions.log (i)): every expected_* fingerprint
 # below was measured from the final chunks (36 combat knots /
-# 36 blocks, 10 RNT knots, 24 terminals, gated census 71,
+# 36 blocks, 10 RNT knots, 24 terminals, gated census 80,
 # 20 image markers / 20 files). Structure mirrors
 # book03/qa_config.py; no value was copied from an earlier book.
 # expected_terminals and expected_crt_sha256 were re-verified
@@ -67,7 +67,7 @@ QA = {
     # CRT hash pins engine/crt.ink bytes. The Book 4 CRT PNG pair
     # is byte-identical to Books 1-3 (Phase 1 MD5 check, see
     # decisions.log (a)), so the shared engine file is unchanged.
-    "expected_crt_sha256": "016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1",
+    "expected_crt_sha256": "5dda3f90dc3e91c5302ef5475af48f9932ec15a8a4af136b08db87a12c103d56",
     # Directed asserts (Phase 3): pins for the coded mechanics the
     # BFS/fuzz UNKNOWN-traversable models cannot regress-test --
     # mandated-shortfall splits (104/112/139/175/193), Moonstone
@@ -209,6 +209,15 @@ QA = {
         [86, "not (((magicks ? Elementalism) and gs_willpower >= 1)"],
         [280, "not (((magicks ? Elementalism) and gs_willpower >= 1)"],
         [353, "not (((magicks ? Elementalism) and gs_willpower >= 1)"],
+        [86, "[Use Elementalism.]"],
+        [86, "[Use Physiurgy.]"],
+        [86, "[Use Thaumaturgy.]"],
+        [280, "[Use Elementalism.]"],
+        [280, "[Use Physiurgy.]"],
+        [280, "[Use Thaumaturgy.]"],
+        [353, "[Use Elementalism.]"],
+        [353, "[Use Physiurgy.]"],
+        [353, "[Use Thaumaturgy.]"],
         [204, "{gs_protection == 0}"],
         [272, "~ gs_stallion_dead = 1"],
         [17, "gs_stallion_dead == 0"],
@@ -240,6 +249,7 @@ QA = {
         [15, "[Prefer not to use Theurgy, Thaumaturgy, or Necromancy.]"],
         [19, "[Create a spell of invulnerability (4 WILLPOWER).]"],
         [265, "[Do not continue the combat after three rounds.]"],
+        [270, "[Do not continue the combat after four rounds.]"],
         [161, "[You and the winged demon are still alive after one round of combat.]"],
         [184, "[You and the Winged Demon are still alive after one round of combat.]"],
         [302, "[Win the combat in four rounds or more.]"],
@@ -298,6 +308,8 @@ QA = {
         "~ gs_moonstone_held = 1",
         "Backpack full",
         "~ has_herb_pouch = 1",
+        "herb_pouch_items ? ZakutskFlower:",
+        "herb_pouch_items ? DemerilRoot:",
     ],
     "rules_asserts_ordered": [
         ["~ gs_vet_sixth_alchemy = 1", "~ herb_pouch_items += Saltpetre"],
@@ -329,7 +341,7 @@ QA = {
     # no second charge is coded at the target.
     "mech_untodoed_allow": [157, 165, 332, 338],
     # Gated-choice census measured Phase 3 on final chunks
-    # (71 knots carry a conditioned choice; includes sect310
+    # (80 knots carry a conditioned choice; includes sect310
     # sum-threshold gates added in Phase 3).
     "expected_gated_count": 80,
     # Media pin re-measured Phase 3 from the drafted chunks:

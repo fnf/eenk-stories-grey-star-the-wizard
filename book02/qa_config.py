@@ -12,6 +12,8 @@
 # "nodigit_scan" stays off (no section_restore healing model in
 # this series). Monte Carlo runs the Grey Star Staff branch
 # (gs_combat_model), never the legacy sword/shield model.
+# Media rounds (q)/(r) in decisions.log cover the cover and
+# illustration census pins below; they changed no other pin.
 QA = {
     "book": "02",
     # Sections with no inbound divert in the source graph, kept
@@ -59,7 +61,7 @@ QA = {
     # CRT hash pins engine/crt.ink bytes (byte-identical pair
     # for Books 1/2 per decisions.log (d)).
     "expected_combat_params": {"4": [[16, 30, 0, 0, 0]], "10": [[16, 30, 0, 0, 0]], "11": [[18, 24, 0, 0, 0]], "20": [[20, 30, 0, 0, 0]], "39": [[14, 20, 0, 0, 0]], "61": [[20, 30, 0, 0, 0]], "82": [[20, 30, 0, 0, 0]], "83": [[15, 25, 0, 0, 0]], "99": [[17, 20, 0, 0, 0]], "116": [[15, 25, 0, 0, 0]], "123": [[25, 35, 0, 0, 0]], "134": [[18, 23, 0, 0, 0]], "163": [[18, 25, 0, 0, 0]], "176": [[18, 25, 0, 0, 0]], "251": [[20, 25, 0, 0, 0]], "254": [[10, 28, 0, 0, 0]], "273": [[18, 22, 0, 0, 0]], "301": [[14, 20, 0, 0, 0]]},
-    "expected_crt_sha256": "016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1",
+    "expected_crt_sha256": "5dda3f90dc3e91c5302ef5475af48f9932ec15a8a4af136b08db87a12c103d56",
     # Directed assertions (Phase 4): [sect, substring that must
     # appear in the knot] and [sect, target, substring that must
     # appear within 16 lines above a divert to the target]. These
@@ -81,6 +83,7 @@ QA = {
         [203, "spend_willpower(2)"],
         [45, "herb_pouch_items += KarmoPotion"],
         [45, "empty_vials = empty_vials - 1"],
+        [45, "{empty_vials > 0} [Make the Karmo potion.]"],
         [20, "gs_karmo_roll = roll_rnt()"],
         [20, "gs_karmo_active = 1"],
         [149, "~ staff_lost = 1"],
@@ -223,6 +226,80 @@ QA = {
         [278, 160, "gs_willpower >= 2"],
         [278, 192, "gs_willpower >= 4"],
         [288, 170, "gs_willpower >= 1"],
+        # Round (s) pins: sect-45 Karmo gate, every CHOICE_GATES
+        # entry lacking an exact (sect, target, cond) pin, and
+        # every spend-choice entry lacking any pin for its pair
+        # (spend_willpower needle, as at sects 41/166).
+        [45, 71, "empty_vials > 0"],
+        [16, 35, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [37, 64, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [43, 201, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [47, 139, "has_magic(Enchantment) and gs_willpower >= 4"],
+        [49, 205, "(gs_end + gs_willpower) >= 26"],
+        [49, 280, "(gs_end + gs_willpower) <= 25"],
+        [59, 137, "has_magic(Evocation) and gs_willpower >= 3"],
+        [65, 165, "has_magic(Prophecy) and gs_willpower >= 4"],
+        [67, 79, "has_magic(Prophecy) and gs_willpower >= 4"],
+        [68, 147, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [69, 139, "has_magic(Enchantment) and gs_willpower >= 4"],
+        [73, 231, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [76, 281, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [95, 210, "has_magic(Elementalism) and gs_willpower >= 3"],
+        [103, 170, "has_magic(Psychomancy) and gs_willpower >= 1"],
+        [103, 279, "has_magic(Sorcery) and gs_willpower >= 3"],
+        [111, 256, "has_magic(Elementalism) and gs_willpower >= 2"],
+        [111, 269, "has_magic(Enchantment) and gs_willpower >= 2"],
+        [111, 295, "has_magic(Evocation) and gs_willpower >= 3"],
+        [113, 143, "has_magic(Sorcery) and (special_items ? MindGem)"],
+        [113, 229, "(special_items ? BlackRod)"],
+        [122, 229, "(special_items ? BlackRod)"],
+        [125, 181, "has_magic(Sorcery) and gs_willpower >= 2"],
+        [125, 230, "has_magic(Elementalism) and gs_willpower >= 2"],
+        [135, 178, "has_magic(Enchantment) and gs_willpower >= 1"],
+        [141, 205, "(gs_end + gs_willpower) >= 26"],
+        [141, 280, "(gs_end + gs_willpower) <= 25"],
+        [143, 122, "has_magic(Sorcery)"],
+        [143, 229, "(special_items ? BlackRod)"],
+        [144, 266, "has_magic(Sorcery) and gs_willpower >= 1"],
+        [168, 201, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [170, 148, "(special_items ? BlackRod)"],
+        [170, 279, "has_magic(Sorcery) and gs_willpower >= 3"],
+        [175, 119, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [183, 68, "has_magic(Sorcery) and gs_willpower >= 1"],
+        [187, 201, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [199, 68, "has_magic(Sorcery) and gs_willpower >= 1"],
+        [215, 170, "has_magic(Psychomancy) and gs_willpower >= 1"],
+        [219, 48, "gs_willpower >= 15"],
+        [219, 114, "gs_willpower <= 11"],
+        [219, 189, "gs_willpower >= 12 and gs_willpower <= 14"],
+        [223, 152, "has_magic(Sorcery)"],
+        [224, 96, "(special_items ? BlackRod)"],
+        [224, 170, "not (special_items ? BlackRod)"],
+        [237, 170, "has_magic(Psychomancy) and gs_willpower >= 1"],
+        [238, 198, "has_magic(Psychomancy) and gs_willpower >= 3"],
+        [250, 101, "(special_items ? ChaksuPipes)"],
+        [257, 278, "has_magic(Sorcery) and gs_willpower >= 2"],
+        [258, 263, "has_magic(Sorcery)"],
+        [267, 64, "has_magic(Prophecy) and gs_willpower >= 1"],
+        [272, 122, "has_magic(Sorcery) and gs_willpower >= 2"],
+        [272, 143, "has_magic(Sorcery) and (special_items ? MindGem) and gs_willpower >= 2"],
+        [272, 229, "(special_items ? BlackRod)"],
+        [286, 48, "gs_willpower >= 12"],
+        [286, 189, "gs_willpower <= 11"],
+        [287, 3, "(special_items ? ChaksuPipes)"],
+        [288, 170, "has_magic(Psychomancy) and gs_willpower >= 1"],
+        [29, 112, "spend_willpower(2)"],
+        [29, 136, "spend_willpower(3)"],
+        [29, 219, "spend_willpower(4)"],
+        [112, 190, "spend_willpower(1)"],
+        [112, 253, "spend_willpower(2)"],
+        [136, 253, "spend_willpower(2)"],
+        [136, 286, "spend_willpower(1)"],
+        [174, 14, "spend_willpower(2)"],
+        [174, 142, "spend_willpower(3)"],
+        [279, 215, "spend_willpower(4)"],
+        [279, 237, "spend_willpower(3)"],
+        [279, 288, "spend_willpower(2)"],
     ],
     # RNT shapes the generic partition parser cannot express
     # (measured Phase 4: the 6 rnt_partition violations). All are
@@ -263,19 +340,25 @@ QA = {
     # Review round (p): 85 - the 44 voluntary Power/Staff floors
     # add sects 140/203/231/235/278 as gated knots (the other 39
     # floors landed in already-gated knots).
-    "expected_gated_count": 85,
+    # Round (s): 86 - sect 45's Karmo-potion make choice is now
+    # gated on empty_vials > 0; sect 45 had no gated choice before,
+    # so it is the 86th gated knot.
+    "expected_gated_count": 86,
     # Image census (media round): 41 '# IMAGE:' markers referencing
     # 30 unique PNGs (20 ill + 10 small; small4.png exists in source
     # but is unused in sects, so only referenced files pack). Cover
     # is derived from ill1.png (no EPUB/loose raster cover exists).
+    # Cover derivation superseded by decisions.log (r): a real
+    # front cover replaces the ill1-derived cover; the 41/30
+    # census is unchanged.
     "expected_image_markers": 41,
     "expected_image_files": 30,
     "readability_fail": True,
     # --- qa_state_bfs (Phase 4) ---
     # Strict mode wired, mirroring Book 1: the pipeline run exits
     # 1 on any unallowed graph-only section (and on capped runs /
-    # softlock risk). Measured Phase 4 search: 34,326 expansions
-    # over the 21 presets (see decisions.log (k)); the cap below
+    # softlock risk). Measured Phase 4 search: 31,694 expansions
+    # over the 21 presets (see decisions.log (k)/(q)); the cap below
     # mirrors Book 1's 4,000,000 as headroom only.
     "state_bfs_strict": True,
     "state_bfs_max_expansions": 4000000,

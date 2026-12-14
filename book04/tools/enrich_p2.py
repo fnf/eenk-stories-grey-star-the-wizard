@@ -1298,7 +1298,7 @@ def pass_stallion_dead(data, sids):
 EVADE216_MARKER = "// P2: pre-combat evasion (enrich_p2)"
 
 
-def pass_evasde216(data, sids):
+def pass_evasion216(data, sids):
     # Sect 216 (review round): the printed evasion is taken now,
     # before any round is fought, so it is a paired pre-combat
     # choice (Book 2 sects 254/163 pattern) and the tunnel flag
@@ -1521,6 +1521,12 @@ LABEL_FIXES = {
           "Prefer not to use Theurgy, Thaumaturgy, or Necromancy.")],
     19: [("To help you.",
           "Create a spell of invulnerability (4 WILLPOWER).")],
+    86: [("Use it.",
+          "Use Elementalism."),
+         ("Use it (2).",
+          "Use Physiurgy."),
+         ("Use it (3).",
+          "Use Thaumaturgy.")],
     161: [("And the winged demon are still alive after one round "
            "of combat.",
            "You and the winged demon are still alive after one "
@@ -1531,8 +1537,22 @@ LABEL_FIXES = {
            "round of combat.")],
     265: [("Do not continue the combat but.",
           "Do not continue the combat after three rounds.")],
+    270: [("Do not continue the combat but.",
+          "Do not continue the combat after four rounds.")],
+    280: [("Use it.",
+          "Use Elementalism."),
+         ("Use it (2).",
+          "Use Physiurgy."),
+         ("Use it (3).",
+          "Use Thaumaturgy.")],
     302: [("Win the the in four rounds or more.",
           "Win the combat in four rounds or more.")],
+    353: [("Use it.",
+          "Use Elementalism."),
+         ("Use it (2).",
+          "Use Physiurgy."),
+         ("Use it (3).",
+          "Use Thaumaturgy.")],
 }
 
 
@@ -1729,7 +1749,7 @@ def main():
         ("round-gate51", pass_round_gate51(data, sids)),
         ("fail12", pass_fail12(data, sids)),
         ("stallion-dead", pass_stallion_dead(data, sids)),
-        ("evade216", pass_evasde216(data, sids)),
+        ("evade216", pass_evasion216(data, sids)),
         ("draft-end-dedupe", pass_draft_end_dedupe(data, sids)),
         ("epilogue360", pass_epilogue360(data, sids)),
         ("pagination", pass_pagination(data, sids)),

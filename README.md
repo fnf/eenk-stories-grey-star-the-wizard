@@ -47,7 +47,9 @@ Each item's `lastUpdateTime` is
 the committer time (UTC) of the last commit that changed that book's
 output-determining files (`bookNN/rules.ink`, `bookNN/tools/`,
 `bookNN/book.json`, plus shared output-determining
-`engine/toolkit.ink`/`engine/crt.ink`/`tools/draft.py`) — never a
+`engine/toolkit.ink`/`engine/crt.ink`/`tools/draft.py`,
+`tools/ingest.py`, `tools/fix_bold_cond.py`, `tools/gs_common.py`,
+`tools/gs_ops.py`, `tools/gen_crt.py`) — never a
 shared/cloned timestamp. After
 committing a book change, run
 `python tools/update_last_update_times.py`, commit the

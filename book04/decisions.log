@@ -570,3 +570,35 @@ Plain-text rulings for the Book 4 port. Short rule facts only; no book prose.
     or tool files changed this round (book04 files only).
     Changes uncommitted with entries (k)/(l); converter stamps
     fold at commit time as in (k).
+(n) Review round 4: pouch count, label completions, renames
+    Edit-only round on tracked Book 4 files; no build, draft,
+    ingest or enrich run was made here (regeneration is done
+    centrally), so the generated .bin fingerprint recorded in
+    entry (m) is superseded by on-disk drift and is not
+    re-recorded here pending that rebuild. Deliberate rulings
+    from entries (k)-(m) are untouched.
+    Herb Pouch load: herb_pouch_count in rules.ink now counts
+    each of the two sect34 pouch-only items once, like the
+    other single-count pouch members, so a pouch holding either
+    item is no longer under-counted against the maximum. Pinned
+    in rules_asserts alongside the existing pouch pin.
+    Labels: the sect270 surviving-combat leg is completed to
+    name the four-round limit (sect265 twin pattern), pinned in
+    knot_asserts. The numbered bridge labels at sects 86, 280
+    and 353 are renamed to the three powers they gate on: for
+    each sect separately, the Materials XHTML sentences name
+    the powers in the same order as the generated chunk choices
+    (conditions and destinations both agree, Elementalism,
+    Physiurgy, then Thaumaturgy), and each old label occurred
+    once per sect, so the mapping is verified, not inferred
+    from numbering alone. Nine knot_asserts pin the new labels.
+    Stale gated-census comments in qa_config.py corrected to
+    the measured count already pinned as expected_gated_count
+    (comments only; the pin itself is unchanged). The
+    misspelled evasion pass function in enrich_p2.py is renamed
+    to match its sect216 purpose (definition and sole call site;
+    the pass label is unchanged). Verification here is limited
+    to py_compile of the edited Python files; all build and QA
+    gates await the central regeneration.
+
+(o) Final review, shared round (parent integration): shared draft generation now emits a loud END line for draft END losses and strips a trailing turn-to-Section instruction from Story So Far; engine/crt.ink was regenerated with a corrected header comment only (table values unchanged; the expected_crt_sha256 pin in qa_config.py was updated to the new generated-file hash); engine/toolkit.ink comment tidy (stale TODO removed); package_media ZIP dates clamped to the 1980 ZIP minimum; build.py drops stale .media/.eenk before a shipping recompile so a failed QA run cannot pair a fresh .bin with old media; the converter substantive-file list now also counts ingest/fix_bold_cond/gs_common/gs_ops/gen_crt. The book-specific final-review fixes in the previous entry were regenerated centrally: plain tools/build.py build with all 10 QA gates PASS (strict BFS graph_only=0) and the --with-media shipping build PASS for this book. The Book 4 .bin fingerprint in (m) is superseded by this round (521168 B at the pre-commit HEAD epoch); the .media is unchanged from (m) (662660 B). A rebuild at the landed commit HEAD will stamp the new epoch.

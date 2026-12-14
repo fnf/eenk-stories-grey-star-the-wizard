@@ -36,10 +36,12 @@ VAR azawood_leaves = 0
 // Special Items carried outside the Backpack. Map is granted at
 // creation on both paths. OtherWeapon is the generic sword-like
 // weapon class (one member however many such weapons are held).
-// MagicTalisman and SilverCharm are Book 1 gift/award items that
-// Book 2 sections test for possession; in this book they enter
-// only through the veteran transfer menu.
-LIST SpecialItems = Map, JewelledDagger, OtherWeapon, SilverKnife, BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath, MagicTalisman, SilverCharm
+// MagicTalisman, SilverCharm, GaolersKeys, Medallion and Amulet
+// are Book 1 items; in this book they enter only through the
+// veteran transfer menu (new members inserted in Book 1 LIST
+// relative order: GaolersKeys/Medallion after JewelledDagger,
+// Amulet after SilverCharm).
+LIST SpecialItems = Map, JewelledDagger, GaolersKeys, Medallion, OtherWeapon, SilverKnife, BlackRod, GoldTooth, ChaksuPipes, MindGem, Sheath, MagicTalisman, SilverCharm, Amulet
 VAR special_items = ()
 
 // Dose/leaf counts (no room or set semantics would lose them).
@@ -368,8 +370,8 @@ Current entry: {gs_vet_will_end} (range -20 to 40).
 -
 - (vet_will_start_loop)
 Enter the original Book 1 starting WILLPOWER.
-Current entry: {gs_vet_will_start} (range 20 to 29).
-+ {gs_vet_will_start < 29} [Raise by 1.] **Raise by 1.**
+Current entry: {gs_vet_will_start} (range 20 to 31).
++ {gs_vet_will_start < 31} [Raise by 1.] **Raise by 1.**
     ~ gs_vet_will_start = gs_vet_will_start + 1
     -> vet_will_start_loop
 + {gs_vet_will_start > 20} [Lower by 1.] **Lower by 1.**
@@ -600,6 +602,30 @@ Book 1 item: Silver Charm.
     Special Item taken: Silver Charm.
 + [Leave the Silver Charm.] **Leave the Silver Charm.**
     Left behind: Silver Charm.
+-
+
+Book 1 item: Gaoler's Keys.
++ [Take the Gaoler's Keys.] **Take the Gaoler's Keys.**
+    ~ special_items += GaolersKeys
+    Special Item taken: Gaoler's Keys.
++ [Leave the Gaoler's Keys.] **Leave the Gaoler's Keys.**
+    Left behind: Gaoler's Keys.
+-
+
+Book 1 item: Medallion.
++ [Take the Medallion.] **Take the Medallion.**
+    ~ special_items += Medallion
+    Special Item taken: Medallion.
++ [Leave the Medallion.] **Leave the Medallion.**
+    Left behind: Medallion.
+-
+
+Book 1 item: Amulet.
++ [Take the Amulet.] **Take the Amulet.**
+    ~ special_items += Amulet
+    Special Item taken: Amulet.
++ [Leave the Amulet.] **Leave the Amulet.**
+    Left behind: Amulet.
 -
 
 // Veteran summary.

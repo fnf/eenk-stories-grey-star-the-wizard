@@ -40,13 +40,16 @@ Project Aon raws: never commit them (`.gitignore` enforces this).
     python tools/build.py --book 01
     python tools/build.py --book 02
     python tools/build.py --book 03
+    python tools/build.py --book 04
 
 (requires the book's `book.json`; the pipeline steps — gen_crt,
 ingest, draft, enrich, fix_bold_cond, compile, qa — are listed
 there, and each book also has a thin `build.sh` wrapper).
-All tools need Python 3.8+. Media packing additionally needs Pillow
-(`pip install -r requirements.txt`); the Ink/QA pipeline is
-stdlib-only. A default build of any book also requires a usable
+All tools need Python 3.8+ (the pinned Pillow for media packing may
+require a newer Python). Media packing additionally needs Pillow
+13.0.0, pinned in `requirements.txt` for byte-identical media
+rebuilds (`pip install -r requirements.txt`); the Ink/QA pipeline
+is stdlib-only. A default build of any book also requires a usable
 `inkcpp_cl` even for plain builds, because the `qa_ink_harness`
 replay gate needs it (use `--skip-qa` for a JSON-only run).
 Shipping builds require a usable
@@ -55,13 +58,13 @@ runs before packing. After any draft/enrich regeneration, run
 `tools/fix_bold_cond.py` before compiling (bare `**` at line start is
 parsed by inklecate as a choice).
 
-Books 1-3's plain `.bin` builds need no media. A `--with-media`
+Books 1-4's plain `.bin` builds need no media. A `--with-media`
 shipping build packs cover + thumbnail + inline illustrations
 (see "Illustrations and cover" below). Packaged
 `.bin` files are refused if they exceed the ~3.375MB device cache
 limit.
 
-### Illustrations and cover (media round; Book 4 follows the same rules)
+### Illustrations and cover (media round; all four books)
 
 Interior art: `draft.py` emits `# IMAGE: illN.png` /
 `# IMAGE: smallN.png` at the source position of every
@@ -102,11 +105,10 @@ Shipping: plain builds stay media-free (header flags=2);
 `--with-media` (or `--with-eenk`) packs cover + thumbnail + inline
 art (flags=3) after `package_media --check` passes. `qa_full` pins
 the census per book (`expected_image_markers` /
-`expected_image_files` in `bookNN/qa_config.py`; Books 1-3:
-36/30, 41/30, 39/30 markers/files) and fails on any marker whose
+`expected_image_files` in `bookNN/qa_config.py`; Books 1-4:
+36/30, 41/30, 39/30, 20/20 markers/files) and fails on any marker whose
 PNG is missing beside the chunks — never emit a marker without its
-file. Book 4: pin its census at scaffold (20 ill markers / 20
-files measured) and add no new mechanism.
+file.
 
 ## In-repo tools (self-contained repo)
 
@@ -133,9 +135,10 @@ other-repo references).
 | `tools/qa/` | QA suite: `qa_full` (structural gates), `qa_fuzz` (random-walk + coverage), `qa_state_bfs`, `qa_exploit_cycles`, `qa_ink_harness` (drives real inkcpp_cl play mode), `qa_montecarlo` (combat sim), plus detail/gaps/signals/unvisited helpers |
 | `engine/toolkit.ink` | Shared Grey Star engine (CS/ENDURANCE/WILLPOWER, Lesser Magicks, Staff combat skeleton) |
 
-Scaffold notes: shared QA tools carry Grey Star models where the
+Shared QA notes: shared QA tools carry Grey Star models where the
 mechanics differ (Staff WILLPOWER-spend combat in `qa_fuzz` /
-`qa_montecarlo`, 21 legal choose-5-of-7 presets, CRT parsed from
+`qa_montecarlo`, 21 legal choose-5-of-7 presets (315 for Book 4,
+which also picks 4 of 6 Higher Magicks), CRT parsed from
 `engine/crt.ink`); per-book directed checks are authored fresh per
 book in that book's `qa_config.py` / enrich passes. `engine/crt.ink`
 is generator output; regenerate with `gen_crt.py`, never hand-edit

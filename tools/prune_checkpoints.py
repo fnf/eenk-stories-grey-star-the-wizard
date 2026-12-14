@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Prune useless CHECKPOINTs — idempotent, stdlib only.
-# Shared Wave 2A implementation (was book01-only; --book 01 today).
+# Shared Wave 2A implementation (was book01-only; --book 01|02|03|04).
 # Keeps CHECKPOINT only where rewind is useful: player choice (+),
 # Random Number retry (roll_rnt), or combat retry (-> combat().
 # Drops linear bridges, offer-only detours, instant-death terminals.

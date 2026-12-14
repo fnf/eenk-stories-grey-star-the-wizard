@@ -30,7 +30,7 @@ books SKIP. Nobles gain fn is detected from the book's rules.ink
 Output is counts/hashes/exit codes only — NEVER story text.
 Exit 0 pass, 1 harness fail, 2 usage/env error. Stdlib only.
 
-Scope: wired into book.json qa lists (Book 1); run manually:
+Scope: wired into book.json qa lists (all four books); run manually:
   py -3 tools/qa/qa_ink_harness.py --book 01 --steps 300
 Env: INKCPP_CL / INKLECATE override; else PATH (see TOOLCHAIN.md).
 """

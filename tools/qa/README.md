@@ -25,13 +25,13 @@ section numbers only — never book prose.
 - `qa_state_bfs.py` — path-sensitive may-reach BFS complementing
   qa_full's stateless gate (unknown GS state atoms stay traversable
   and are censused). Strict when the book config sets
-  `state_bfs_strict` (Book 1 does) or with `--strict`.
+  `state_bfs_strict` (all four books set it) or with `--strict`.
 - `qa_exploit_cycles.py` — read-only census of same-visit FREE
-  re-roll loops; strict for Book 1 via cfg `exploit_cycles_strict`.
+  re-roll loops; strict in every book via cfg `exploit_cycles_strict`.
 - `qa_ink_harness.py` — drives the real compiled runtime via
   `inkcpp_cl` play mode on a scratch copy (first/last/advance/random
   policies, snapshot/restore, optional forced-RNT variant and
-  `--ledger` invariant tracking). Wired in Book 1's qa list; the
+  `--ledger` invariant tracking). Wired in every book's qa list; the
   ledger/boundary modes remain manual runs.
 - `qa_detail.py`, `qa_gaps.py`, `qa_signals.py`, `qa_unvisited.py` —
   diagnostics: TODO/detail census, signal coverage gaps, signal-vs-code
@@ -40,7 +40,7 @@ section numbers only — never book prose.
   (a stale allow fails too).
 - `_common.py` — path/config/knot/seed helpers (not a gate).
 
-Book 1 wires all ten gates in `book.json` (`qa_full`,
+Every book wires all ten gates in `book.json` (`qa_full`,
 `qa_state_bfs`, `qa_ink_harness`, `qa_fuzz`, `qa_montecarlo`,
 `qa_exploit_cycles`, `qa_gaps`, `qa_unvisited`, `qa_detail`,
 `qa_signals`), run in order by `tools/build.py`.
@@ -74,7 +74,7 @@ Exit codes: 0 pass (or SKIP), 1 genuine violation, 2 usage/env error.
   sets `readability_fail`.
 - `qa_fuzz` FAILS on: walk softlocks, static RNT_UNIT misses.
   Coverage and walk statistics are INFO-only (directed tests are
-  skipped for Book 1: `DIRECTED_SKIPPED=OK`).
+  skipped for Grey Star books: `DIRECTED_SKIPPED=OK`).
 - `qa_montecarlo` (Grey Star branch) FAILS on parse/count mismatch vs
   config expects only; win% per combat cell is report data.
 - `qa_state_bfs` FAILS (strict mode) on unallowed graph-only sections.

@@ -84,7 +84,7 @@ QA = {
     # CRT hash pins engine/crt.ink bytes. The Book 3 CRT PNG pair
     # is byte-identical to Books 1-2 (Phase 1 MD5 check, see
     # decisions.log), so the shared engine file is unchanged.
-    "expected_crt_sha256": "016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1",
+    "expected_crt_sha256": "5dda3f90dc3e91c5302ef5475af48f9932ec15a8a4af136b08db87a12c103d56",
     # Directed assertions (Phase 3; Book 2 pattern): pins for the
     # coded mechanics the BFS/fuzz UNKNOWN-traversable models
     # cannot regress-test -- acid preparation (319), door-revisit
@@ -132,7 +132,9 @@ QA = {
         [322, "~ temp_cs_mod = -1"],
         [322, "~ temp_cs_mod = -2"],
         [322, "{staff_lost != 0 and has_dagger != 0:"],
-        # (no 322 staff_lost pin: review (j) made sect322 conditional)
+        # Sect322 staff_lost is conditional only (review (j)):
+        # the absence of an unconditional assignment is pinned
+        # by knot_asserts_absent below (review round (o)).
         [87, "~ combat_round_limit = 3"],
         [123, "~ combat_round_limit = 3"],
         [296, "~ combat_round_limit = 3"],
@@ -162,6 +164,9 @@ QA = {
         [97, "-> combat(\"Tower Door\", 30, 45, 0, 0, 0)"],
         [243, "Stop fighting at any time."],
         [243, "-> combat(\"Jahksa\", 30, 35, 0, 0, 0)"],
+        # Review round (o): sect243 dead choice dropped;
+        # the real dead diverts to sect350 remain.
+        [243, "-> sect350"],
         [191, "~ staff_lost = 1"],
         [191, "~ gs_side_weapon = 0"],
         [191, "~ gs_weapon_confiscated = 1"],
@@ -231,6 +236,16 @@ QA = {
         [191, "not ((special_items ? SilverKnife) or (special_items ? JewelledDagger))", "~ gs_side_weapon = 0"],
         [319, "not (special_items ? EzeranAcid)", "~ special_items += EzeranAcid"],
         [322, "{staff_lost != 0 and has_dagger != 0:", "~ temp_cs_mod = -1"],
+        # Review round (o): sect240 already-carried branch
+        # sets the key flags, mirroring the other branches.
+        [240, "Already carried:** Keys to the Crystal Tower", "~ gs_key_eagle = 1"],
+    ],
+    # Absent knot asserts (review round (o)): sect322
+    # carries only conditional staff_lost tests, never an
+    # unconditional assignment (sect57 is the unconditional
+    # staffless case).
+    "knot_asserts_absent": [
+        [322, "~ staff_lost = 1"],
     ],
     # Creation/veteran tunnel pins in rules.ink (review round (j);
     # qa_full rules_asserts support, default-off for Books 1-2).
@@ -269,6 +284,51 @@ QA = {
         "+ {gs_vet_meals > 0}",
         "~ meals = 4",
         "Backpack full",
+        # Review round (o): veteran toggles, counter
+        # transfers, pouch-skip gates, and unique vet-
+        # section += grants (BFS/fuzz/MC presets are
+        # fresh-only, so these pins are the veteran
+        # creation coverage; see decisions.log (o)).
+        "~ has_dagger = 1",
+        "~ gs_side_weapon = 1",
+        "{ gs_vet_retain == 1:",
+        "{gs_vet_alch_prior == 0: -> vet_summary}",
+        "{gs_vet_sixth_alchemy == 1: -> vet_summary}",
+        "~ laumspur_doses = gs_vet_laumspur",
+        "~ empty_vials = gs_vet_vials",
+        "~ azawood_leaves = gs_vet_azawood",
+        "~ pouch_laumspur_doses = gs_vet_pouch_laumspur",
+        "~ special_items += JewelledDagger",
+        "~ special_items += OtherWeapon",
+        "~ special_items += SilverKnife",
+        "~ special_items += GaolersKeys",
+        "~ special_items += Medallion",
+        "~ special_items += SilverCharm",
+        "~ special_items += Amulet",
+        "~ special_items += BlackRod",
+        "~ special_items += GoldTooth",
+        "~ special_items += ChaksuPipes",
+        "~ special_items += MindGem",
+        "~ special_items += Sheath",
+        "~ special_items += MagicTalisman",
+        "~ special_items += EzeranAcid",
+        "~ backpack_items += PinkLiquid",
+        "~ backpack_items += Torch",
+        "~ backpack_items += Tinderbox",
+        "~ backpack_items += Rope",
+        "~ backpack_items += JadeStones",
+        "~ backpack_items += KazimStone",
+        "~ backpack_items += PestleAndMortar",
+        "~ backpack_items += Naphtha",
+        "~ backpack_items += GraveweedEssence",
+        "~ backpack_items += Alether",
+        "~ backpack_items += RendalimElixir",
+        "~ backpack_items += CalacenaMushrooms",
+        "~ backpack_items += ShiantiTome",
+        "~ backpack_items += LaumspurDose",
+        "~ herb_pouch_items += EzeranCrystals",
+        "~ herb_pouch_items += YabariOintment",
+        "~ herb_pouch_items += KarmoPotion",
     ],
     "rules_asserts_ordered": [
         ["+ [Leave the Wizard's Staff.]", "~ staff_lost = 1"],
@@ -277,6 +337,15 @@ QA = {
         # Review round (l): Alchemy-as-sixth pouch grant follows
         # the sixth-Alchemy assignment inside the veteran block.
         ["~ gs_vet_sixth_alchemy = 1", "~ herb_pouch_items += Saltpetre"],
+        # Review round (o): veteran take headers paired
+        # with their Take-branch assignments (the Map/
+        # Saltpetre/Sulphur needles are non-unique in
+        # rules.ink, so the header-anchored ordered form
+        # pins the veteran copies).
+        ["Item: Wizard's Staff.", "~ staff_lost = 0"],
+        ["Item: Map.", "~ special_items += Map"],
+        ["Item: Saltpetre.", "~ herb_pouch_items += Saltpetre"],
+        ["Item: Sulphur.", "~ herb_pouch_items += Sulphur"],
     ],
     "choice_asserts": [
         [8, 149, "has_magic(Prophecy) and gs_willpower >= 1"],
@@ -383,7 +452,6 @@ QA = {
         [319, 312, "empty_vials > 0"],
         [97, 124, "combat_result == \"win\""],
         [243, 286, "combat_result == \"win\""],
-        [243, 350, "combat_result == \"dead\""],
         [57, 99, "combat_result == \"survived\""],
         [57, 107, "combat_rounds <= 3"],
         [322, 99, "combat_result == \"survived\""],

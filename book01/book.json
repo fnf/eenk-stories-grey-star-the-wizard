@@ -34,5 +34,6 @@
     {"name": "rnt", "keywords": ["random number"], "word_boundary": false}
   ],
   "build_notes": ["Phase 5a: qa list wires qa_full, qa_state_bfs, qa_ink_harness (see decisions.log (h)).",
-    "Phase 5b: qa list appends qa_fuzz, qa_montecarlo, qa_exploit_cycles, qa_gaps, qa_unvisited, qa_detail, qa_signals (see decisions.log (i))."]
+    "Phase 5b: qa list appends qa_fuzz, qa_montecarlo, qa_exploit_cycles, qa_gaps, qa_unvisited, qa_detail, qa_signals (see decisions.log (i)).",
+    "Final review: sect 114 unconditional entry spend restored (shortfall site retired); sect 15 half-restore else lines; knot asserts added for sects 15/109/114/149 (see decisions.log (q))."]
 }

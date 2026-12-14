@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gs_common import book_paths, read_text, write_text
-LW_ROOT = Path(__file__).resolve().parent.parent
+GS_ROOT = Path(__file__).resolve().parent.parent
 KNOT_RE = re.compile(r'^=== sect(\d+) ===\s*$')
 MARKER = '// BOLD-COND:'
 MARKER_LINE = '// BOLD-COND: empty-string prefix (inklecate v1.1.1 nested-choice parse)\n'
@@ -36,7 +36,7 @@ def fix_lines(lines):
             out.append(ln)
     return out, fixed
 def run_book(book):
-    bp = book_paths(LW_ROOT / f'book{book}')
+    bp = book_paths(GS_ROOT / f'book{book}')
     TOOLKITS, FULL, CHUNKS = [bp.engine_toolkit, bp.rules], bp.full, bp.chunks
     for TOOLKIT in TOOLKITS:
         if not TOOLKIT.exists():

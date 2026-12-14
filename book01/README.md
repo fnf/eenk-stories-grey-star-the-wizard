@@ -13,7 +13,7 @@ this folder holds only Book 1 data and original Ink.
   tunnel called by the generated book main.
 - `qa_config.py` — complete QA configuration for the wired gates in
   `book.json` (fingerprints, allow-lists, strict-mode flags).
-- `decisions.log` — short rulings and deferred items for this book.
+- `decisions.log` — rulings and deferred items for this book.
 - `build.sh` — thin wrapper delegating to the shared orchestrator.
 
 ## Building

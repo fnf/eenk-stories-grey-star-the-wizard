@@ -290,7 +290,9 @@ def write_eenk_zip(eenk_path, files):
                            compresslevel=9 if comp == zipfile.ZIP_DEFLATED else None)
             else:
                 # Deterministic: fixed date_time from $SOURCE_DATE_EPOCH.
-                _dt = time.gmtime(_epoch)[:6]
+                # ZIP cannot encode pre-1980 dates; clamp (build.py
+                # defaults to epoch 0 when git is unavailable).
+                _dt = max(time.gmtime(int(_epoch))[:6], (1980, 1, 1, 0, 0, 0))
                 _zi = zipfile.ZipInfo(arcname, date_time=_dt)
                 _zi.compress_type = comp
                 _zi.compress_level = 9 if comp == zipfile.ZIP_DEFLATED else None

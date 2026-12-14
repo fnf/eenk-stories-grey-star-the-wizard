@@ -865,3 +865,31 @@ Deferred items
     Remaining (i)/(g)/(m) residuals unchanged: inert consumables
     beyond instructed givings, two-weapon maximum unenforced, BFS
     creation stat counters not enabled.
+
+(q) Final review: sect 114 entry spend restored; sect 15 else
+    lines; new knot asserts; fail-loud first-match guards
+    Sect 114 amendment: the 2 WILLPOWER cost is unconditional on
+    entry (BODY_EFFECTS will_spend 2), not a Prophecy choice-body
+    cost. _insert_index now also anchors on depth-0 choice-head
+    lines (plus lines whose head carries no divert), so the entry
+    spend lands before the first choice instead of inside the
+    Prophecy choice body to sect 92, where the shortfall pass
+    dropped it. SHORTFALL_SITES is now empty (pass dormant; no
+    entry+shortfall double charge), aligning with the (a2) text
+    that unconditional entry spends are not choice sites. The
+    Prophecy route total is 2 at sect 114 entry + 1 at sect 92.
+    Sect 15: half_restore now emits a loud not-restored line in
+    each non-positive branch (ENDURANCE, then WILLPOWER) instead
+    of passing silently.
+    QA: knot_asserts replace the sect 114 shortfall needle with
+    the entry spend_willpower(2) needle and add sects 15 (2
+    needles), 109 (spend_willpower(4)) and 149 (2 combat-drain
+    flag needles), each verified against strings enrich_p2 emits.
+    Enrich: pass_choice_bodies (sects 22/91/280) and
+    _rewrite_divert_choice (sects 98/25) now count matches and
+    warn want-exactly-1 (skipping the rewrite) when the count is
+    not 1, following the round-limit/combat-drain pattern.
+    No ALLOW, BFS, or deliberate-ruling changes. Regeneration and
+    validation left to the central rebuild.
+
+(r) Final review, shared round (parent integration): shared draft generation now emits a loud END line for draft END losses and strips a trailing turn-to-Section instruction from Story So Far; engine/crt.ink was regenerated with a corrected header comment only (table values unchanged; the expected_crt_sha256 pin in qa_config.py was updated to the new generated-file hash); engine/toolkit.ink comment tidy (stale TODO removed); package_media ZIP dates clamped to the 1980 ZIP minimum; build.py drops stale .media/.eenk before a shipping recompile so a failed QA run cannot pair a fresh .bin with old media; the converter substantive-file list now also counts ingest/fix_bold_cond/gs_common/gs_ops/gen_crt. The book-specific final-review fixes in the previous entry were regenerated centrally: plain tools/build.py build with all 10 QA gates PASS (strict BFS graph_only=0) and the --with-media shipping build PASS for this book.

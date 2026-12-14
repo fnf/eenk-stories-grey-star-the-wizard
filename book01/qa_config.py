@@ -59,7 +59,7 @@ QA = {
     # only after re-verifying against the printed table).
     "expected_terminals": [9, 14, 17, 20, 63, 67, 69, 92, 103, 122, 138, 155, 173, 177, 207, 216, 220, 225, 237, 262, 299, 306, 312, 315, 316, 317, 318, 324, 350],
     "expected_combat_params": {"99": [[25, 32, 0, 0, 0]], "101": [[10, 10, 0, 0, 0], [9, 10, 0, 0, 0], [10, 10, 0, 0, 0], [7, 9, 0, 0, 0], [8, 10, 0, 0, 0], [10, 12, 0, 0, 0], [9, 9, 0, 0, 0], [11, 9, 0, 0, 0], [10, 9, 0, 0, 0]], "117": [[15, 25, 0, 0, 0]], "120": [[25, 30, 0, 0, 0]], "133": [[10, 12, 1, 2, 0]], "149": [[25, 30, 0, 0, 0]], "154": [[15, 18, 1, 1, 0]], "189": [[25, 26, 0, 0, 0]], "197": [[15, 10, 0, 0, 0]], "203": [[15, 18, 0, 0, 0]], "205": [[11, 15, 1, 0, 0]], "224": [[13, 20, 0, 0, 0]], "231": [[12, 30, 0, 0, 0]], "243": [[8, 14, 0, 0, 0]], "246": [[14, 10, 0, 0, 0]], "255": [[15, 25, 0, 0, 0]], "259": [[28, 30, 0, 0, 0]], "260": [[18, 20, 0, 0, 0]], "265": [[14, 18, 0, 0, 0]], "272": [[20, 15, 0, 0, 0]], "281": [[15, 30, 0, 0, 0]], "284": [[20, 25, 0, 0, 0]], "308": [[20, 19, 0, 0, 0]], "309": [[12, 16, 1, 0, 0]], "321": [[8, 10, 1, 0, 0]], "337": [[14, 18, 0, 0, 0]]},
-    "expected_crt_sha256": "016b26b165a14b9a99c5a0c6b451913941643b4f8fcfaaae89bb69b9e3d945a1",
+    "expected_crt_sha256": "5dda3f90dc3e91c5302ef5475af48f9932ec15a8a4af136b08db87a12c103d56",
     # Directed assertions (review round 3): [sect, substring that
     # must appear in the knot] and [sect, target, substring that
     # must appear within 16 lines above a divert to the target].
@@ -71,6 +71,8 @@ QA = {
         [120, "~ combat_round_limit = 3"],
         [120, "~ temp_cs_mod = 3"],
         [149, "~ combat_round_limit = 4"],
+        [149, "~ gs_combat_drain_will = 1"],
+        [149, "~ gs_combat_drain_end = 2"],
         [281, "~ combat_round_limit = 1"],
         [281, "~ temp_cs_mod = -1"],
         [133, "~ seized_nobles = nobles"],
@@ -86,8 +88,12 @@ QA = {
         [286, "roll == 0 or roll == 2 or roll == 4 or roll == 6 or roll == 8"],
         [272, "combat_rounds <= 3"],
         [350, "// P10: split long"],
-        # Ruling (a2): mandated-choice shortfall split at sect 114.
-        [114, "pay_shortfall_with_end(2)"],
+        [15, "gs_end + (gs_end / 2)"],
+        [15, "gs_willpower + (gs_willpower / 2)"],
+        [109, "spend_willpower(4)"],
+        # Final review: sect 114 entry spend is unconditional
+        # (not a choice-body shortfall site); see decisions.log (q).
+        [114, "~ spend_willpower(2)"],
     ],
     "choice_asserts": [
         [150, 348, "gs_willpower > 0 or has_talisman"],
@@ -128,7 +134,7 @@ QA = {
     # Strict mode wired (review round (k)): the pipeline run exits 1
     # on any unallowed graph-only section.
     "state_bfs_strict": True,
-    # Review round 3: measured search is 2,389,943 expansions
+    # Review round 3: measured search is 2,388,747 expansions
     # (~25s), past the 1,000,000 default cap; strict mode fails on
     # capped runs, so the cap lets it finish (with headroom).
     "state_bfs_max_expansions": 4000000,

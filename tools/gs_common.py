@@ -14,13 +14,13 @@ Conventions (match the legacy per-book harness behaviour exactly):
 - ``replace_once`` prints ``ERROR: <label> anchor found Nx (want 1x)``
   to stderr and returns None when the anchor count != 1 (legacy style).
 
-Path layout (book-dir-centric; Wave 3 moves crt/toolkit into engine/
-by changing :func:`book_paths` only)::
+Path layout (`book_paths` resolves the shared engine/ files plus
+per-book config)::
 
     Grey Star the Wizard/
       tools/gs_common.py   <- this module
-      book01|02|03/
-        toolkit.ink  crt.ink
+      engine/toolkit.ink  engine/crt.ink   (shared)
+      book01|02|03|04/
         build/full/sections_*.ink
 
 Per-book scripts bootstrap with::
@@ -36,9 +36,9 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-# Chunk files (Books 1-4 default) making up build/full/sections.
-# Book 5+ uses 4 chunks from book.json (see chunk_names_from_ranges);
-# book_paths() reads per-book config, DEFAULT stays for B1-4 parity.
+# Fallback chunk list (Books 1/3 shape) used only when a book has
+# no book.json; book_paths() reads per-book chunks from book.json
+# (Books 2 and 4 chunk shapes differ).
 DEFAULT_CHUNKS = [
     "sections_001_120.ink",
     "sections_121_240.ink",

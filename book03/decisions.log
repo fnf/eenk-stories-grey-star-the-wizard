@@ -665,3 +665,65 @@ Plain-text rulings for the Book 3 port. Short rule facts only; no book prose.
     build (--with-media --with-eenk) exit 0, package_media
     --check passes (30 inline + cover), .media 744739 bytes,
     .eenk 490518 bytes, build cover.jpg 480x800, 140476 bytes.
+
+(o) Residual round: sect243 dead choice, veteran pins,
+    sect322 absent pin, sect240 already-carried flags
+    Corrections to round (l): directed-assert total
+    329 -> 332 before this round (the (l) breakdown itself
+    sums to 332: knot 103, choice 184, rules 27, knot-ordered
+    14, rules-ordered 4; recount verified). The (l) verdict
+    that the gated census stays INFO-only is superseded:
+    shared qa_full now FAILs on a gated-count mismatch when
+    expected_gated_count is set (root commit 10799f4); the
+    book03 pin was already 105 there. Census stays 105 in
+    this round: sect243 keeps its win-gated choice, so the
+    knot still counts once the dead choice is dropped.
+    Sect243 dead choice (fix 1): enrich_p2 pass_precombat_avoid
+    now drops a choice targeting the sect243 dead target
+    instead of rewriting or keeping it; the real dead diverts
+    after the combat call are rewritten separately below and
+    remain. QA: the sect243 dead-gated choice pin to sect350
+    is deleted and a knot pin on the sect350 divert is added.
+    Veteran creation pins (fix 2): rules_asserts gains 40 plain
+    pins (dagger/side-weapon toggles, the veteran-retain gate,
+    the two pouch-skip gates, four counter transfers, and the
+    31 vet-section += grants whose needle occurs once in
+    rules.ink: 14 Special Items, 14 Backpack items, and the
+    EzeranCrystals/YabariOintment/KarmoPotion pouch grants);
+    rules_asserts_ordered gains 4 header-anchored pairs for
+    the Staff/Map/Saltpetre/Sulphur takes (the latter three
+    needles are non-unique in rules.ink, so plain pins would
+    not anchor the veteran copies). No exact duplicate pins.
+    Sect322 absent pin (fix 3): knot_asserts_absent pins the
+    absence of an unconditional staff_lost assignment in
+    sect322 (only conditional tests remain; sect57 is the
+    unconditional staffless case); neighbouring comment updated.
+    Sect240 flags (fix 4): keys240_block already-carried branch
+    now sets all four gs_key_* flags, mirroring the other three
+    branches; a knot-ordered pin links the already-carried
+    branch to the first flag assignment.
+    Cleanup (fixes 6-7): unused CHOICE_ANY_RE and DIVERT_RE
+    definitions deleted from enrich_p2 (zero loads verified;
+    _TOP_DIVERT_RE untouched). The entry-block idempotence
+    migration now forward-scans for the old block closing brace
+    at the opening indent instead of the fixed mi+6 offset;
+    on the verified 5-line old shape the scan lands on the
+    same remainder, and it aborts if a choice or divert comes
+    first. The migration trigger (gate immediately after the
+    marker) is unchanged.
+    Totals after this round: 378 directed pins including the
+    new absent category (knot 104, choice 183, rules 67,
+    knot-ordered 15, knot-absent 1, rules-ordered 8), i.e. 377
+    on the pre-(o) five-category definition. Deliberate rulings
+    from earlier rounds are untouched; veteran runtime presets
+    and sect322 dual-cell MC remain deferred, with these static
+    pins as the interim coverage.
+    Verification (edit-only round; no build or enrich run here,
+    central regen by parent): py_compile clean for enrich_p2
+    and qa_config; every added needle verified present (rules
+    pins in rules.ink, counts checked for the unique += set;
+    sect240/243/322 needles against the generated knots, with
+    the sect322 needle verified absent there); ordered pairs
+    verified in order; no duplicate pins in any list.
+
+(p) Final review, shared round (parent integration): shared draft generation now emits a loud END line for draft END losses and strips a trailing turn-to-Section instruction from Story So Far; engine/crt.ink was regenerated with a corrected header comment only (table values unchanged; the expected_crt_sha256 pin in qa_config.py was updated to the new generated-file hash); engine/toolkit.ink comment tidy (stale TODO removed); package_media ZIP dates clamped to the 1980 ZIP minimum; build.py drops stale .media/.eenk before a shipping recompile so a failed QA run cannot pair a fresh .bin with old media; the converter substantive-file list now also counts ingest/fix_bold_cond/gs_common/gs_ops/gen_crt. The book-specific final-review fixes in the previous entry were regenerated centrally: plain tools/build.py build with all 10 QA gates PASS (strict BFS graph_only=0) and the --with-media shipping build PASS for this book.

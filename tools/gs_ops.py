@@ -63,7 +63,8 @@ from pathlib import Path
 
 from gs_common import DIVERT_RE, read_text, split_knots
 
-# Chunk files (identical for every book) making up build/full/sections.
+# Fallback chunk files for callers without a book.json; per-book
+# scripts must use book_paths().chunks (chunk shapes differ).
 # Re-exported so per-book scripts share one static block.
 try:
     from gs_common import DEFAULT_CHUNKS as CHUNKS

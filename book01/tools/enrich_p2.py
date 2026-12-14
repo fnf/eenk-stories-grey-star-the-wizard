@@ -673,9 +673,12 @@ def pass_choice_bodies(data, sids):
         if any("P2: torch else staff light" in ln for ln in lines):
             continue
         new_lines = []
+        matches = 0
         applied = False
         for ln in lines:
             p = parse_choice(ln)
+            if p and p["target"] == target and not p["cond"]:
+                matches += 1
             if p and p["target"] == target and not p["cond"] and not applied:
                 new_lines += [
                     # Review round 3: the light choice is only
@@ -699,20 +702,23 @@ def pass_choice_bodies(data, sids):
                 applied = True
             else:
                 new_lines.append(ln)
-        if applied:
+        if matches != 1:
+            warn(sid, "light choice want exactly 1 match to sect%d, got %d" % (target, matches))
+        elif applied:
             put_lines(data, sid, new_lines, suffix)
             done += 1
-        else:
-            warn(sid, "light choice not found")
     # Sect 280: agreeing to sell the boat pays its price.
     sid = 280
     if sid in sids:
         lines, suffix = get_lines(data, sid)
         if lines is not None and not any("P2: boat sale price" in ln for ln in lines):
             new_lines = []
+            matches = 0
             applied = False
             for ln in lines:
                 p = parse_choice(ln)
+                if p and p["target"] == 16 and not p["cond"]:
+                    matches += 1
                 if p and p["target"] == 16 and not p["cond"] and not applied:
                     new_lines += [
                         "+ [%s] **%s**" % (p["label"], p["label"]),
@@ -724,11 +730,11 @@ def pass_choice_bodies(data, sids):
                     applied = True
                 else:
                     new_lines.append(ln)
-            if applied:
+            if matches != 1:
+                warn(sid, "sell choice want exactly 1 match to sect16, got %d" % matches)
+            elif applied:
                 put_lines(data, sid, new_lines, suffix)
                 done += 1
-            else:
-                warn(sid, "sell choice not found")
     return done
 
 
@@ -934,10 +940,14 @@ def _effect_lines(ops, i=""):
                 i + "        ~ gs_end = gs_end_max",
                 i + "    }",
                 i + "    **ENDURANCE restored:** half of current added (capped). ENDURANCE: {gs_end}.",
+                i + "- else:",
+                i + "    **ENDURANCE not restored:** no positive total to halve. ENDURANCE: {gs_end}.",
                 i + "}",
                 i + "{gs_willpower > 0:",
                 i + "    ~ gs_willpower = gs_willpower + (gs_willpower / 2)",
                 i + "    **WILLPOWER restored:** half of current added. WILLPOWER: {gs_willpower}.",
+                i + "- else:",
+                i + "    **WILLPOWER not restored:** no positive total to halve. WILLPOWER: {gs_willpower}.",
                 i + "}",
             ]
         elif kind == "seize_nobles":
@@ -970,7 +980,10 @@ def _insert_index(lines):
     depth = 0
     for idx, ln in enumerate(lines):
         s = ln.strip()
-        if depth == 0 and (parse_choice(ln) or _TOP_DIVERT_RE.match(s)):
+        # "+" anchors multi-line choice heads (no -> sectN on the
+        # head line, so parse_choice misses them; e.g. sect 114).
+        if depth == 0 and (parse_choice(ln) or s.startswith("+")
+                           or _TOP_DIVERT_RE.match(s)):
             return idx
         if s == "}":
             depth = max(0, depth - 1)
@@ -1102,9 +1115,13 @@ def pass_choice_stats(data, sids):
 SHORTFALL_MARKER = "// P5a2: shortfall split (enrich_p2)"
 # sect -> (discipline, target, WILLPOWER cost); labels are derived
 # from the draft choice label at runtime (no book text embedded).
-SHORTFALL_SITES = {
-    114: ("Prophecy", 92, 2),
-}
+# Correction (final review): no sites. Sect 114's 2 WILLPOWER is an
+# unconditional entry spend (BODY_EFFECTS), not a Prophecy choice
+# cost, so _insert_index must land it before the first choice head
+# and pass_shortfall_split must not re-charge it as a choice-body
+# spend/shortfall. Dict left empty (pass dormant) to keep the (a2)
+# split machinery available without an active site.
+SHORTFALL_SITES = {}
 
 def pass_shortfall_split(data, sids):
     done = 0
@@ -1343,7 +1360,16 @@ def pass_combat_drain(data, sids):
     return done
 
 
-def _rewrite_divert_choice(lines, target, body_lines, marker):
+def _rewrite_divert_choice(lines, target, body_lines, marker, sid=None):
+    matches = 0
+    for ln in lines:
+        p = parse_choice(ln)
+        if p and p["target"] == target:
+            matches += 1
+    if matches != 1:
+        if sid is not None:
+            warn(sid, "round3 choice target %d want exactly 1 match, got %d" % (target, matches))
+        return lines, False
     new_lines = []
     applied = False
     for ln in lines:
@@ -1396,12 +1422,11 @@ def pass_round3_choice_bodies(data, sids):
         lines, suffix = get_lines(data, sid)
         if lines is None or any(marker in ln for ln in lines):
             continue
-        new_lines, applied = _rewrite_divert_choice(lines, target, body, marker)
+        new_lines, applied = _rewrite_divert_choice(lines, target, body, marker, sid=sid)
         if applied:
             put_lines(data, sid, new_lines, suffix)
             done += 1
-        else:
-            warn(sid, "round3 choice target %d not found" % target)
+        # else: _rewrite_divert_choice already warned (count != 1).
     return done
 
 

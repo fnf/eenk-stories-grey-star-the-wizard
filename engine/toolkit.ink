@@ -4,8 +4,8 @@
 // order) + bookXX/rules.ink. inklecate resolves INCLUDE relative to the
 // main file, so toolkit cannot pull crt itself.
 //
-// Mechanics encoded here are the series-level summary (verify against each
-// book's printed rules before gating):
+// Mechanics encoded here are the series-level summary (per-book
+// variants live in bookXX/rules.ink):
 //   CS = RNT + 10, ENDURANCE = RNT + 20, WILLPOWER = RNT + 20
 //   (War of the Wizards: WILLPOWER fixed 50, ENDURANCE 30, CS still
 //   RNT + 10; see book04/rules.ink)
@@ -98,8 +98,8 @@ VAR gs_combat_first_eloss = 0
 VAR last_rnt = 0
 
 // Shared combat state. staff_lost is set by sections that take the Staff;
-// has_dagger is set by character creation (book01/rules.ink gift choice,
-// which keeps setting the flag here; it is declared only here).
+// has_dagger is set by character creation (bookXX/rules.ink gift or
+// veteran-transfer choice); it is declared only here.
 VAR staff_lost = 0
 VAR has_dagger = 0
 // Mirrors OtherWeapon LIST possession (set/cleared by enrich pickup
@@ -120,7 +120,6 @@ VAR temp_cs_mod_rounds = 0
 
 // Per-book gear/items lists live in bookXX/rules.ink (series has no
 // fixed backpack/special-item lists equivalent to draft-era defaults).
-// TODO(GS-GEAR-01): define the book 1 item LISTs in rules.ink.
 
 // ---------- RNG ----------
 === function roll_rnt() ===

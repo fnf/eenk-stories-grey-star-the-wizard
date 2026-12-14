@@ -56,7 +56,6 @@ TAGS = ("mech-meal", "mech-nobles", "mech-item")
 CHOICE_RE = re.compile(
     r"^(\s*\+)\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]\s+\*\*(.+?)\*\*\s*->\s*sect(\d+)\s*$"
 )
-DIVERT_RE = re.compile(r"->\s*sect(\d+)")
 
 
 def todo_tag(tag):
@@ -92,6 +91,45 @@ def parse_choice(line):
     if not m:
         return None
     return {"cond": m.group(2), "label": m.group(3), "target": int(m.group(5))}
+
+
+# Targeted fail-loud mismatches recorded by the counting passes
+# below (choice gates, discipline 227, leaf branches, spend
+# choices, round limits, labels, pagination). main() returns
+# non-zero only when this list is non-empty; the pre-existing
+# warn() sites elsewhere do not touch it.
+FAILURES = []
+
+
+def fail(sid, why):
+    FAILURES.append((sid, why))
+    warn(sid, why)
+
+
+HEADER_RE = re.compile(r"^\s*\+\s*(?:\{([^}]*)\}\s*)?\[([^\]]*)\]")
+
+
+def choices_to(lines, target):
+    # Choice headers diverting to target, whether the divert is on
+    # the header line itself or in its body within 8 lines (before
+    # the next header): [(index, cond-or-None, label)]. Breaks on
+    # the next header before testing its line, so consecutive
+    # single-line choices never cross-match.
+    found = []
+    pat = re.compile(r"->\s*sect%d\b" % target)
+    for i, ln in enumerate(lines):
+        if not ln.lstrip().startswith("+"):
+            continue
+        m = HEADER_RE.match(ln)
+        if not m:
+            continue
+        for j in range(i, min(len(lines), i + 8)):
+            if j > i and lines[j].lstrip().startswith("+"):
+                break
+            if pat.search(lines[j]):
+                found.append((i, m.group(1), m.group(2)))
+                break
+    return found
 
 
 def ind(lines, prefix="    "):
@@ -197,12 +235,6 @@ def eat_meals(n, i=""):
     return lines
 
 
-def noble_gain(n, i=""):
-    return [
-        i + "~ add_nobles(%d)" % n,
-        i + "**Gained:** %d Nobles. Nobles: {nobles}." % n,
-    ]
-
 
 def remove_item(listvar, item, display, verb, i=""):
     return [
@@ -240,8 +272,12 @@ def leaf_use_block(i=""):
     ]
 
 
-def split_take(take_label, body, leave_label, i=""):
-    lines = [i + "+ [%s] **%s**" % (take_label, take_label)]
+def split_take(take_label, body, leave_label, i="", cond=None):
+    take_head = i + "+ "
+    if cond:
+        take_head += "{%s} " % cond
+    take_head += "[%s] **%s**" % (take_label, take_label)
+    lines = [take_head]
     lines += ind(body, i + "    ")
     lines += [
         i + "+ [%s] **%s**" % (leave_label, leave_label),
@@ -414,8 +450,14 @@ def pass_karmo45(data, sids):
         "    }",
         "}",
     ]
+    # Gate on holding an empty Vial, in CHOICE_GATES condition
+    # format; the Leave leg stays unconditional (no zero-choice
+    # state). This fall-through split choice carries no ->sect on
+    # its header, so it is emitted here rather than through
+    # CHOICE_GATES/pass_choice_gates (which key on divert headers).
     block = [KARMO_MAKE_MARKER] + split_take(
-        "Make the Karmo potion.", body, "Leave the Karmo bush."
+        "Make the Karmo potion.", body, "Leave the Karmo bush.",
+        cond="empty_vials > 0",
     )
     # Replace TODO..pick-loud segment (roll + loud lines) with the
     # split; the gather falls through to the original divert.
@@ -615,21 +657,22 @@ CHOICE_GATES = {
 
 def pass_choice_gates(data, sids):
     done = 0
-    for sid in sids:
-        gates = {t: c for (s, t), c in CHOICE_GATES.items() if s == sid}
-        if not gates:
+    for (sid, target), cond in sorted(CHOICE_GATES.items()):
+        if sid not in sids:
+            fail(sid, "choice gate to sect%d not satisfied: sect missing" % target)
             continue
         lines, suffix = get_lines(data, sid)
         if lines is None:
+            fail(sid, "choice gate to sect%d not satisfied: knot missing" % target)
             continue
         new_lines = []
         applied = 0
         for ln in lines:
             p = parse_choice(ln)
-            if p and p["target"] in gates and p["cond"] != gates[p["target"]]:
+            if p and p["target"] == target and p["cond"] != cond:
                 new_lines.append(
                     "+ {%s} [%s] **%s** -> sect%d"
-                    % (gates[p["target"]], p["label"], p["label"], p["target"])
+                    % (cond, p["label"], p["label"], target)
                 )
                 applied += 1
             else:
@@ -637,6 +680,13 @@ def pass_choice_gates(data, sids):
         if applied:
             put_lines(data, sid, new_lines, suffix)
             done += applied
+        # Applied-vs-expected: satisfied when every choice to the
+        # target carries the gate condition after this pass --
+        # newly applied, or already correct on re-run (including
+        # multi-line body diverts such as the sect-67 trance).
+        found = choices_to(new_lines, target)
+        if not found or any(c != cond for _i, c, _l in found):
+            fail(sid, "choice gate to sect%d (%s) not satisfied" % (target, cond))
     return done
 
 
@@ -647,9 +697,11 @@ def pass_discipline_227(data, sids):
     done = 0
     sid = 227
     if sid not in sids:
+        fail(sid, "discipline gates not satisfied: sect missing")
         return 0
     lines, suffix = get_lines(data, sid)
     if lines is None:
+        fail(sid, "discipline gates not satisfied: knot missing")
         return 0
     targets = {107, 24}
     new_lines = list(lines)
@@ -669,6 +721,11 @@ def pass_discipline_227(data, sids):
             done += 1
     if done:
         put_lines(data, sid, new_lines, suffix)
+    # Applied-vs-expected: both Sorcery legs gated after this pass.
+    for target in sorted(targets):
+        found = choices_to(new_lines, target)
+        if not found or any(c != "has_magic(Sorcery)" for _i, c, _l in found):
+            fail(sid, "discipline gate to sect%d not satisfied" % target)
     return done
 
 
@@ -678,9 +735,11 @@ def pass_leaf_branches(data, sids):
     done = 0
     for sid in (17, 72):
         if sid not in sids:
+            fail(sid, "Alchemy leaf branch gate not satisfied: sect missing")
             continue
         lines, suffix = get_lines(data, sid)
         if lines is None:
+            fail(sid, "Alchemy leaf branch gate not satisfied: knot missing")
             continue
         new_lines = []
         applied = False
@@ -693,6 +752,10 @@ def pass_leaf_branches(data, sids):
         if applied:
             put_lines(data, sid, new_lines, suffix)
             done += 1
+        # Applied-vs-expected: transformed (or already transformed
+        # on re-run) branch line present after this pass.
+        if "{has_magic(Alchemy) and azawood_leaves > 0:" not in new_lines:
+            fail(sid, "Alchemy leaf branch gate not satisfied")
     return done
 
 
@@ -813,12 +876,13 @@ SPEND_CHOICES_NOFLOOR = {
 
 def _spend_choice_pass(data, sids, table, floored):
     done = 0
-    for sid in sids:
-        spends = {t: n for (s, t), n in table.items() if s == sid}
-        if not spends:
+    for (sid, target), n in sorted(table.items()):
+        if sid not in sids:
+            fail(sid, "spend choice to sect%d not satisfied: sect missing" % target)
             continue
         lines, suffix = get_lines(data, sid)
         if lines is None:
+            fail(sid, "spend choice to sect%d not satisfied: knot missing" % target)
             continue
         new_lines = []
         applied = 0
@@ -826,10 +890,9 @@ def _spend_choice_pass(data, sids, table, floored):
             p = parse_choice(ln)
             nxt = lines[i + 1] if i + 1 < len(lines) else ""
             if (
-                p and p["target"] in spends and not p["cond"]
+                p and p["target"] == target and not p["cond"]
                 and CHOICE_SPEND_MARKER not in nxt
             ):
-                n = spends[p["target"]]
                 head = "+ "
                 if floored:
                     head += "{gs_willpower >= %d} " % n
@@ -837,13 +900,25 @@ def _spend_choice_pass(data, sids, table, floored):
                 new_lines.append(head)
                 new_lines.append("    " + CHOICE_SPEND_MARKER)
                 new_lines += _effect_lines([("will_spend", n)], i="    ")
-                new_lines.append("    -> sect%d" % p["target"])
+                new_lines.append("    -> sect%d" % target)
                 applied += 1
             else:
                 new_lines.append(ln)
         if applied:
             put_lines(data, sid, new_lines, suffix)
             done += applied
+        # Applied-vs-expected: every choice to the target carries
+        # the spend marker (and the floor, when floored) after this
+        # pass -- newly applied, or already coded on re-run.
+        found = choices_to(new_lines, target)
+        ok = bool(found) and all(
+            (not floored or c == "gs_willpower >= %d" % n)
+            and idx + 1 < len(new_lines)
+            and CHOICE_SPEND_MARKER in new_lines[idx + 1]
+            for idx, c, _l in found
+        )
+        if not ok:
+            fail(sid, "spend choice to sect%d (%d WILLPOWER) not satisfied" % (target, n))
     return done
 
 
@@ -1003,9 +1078,11 @@ def pass_round_limits(data, sids):
     done = 0
     for sid, (limit, win_tgt, stop_tgt) in sorted(ROUND_LIMITS.items()):
         if sid not in sids:
+            fail(sid, "round-limit gate not satisfied: sect missing")
             continue
         lines, suffix = get_lines(data, sid)
         if lines is None:
+            fail(sid, "round-limit gate not satisfied: knot missing")
             continue
         new_lines = []
         applied = 0
@@ -1033,7 +1110,10 @@ def pass_round_limits(data, sids):
                     )
                     applied += 1
                     continue
-            if p and p["target"] == stop_tgt:
+            # Elif, not a second if: when win_tgt == stop_tgt (the
+            # sect-134 shape) a win-correct choice must not fall
+            # through and be rewritten with the stop condition.
+            elif p and p["target"] == stop_tgt:
                 cond = 'combat_result == "survived"'
                 if p["cond"] != cond:
                     new_lines.append(
@@ -1046,6 +1126,22 @@ def pass_round_limits(data, sids):
         if applied:
             put_lines(data, sid, new_lines, suffix)
             done += 1
+        # Applied-vs-expected: limit marker present after this pass
+        # (inserted now or already present on re-run), and any
+        # win/stop choices carry their partition conditions. Sect
+        # 134 has no win/stop choices (bare fall-through divert),
+        # so the marker alone satisfies it.
+        ok = any(ROUND_LIMIT_MARKER in x for x in new_lines)
+        win_cond = 'combat_result == "win" and combat_rounds <= %d' % limit
+        for _i, c, _l in choices_to(new_lines, win_tgt):
+            if c != win_cond:
+                ok = False
+        if stop_tgt != win_tgt:
+            for _i, c, _l in choices_to(new_lines, stop_tgt):
+                if c != 'combat_result == "survived"':
+                    ok = False
+        if not ok:
+            fail(sid, "round-limit gate not satisfied")
     return done
 
 
@@ -1334,9 +1430,10 @@ def pass_trance67(data, sids):
     for ln in lines:
         p = parse_choice(ln)
         if p and p["target"] == 79:
+            # Single-sourced from CHOICE_GATES[(67, 79)].
             new_lines.append(
-                "+ {has_magic(Prophecy) and gs_willpower >= 4} [%s] **%s**"
-                % (p["label"], p["label"])
+                "+ {%s} [%s] **%s**"
+                % (CHOICE_GATES[(67, 79)], p["label"], p["label"])
             )
             new_lines.append("    " + TRANCE67_MARKER)
             new_lines += _effect_lines([("will_spend", 4)], i="    ")
@@ -1488,9 +1585,13 @@ def pass_pagination(data, sids):
     done = 0
     for sid in LONG_SECTS:
         if sid not in sids:
+            fail(sid, "pagination split not satisfied: sect missing")
             continue
         lines, suffix = get_lines(data, sid)
-        if lines is None or any(SPLIT_MARKER in ln for ln in lines):
+        if lines is None:
+            fail(sid, "pagination split not satisfied: knot missing")
+            continue
+        if any(SPLIT_MARKER in ln for ln in lines):
             continue
         # Head: knot header plus any leading comment lines.
         head = []
@@ -1535,6 +1636,10 @@ def pass_pagination(data, sids):
         if page_no > 1:
             put_lines(data, sid, new_lines, suffix)
             done += 1
+        else:
+            # Applied-vs-expected: every LONG_SECT splits (marker
+            # inserted now, or already present on re-run above).
+            fail(sid, "pagination split not satisfied: no split point found")
     return done
 
 
@@ -1548,6 +1653,9 @@ def pass_pagination(data, sids):
 LABEL41_OLD = "At the cost of 1 WILLPOWER point."
 LABEL278_OLD = "At a still greater cost of WILLPOWER points."
 LABEL278_NEW = "Also include the Ooslo bird behind your Shield."
+LABEL_COMBAT_OLD = "Do not continue with the combat but."
+LABEL_COMBAT_NEW = "Break off the combat immediately."
+COMBAT_LABEL_SECTS = (20, 61, 273)
 SECT162_MARKER = "// P2: sect162 footnote rationale (enrich_p2)"
 SECT162_LINE = (
     "As you have used your Power of Evocation against the "
@@ -1580,25 +1688,62 @@ def _relabel(lines, old, new):
     return out, done
 
 
+def _label_to(lines, target):
+    found = choices_to(lines, target)
+    return found[0][2] if found else None
+
+
 def pass_labels_p(data, sids):
     done = 0
-    if 166 in sids and 41 in sids:
+    # Applied-vs-expected per site: restored label present after
+    # this pass -- newly relabelled, or already restored on re-run.
+    if 41 not in sids or 166 not in sids:
+        fail(41, "label restoration to sect307 not satisfied: sect 41/166 missing")
+    else:
         l166, _suf = get_lines(data, 166)
         full = _choice_label_before(l166, 307) if l166 else None
-        if full and full != LABEL41_OLD:
-            lines, suffix = get_lines(data, 41)
-            if lines:
+        lines, suffix = get_lines(data, 41)
+        if not full or full == LABEL41_OLD or not lines:
+            fail(41, "label restoration to sect307 not satisfied")
+        else:
+            if _label_to(lines, 307) != full:
                 lines, n = _relabel(lines, LABEL41_OLD, full)
                 if n:
                     put_lines(data, 41, lines, suffix)
                     done += n
-    if 278 in sids:
+            if _label_to(lines, 307) != full:
+                fail(41, "label restoration to sect307 not satisfied")
+    if 278 not in sids:
+        fail(278, "label restoration to sect192 not satisfied: sect missing")
+    else:
         lines, suffix = get_lines(data, 278)
-        if lines:
+        if not lines:
+            fail(278, "label restoration to sect192 not satisfied: knot missing")
+        else:
             lines, n = _relabel(lines, LABEL278_OLD, LABEL278_NEW)
             if n:
                 put_lines(data, 278, lines, suffix)
                 done += n
+            if _label_to(lines, 192) != LABEL278_NEW:
+                fail(278, "label restoration to sect192 not satisfied")
+    # Dangling combat-exit labels (sects 20/61/273): the draft
+    # label ends mid-sentence; complete it without a section
+    # number. Targets are the round-limit stop legs.
+    for sid in COMBAT_LABEL_SECTS:
+        stop_tgt = ROUND_LIMITS[sid][2]
+        if sid not in sids:
+            fail(sid, "combat label restoration not satisfied: sect missing")
+            continue
+        lines, suffix = get_lines(data, sid)
+        if not lines:
+            fail(sid, "combat label restoration not satisfied: knot missing")
+            continue
+        lines, n = _relabel(lines, LABEL_COMBAT_OLD, LABEL_COMBAT_NEW)
+        if n:
+            put_lines(data, sid, lines, suffix)
+            done += n
+        if _label_to(lines, stop_tgt) != LABEL_COMBAT_NEW:
+            fail(sid, "combat label restoration not satisfied")
     return done
 
 
@@ -1621,6 +1766,7 @@ def pass_sect162_p(data, sids):
 
 
 def main():
+    FAILURES.clear()
     try:
         data = load_chunks(FULL, CHUNKS)
     except FileNotFoundError as exc:
@@ -1660,6 +1806,15 @@ def main():
             wish51, trance67, evade163, rodloss, labels_p, sect162_p, pages,
         )
     )
+    # Non-zero only on a targeted fail-loud mismatch recorded
+    # above; a clean run (fresh or idempotent re-run) exits 0.
+    if FAILURES:
+        print(
+            "enrich_p2: %d targeted mismatch(es) (see WARN lines above)"
+            % len(FAILURES),
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
